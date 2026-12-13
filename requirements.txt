@@ -27,7 +27,7 @@ click==8.5.0
     #   uvicorn
 ctranslate2==4.9.2
     # via faster-whisper
-fastapi==0.165.2
+fastapi==0.167.0
     # via -r requirements.in
 faster-whisper==1.2.1
     # via -r requirements.in
@@ -109,5 +109,5 @@ typing-inspection==0.4.5
     #   pydantic
 urllib3==2.8.0
     # via requests
-uvicorn==0.55.0
+uvicorn==0.56.0
     # via -r requirements.in

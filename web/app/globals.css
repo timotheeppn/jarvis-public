@@ -1,0 +1,964 @@
+@import "tailwindcss";
+
+/* Paliers de largeur : écran tactile en portrait (iPad debout) = mise en page téléphone (une
+   colonne, barre d'onglets en bas). Les paliers sm à xl ne valent donc qu'en paysage ou avec une
+   souris ; mêmes largeurs que Tailwind. Forme en bloc obligatoire : la forme courte coupe la
+   media query à la virgule. Le CSS écrit à la main plus bas (.page) reprend les mêmes conditions. */
+@custom-variant sm {
+  @media (min-width: 40rem) and (orientation: landscape), (min-width: 40rem) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant md {
+  @media (min-width: 48rem) and (orientation: landscape), (min-width: 48rem) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant lg {
+  @media (min-width: 64rem) and (orientation: landscape), (min-width: 64rem) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant xl {
+  @media (min-width: 80rem) and (orientation: landscape), (min-width: 80rem) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant max-md {
+  @media (max-width: 47.99rem), (pointer: coarse) and (orientation: portrait) {
+    @slot;
+  }
+}
+
+/* Mise en page « HUD » de l'accueil (un seul écran, trois colonnes) : écran large ET assez haut.
+   iPad Air 13" en paysage (1366 × 1024) et ordinateur, pas l'iPad en portrait (1024 de large). */
+@custom-variant hud (@media (min-width: 80rem) and (min-height: 43rem));
+
+/* Design tokens Jarvis — thème « Obsidienne & Ambre » (par défaut).
+   Esthétique sobre et éditoriale : fond neutre, cartes mates, un seul accent chaud, aucune lueur.
+   Une seule définition par couleur ; les autres thèmes redéfinissent les mêmes noms.
+   Contrastes WCAG AA vérifiés sur les cartes (#151518) : texte 16,6:1, labels 5,4:1,
+   accent 8,1:1. Le gris #71717A proposé pour les labels (3,8:1) était trop faible pour du
+   petit texte : #8B8B94 est utilisé à la place. */
+:root {
+  --fond-1: #0e0e10;
+  --fond-2: #151518;
+  --verre: rgba(21, 21, 24, 0.85);
+  --verre-fort: rgba(31, 31, 35, 0.92);
+  --bord-verre: rgba(255, 255, 255, 0.07);
+  --bord-survol: rgba(255, 255, 255, 0.15);
+  --texte: #f4f4f5;
+  --texte-doux: #8b8b94;
+  --accent: #d4a373;
+  --accent-fort: #c8915c;
+  --sur-accent: #1a130c;
+  --ok: #8fb996;
+  --alerte: #e07a6d;
+  --sur-alerte: #1f0c09;
+  --attention: #e0b15a;
+  --info: #d4a373;
+  /* Nébuleuse du centre : brume ambre dorée, cuivre pâle, gris chaud (lue par Galaxie.tsx) */
+  --nebuleuse-1: 212, 163, 115;
+  --nebuleuse-2: 196, 140, 110;
+  --nebuleuse-3: 168, 160, 150;
+  /* Cercle central (Reacteur.tsx) et brume (Galaxie.tsx) : réglés à part pour le thème clair */
+  --nebuleuse-clair: 0; /* 1 : brume peinte (source-over) au lieu d'additionnée (lighter) */
+  --nebuleuse-lumiere: 255, 244, 228;
+  --nebuleuse-poussiere: 255, 248, 238;
+  --reacteur-disque: transparent;
+  --reacteur-ombre: none;
+  --lueur: none;
+  --flou: 12px;
+  --rayon: 16px;
+  color-scheme: dark;
+}
+
+/* Variante « Obsidienne & Sauge » : plus calme, même structure, choisie dans Personnalisation ou Ctrl+K */
+:root[data-theme="sauge"] {
+  --fond-1: #0f1110;
+  --fond-2: #161917;
+  --verre: rgba(22, 25, 23, 0.85);
+  --verre-fort: rgba(31, 35, 32, 0.92);
+  --bord-verre: rgba(255, 255, 255, 0.06);
+  --texte-doux: #8b8f8c;
+  --accent: #84a98c;
+  --accent-fort: #739a7c;
+  --sur-accent: #0c140e;
+  --info: #84a98c;
+  --nebuleuse-1: 132, 169, 140;
+  --nebuleuse-2: 52, 84, 62;
+  --nebuleuse-3: 226, 222, 210;
+}
+
+/* Variante « Graphite & Lavande », reprise de Second Brain : gris froid, accent bleu-lavande */
+:root[data-theme="lavande"] {
+  --fond-1: #0f1012;
+  --fond-2: #16171a;
+  --verre: rgba(22, 23, 26, 0.85);
+  --verre-fort: rgba(28, 29, 33, 0.92);
+  --texte-doux: #8b8f98;
+  --accent: #7c84ea;
+  --accent-fort: #6a72dc;
+  --sur-accent: #0d0f24;
+  --info: #7c84ea;
+  --nebuleuse-1: 124, 132, 234;
+  --nebuleuse-2: 161, 167, 242;
+  --nebuleuse-3: 180, 182, 200;
+}
+
+/* Mode clair (choisi, ou « automatique » sur un appareil en clair : data-mode est posé par
+   le script de lib/theme.ts) : papier chaud, encre, accent cuivre assombri (AA 5,5:1) */
+:root[data-mode="clair"] {
+  --fond-1: #f7f5f2;
+  --fond-2: #ffffff;
+  --verre: rgba(255, 255, 255, 0.85);
+  --verre-fort: rgba(250, 248, 245, 0.95);
+  --bord-verre: rgba(24, 24, 27, 0.09);
+  --bord-survol: rgba(24, 24, 27, 0.2);
+  --texte: #18181b;
+  --texte-doux: #52525b;
+  --accent: #8a5a32;
+  --accent-fort: #74482a;
+  --sur-accent: #ffffff;
+  --alerte: #b42318;
+  --sur-alerte: #ffffff;
+  --attention: #92600a;
+  --info: #8a5a32;
+  --ok: #2f6b3a;
+  /* Sur fond clair, une brume additive devient un voile pâle et flou : teintes plus soutenues,
+     peintes par-dessus, poussière sombre, et un disque net qui marque la limite du cercle. */
+  --nebuleuse-1: 214, 120, 44;
+  --nebuleuse-2: 176, 92, 40;
+  --nebuleuse-3: 120, 96, 80;
+  --nebuleuse-clair: 1;
+  --nebuleuse-lumiere: 240, 150, 70;
+  --nebuleuse-poussiere: 110, 60, 24;
+  --reacteur-disque: radial-gradient(circle at 50% 42%, #ffffff 0%, #fbf8f4 70%, #f3eee8 100%);
+  --reacteur-ombre: 0 1px 2px rgba(24, 24, 27, 0.06), 0 16px 48px rgba(138, 90, 50, 0.14), inset 0 0 0 1px rgba(24, 24, 27, 0.05);
+  color-scheme: light;
+}
+
+/* Mode clair des autres couleurs : même papier, accent assombri pour rester lisible (AA) */
+:root[data-mode="clair"][data-theme="sauge"] {
+  --accent: #3f6b4a; /* 5,7:1 sur le papier */
+  --accent-fort: #335a3d;
+  --info: #3f6b4a;
+  --nebuleuse-1: 84, 140, 96;
+  --nebuleuse-2: 52, 96, 66;
+  --nebuleuse-3: 110, 104, 88;
+  --nebuleuse-lumiere: 120, 180, 130;
+  --nebuleuse-poussiere: 30, 64, 40;
+  --reacteur-ombre: 0 1px 2px rgba(24, 24, 27, 0.06), 0 16px 48px rgba(63, 107, 74, 0.14), inset 0 0 0 1px rgba(24, 24, 27, 0.05);
+}
+:root[data-mode="clair"][data-theme="lavande"] {
+  --fond-1: #fafafa;
+  --verre-fort: rgba(250, 250, 250, 0.95);
+  --accent: #4f5bc4; /* 5,8:1 sur blanc */
+  --accent-fort: #434eae;
+  --info: #4f5bc4;
+  --nebuleuse-1: 94, 106, 210;
+  --nebuleuse-2: 75, 86, 189;
+  --nebuleuse-3: 110, 112, 140;
+  --nebuleuse-lumiere: 140, 150, 240;
+  --nebuleuse-poussiere: 40, 44, 110;
+  --reacteur-ombre: 0 1px 2px rgba(24, 24, 27, 0.06), 0 16px 48px rgba(79, 91, 196, 0.14), inset 0 0 0 1px rgba(24, 24, 27, 0.05);
+}
+
+/* Accessibilité : moins de transparence demandée → panneaux opaques */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --verre: var(--fond-2);
+    --verre-fort: var(--fond-2);
+    --flou: 0px;
+  }
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Zones sûres (encoche, Dynamic Island, barre d'accueil) : la page couvre tout l'écran
+   (viewport-fit=cover), chaque élément collé à un bord ajoute la zone de ce bord. */
+:root {
+  --zone-haut: env(safe-area-inset-top, 0px);
+  --zone-bas: env(safe-area-inset-bottom, 0px);
+  --zone-gauche: env(safe-area-inset-left, 0px);
+  --zone-droite: env(safe-area-inset-right, 0px);
+}
+
+/* Marges de la page, zones sûres comprises. La nébuleuse déborde de son cercle : `clip` la coupe
+   au bord de l'écran sans créer de zone de défilement (sinon un téléphone dézoome toute la page). */
+/* Accueil : la brume de la nébuleuse (Reacteur.tsx, 18 % de plus de chaque côté) dépassait aussi
+   en bas de l'écran et ajoutait une barre de défilement (22 px en 1920×1080) : coupée en hauteur
+   aussi. La page garde sa hauteur naturelle : seul ce qui sort de son cadre est coupé. */
+.page:has(.reacteur) {
+  overflow-y: clip;
+}
+.page {
+  overflow-x: clip;
+  padding: calc(3.5rem + var(--zone-haut)) calc(0.75rem + var(--zone-droite)) calc(2.5rem + var(--zone-bas)) calc(0.75rem + var(--zone-gauche));
+}
+
+@media (min-width: 1024px) and (orientation: landscape), (min-width: 1024px) and (pointer: fine) {
+  .page {
+    padding: calc(1rem + var(--zone-haut)) calc(3.5rem + var(--zone-droite)) calc(1rem + var(--zone-bas)) calc(3.5rem + var(--zone-gauche));
+  }
+}
+
+/* Téléphone (et tablette en portrait) : pas de bouton menu en haut, la barre d'onglets occupe le bas */
+@media (max-width: 767px), (pointer: coarse) and (orientation: portrait) {
+  .page {
+    padding-top: calc(1rem + var(--zone-haut));
+    padding-bottom: calc(var(--hauteur-onglets) + 1.5rem + var(--zone-bas));
+  }
+}
+
+/* ---------- Barre d'onglets (téléphone) ---------- */
+:root {
+  --hauteur-onglets: 3.5rem;
+}
+
+.barre-onglets {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  padding: 0 var(--zone-droite) var(--zone-bas) var(--zone-gauche);
+  border-top: 1px solid var(--bord-verre);
+}
+
+.onglet-bas {
+  display: flex;
+  width: 100%;
+  height: var(--hauteur-onglets);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.onglet-bas[aria-current="page"] {
+  color: var(--accent);
+}
+
+/* Retour visuel immédiat au toucher */
+.onglet-bas:active {
+  opacity: 0.6;
+}
+
+/* Ouvert comme une app (écran d'accueil) : pas de rebond élastique de toute la page. */
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+body {
+  margin: 0;
+  color: var(--texte);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  font-size: 16px;
+  line-height: 1.55;
+  background: var(--fond-1);
+  background-attachment: fixed;
+}
+
+.verre {
+  background: var(--verre);
+  border: 1px solid var(--bord-verre);
+  border-radius: var(--rayon);
+  backdrop-filter: blur(var(--flou)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--flou)) saturate(140%);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.verre-fort {
+  background: var(--verre-fort);
+}
+
+.texte-doux {
+  color: var(--texte-doux);
+}
+
+.champ {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--texte);
+  background: var(--verre);
+  border: 1px solid var(--bord-verre);
+  border-radius: 12px;
+}
+
+.champ option {
+  background: var(--fond-2);
+  color: var(--texte);
+}
+
+.champ:focus-visible,
+.bouton:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bouton {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--bord-verre);
+  background: var(--verre);
+  color: var(--texte);
+}
+
+@media (hover: hover) {
+  .bouton:hover {
+    background: var(--verre-fort);
+  }
+}
+
+.bouton-principal {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--sur-accent);
+}
+
+@media (hover: hover) {
+  .bouton-principal:hover {
+    background: var(--accent-fort);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Barre de discussion : verre presque opaque pour rester lisible au-dessus du contenu */
+.verre-dock {
+  background: color-mix(in srgb, var(--fond-2) 96%, transparent);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  box-shadow: none;
+}
+
+/* ---------- Vue en petits blocs (style tableau de bord en verre) ---------- */
+.bloc {
+  border-radius: 22px;
+}
+
+/* Lueur réservée au noyau, au bouton rond et aux valeurs clés */
+.valeur {
+  text-shadow: var(--lueur, none);
+}
+
+.barre {
+  box-shadow: var(--lueur, none);
+}
+
+.pilule {
+  border-radius: 999px;
+}
+
+/* Pastille ronde qui porte l'icône d'un bloc */
+.pastille {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--verre-fort);
+  border: 1px solid var(--bord-verre);
+}
+
+
+/* ---------- Cercle central façon HUD ---------- */
+.reacteur {
+  /* Rien autour de la nébuleuse : ni halo ni ombre */
+  filter: none;
+}
+
+/* Discussion de l'accueil : apparaît en bas quand on touche le cercle */
+.apparition {
+  animation: apparition 0.25s ease-out;
+}
+@keyframes apparition {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apparition {
+    animation: none;
+  }
+}
+
+/* ---------- Grille HUD (iPad paysage, ordinateur) : proportions au nombre d'or ---------- */
+:root {
+  --phi: 1.618; /* nombre d'or : colonne centrale et hauteur du cercle = phi × la partie voisine */
+  --hud-ecart: 1rem; /* même écart partout dans la grille */
+}
+
+/* Même condition que la variante hud: (en tête de fichier) */
+@media (min-width: 80rem) and (min-height: 43rem) {
+  .hud {
+    gap: var(--hud-ecart);
+    /* côtés égaux, centre = phi × côté (≈ 27,6 % / 44,8 % / 27,6 %) ; « fr » n'accepte pas var(), d'où le calcul */
+    --hud-cote: calc((100% - 2 * var(--hud-ecart)) / (2 + var(--phi)));
+    grid-template-columns: var(--hud-cote) calc(var(--hud-cote) * var(--phi)) var(--hud-cote);
+  }
+  .hud-cote {
+    display: grid;
+    gap: var(--hud-ecart);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr)); /* 3 sections égales, alignées d'une colonne à l'autre */
+  }
+  .hud-cote > * {
+    grid-column: auto;
+  }
+  .hud-centre {
+    min-height: 0;
+    gap: var(--hud-ecart);
+    grid-template-rows: auto minmax(0, 1fr); /* en-tête compact, puis cercle + discussion */
+  }
+  .hud-coeur {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--hud-ecart);
+    /* le cercle prend toute la hauteur ; la discussion, ouverte au clic, se loge dessous */
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #discussion-jarvis {
+    max-height: 38dvh;
+  }
+}
+
+/* ---------- Palette de navigation (Ctrl+K) ---------- */
+.palette {
+  width: min(36rem, calc(100vw - 2rem));
+  margin: max(12vh, calc(var(--zone-haut) + 1rem)) auto auto;
+  padding: 0;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond-2) 94%, transparent);
+}
+
+/* Au doigt, la fenêtre reçoit le focus à l'ouverture (pas le champ) : pas de contour pour ça. */
+.palette:focus {
+  outline: none;
+}
+
+.palette::backdrop {
+  background: rgba(3, 8, 16, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* ---------- Animations directionnelles (View Transitions natives) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 550ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+
+/* Effet « caméra qui panoramique » : les deux vues se suivent comme deux panneaux côte à côte.
+   Carte de droite : on se décale à droite, l'ancienne vue file à gauche et la nouvelle arrive de la droite.
+   Carte de gauche : l'inverse. Bas : l'ancienne monte, la nouvelle arrive du bas. Retour : sens inverse. */
+html[data-direction="droite"]::view-transition-old(root) { animation-name: vt-part-gauche; }
+html[data-direction="droite"]::view-transition-new(root) { animation-name: vt-vient-droite; }
+html[data-direction="gauche"]::view-transition-old(root) { animation-name: vt-part-droite; }
+html[data-direction="gauche"]::view-transition-new(root) { animation-name: vt-vient-gauche; }
+html[data-direction="bas"]::view-transition-old(root) { animation-name: vt-part-haut; }
+html[data-direction="bas"]::view-transition-new(root) { animation-name: vt-vient-bas; }
+html[data-direction="haut"]::view-transition-old(root) { animation-name: vt-part-bas; }
+html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vient-haut; }
+
+/* L'ancienne vue recule un peu, la nouvelle s'avance : effet de profondeur */
+@keyframes vt-part-gauche { to { transform: translateX(-100%) scale(0.92); opacity: 0.4; } }
+@keyframes vt-part-droite { to { transform: translateX(100%) scale(0.92); opacity: 0.4; } }
+@keyframes vt-part-haut { to { transform: translateY(-100%) scale(0.92); opacity: 0.4; } }
+@keyframes vt-part-bas { to { transform: translateY(100%) scale(0.92); opacity: 0.4; } }
+@keyframes vt-vient-droite { from { transform: translateX(100%) scale(0.96); } }
+@keyframes vt-vient-gauche { from { transform: translateX(-100%) scale(0.96); } }
+@keyframes vt-vient-bas { from { transform: translateY(100%) scale(0.96); } }
+@keyframes vt-vient-haut { from { transform: translateY(-100%) scale(0.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---------- Concentration : barres de choix, cadran, plein écran ---------- */
+/* Une ligne de pastilles qui défile au doigt (téléphone) ; sur grand écran, elles passent à la ligne. */
+.barre-choix {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  padding: 2px 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, #000 88%, transparent);
+}
+.barre-choix::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 640px) {
+  .barre-choix {
+    flex-wrap: wrap;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+.puce {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--bord-verre);
+  background: var(--verre);
+  color: var(--texte);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.puce[aria-checked="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.puce:disabled {
+  opacity: 0.4;
+}
+.puce:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.puce .detail {
+  margin-left: 6px;
+  color: var(--texte-doux);
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.cadran-anneau {
+  position: relative;
+  width: min(72vw, 300px, 40dvh);
+  aspect-ratio: 1;
+}
+.cadran-anneau svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.cadran-anneau circle {
+  fill: none;
+  stroke-width: 6;
+}
+.cadran-anneau .piste {
+  stroke: color-mix(in srgb, var(--texte) 9%, transparent);
+}
+.cadran-anneau .progres {
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear, stroke 0.3s;
+}
+.cadran-anneau[data-etat="suspendu"] .progres {
+  opacity: 0.4;
+}
+.cadran-anneau[data-etat="suspendu"] .chiffres-cadran {
+  animation: respire 1.6s ease-in-out infinite;
+}
+@keyframes respire {
+  50% { opacity: 0.4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cadran-anneau .progres { transition: none; }
+  .cadran-anneau[data-etat="suspendu"] .chiffres-cadran { animation: none; }
+}
+.chiffres-cadran {
+  font-size: clamp(44px, 15vw, 68px);
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Plein écran : fond noir, minutes et secondes empilées en très grands chiffres */
+.plein-ecran {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #000;
+  color: #e4e4e7;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.plein-ecran .chiffres {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  line-height: 0.9;
+  font-size: min(36dvh, 62vw);
+  font-weight: 100;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.plein-ecran .chiffres span:last-child {
+  color: #77777f;
+}
+.plein-ecran[data-etat="suspendu"] .chiffres {
+  opacity: 0.45;
+}
+.plein-ecran .rond {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #000;
+}
+.plein-ecran .basculer {
+  width: 76px;
+  height: 76px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #1c1c1e;
+}
+.plein-ecran .basculer > span {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #000;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .plein-ecran .chiffres {
+    grid-auto-flow: column;
+    gap: 0.12em;
+    font-size: min(62dvh, 30vw);
+  }
+}
+
+/* Contrôle segmenté Chrono | Minuteur, pastilles de préréglage */
+.segment {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--bord-verre);
+  background: var(--verre);
+}
+
+.segment [role="radio"] {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}
+
+.segment [role="radio"][aria-checked="true"] {
+  background: var(--accent);
+  color: var(--sur-accent);
+}
+
+.segment [role="radio"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pastille-choix {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--bord-verre);
+  background: var(--verre);
+  font-weight: 700;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pastille-choix[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--verre-fort);
+}
+
+.pastille-choix:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- Carrousel des cartes : fondu entre diapositives ---------- */
+.carrousel-diapo {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.carrousel-diapo.actif {
+  opacity: 1;
+}
+
+/* Point de 6 px dessiné au centre d'une cible de 24 px (WCAG 2.5.8, taille de cible minimale) */
+.carrousel-point {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  margin: -9px -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.carrousel-point::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 999px;
+  background-color: var(--bord-verre);
+}
+
+.carrousel-point[aria-current="true"]::after {
+  background-color: var(--accent);
+}
+
+/* Au doigt : 44 px de zone de toucher autour du même point de 6 px */
+@media (pointer: coarse) {
+  .carrousel-point {
+    width: 44px;
+    height: 44px;
+    margin: -19px -14px;
+  }
+  .carrousel-point::after {
+    inset: 19px;
+  }
+}
+
+
+/* ---------- Thème obsidienne : finitions ---------- */
+/* Chiffres, compteurs et dates en Geist Mono, à chasse fixe (les colonnes ne dansent pas) */
+.tabular-nums,
+.valeur,
+time {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.valeur {
+  letter-spacing: -0.02em;
+}
+
+/* Survol (souris seulement : au doigt, un survol reste « collé » après le toucher) : la bordure se précise, rien ne brille */
+@media (hover: hover) {
+  .verre:hover,
+  .bouton:hover,
+  .champ:hover {
+    border-color: var(--bord-survol);
+  }
+}
+
+.bouton,
+.champ {
+  border-radius: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .bouton-principal:hover {
+    border-color: var(--accent-fort);
+  }
+}
+
+.pastille {
+  color: var(--accent);
+  background: transparent;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Écrans tactiles (iPhone, iPad) ----------
+   Placé en fin de fichier, hors couche : l'emporte sur les classes Tailwind (text-sm…). */
+
+/* Commandes compactes à la souris seulement ; au doigt, elles gardent leurs 44 px. */
+@media (pointer: fine) {
+  .compact {
+    min-height: 2.25rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Sous 16 px, Safari iOS zoome sur le champ à chaque saisie. */
+  .champ {
+    font-size: 16px;
+  }
+  /* Cibles d'au moins 44 × 44 px (Apple HIG) */
+  .bouton,
+  .champ,
+  .pastille-choix,
+  .segment [role="radio"] {
+    min-height: 44px;
+  }
+  /* Cases à cocher et boutons radio : case plus grande, et toute la ligne de 44 px se touche. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    min-height: 44px;
+  }
+  li:has(> input[type="checkbox"] + label) {
+    align-items: center;
+  }
+  li > input[type="checkbox"] + label {
+    display: flex;
+    min-height: 44px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+/* Accueil sans cartes : les domaines sont du texte libre, séparés par l'espace seul ; toute la
+   zone est cliquable. */
+.onglet-libre .valeur {
+  transition: color 0.2s;
+}
+.onglet-libre {
+  transition: background-color 0.2s;
+}
+.onglet-libre:hover,
+.onglet-libre:focus-within {
+  background: color-mix(in srgb, var(--texte) 4%, transparent);
+}
+.onglet-libre:hover .valeur,
+.onglet-libre:focus-within .valeur {
+  color: var(--accent);
+}
+/* Lien étiré : il couvre toute la zone ; le contenu laisse passer les clics, sauf ses commandes. */
+.onglet-libre .lien-etire::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.onglet-libre .contenu {
+  pointer-events: none;
+}
+.onglet-libre .contenu :is(button, a, input, select, textarea, label, [role="button"]) {
+  position: relative;
+  pointer-events: auto;
+}
+.onglet-libre .bouton {
+  background: transparent;
+}
+/* Carrousel sans hauteur imposée par la carte : assez haut pour la plus longue diapo. */
+.onglet-libre .contenu .min-h-24 {
+  min-height: 7.5rem;
+}
+
+/* Bande du ScreenPad (EcranVue.tsx), même direction que l'accueil : pas de cadres, raccourcis
+   en texte (seul le principal garde son fond). */
+.ecran-raccourcis .bouton:not(.bouton-principal) {
+  background: transparent;
+  border-color: transparent;
+}
+.ecran-raccourcis .bouton:not(.bouton-principal):hover {
+  background: color-mix(in srgb, var(--texte) 6%, transparent);
+}
+
+/* Accueil Jarvis en deux vues distinctes (DeuxVues.tsx), sur grand écran en paysage : même
+   condition que la variante hud:. La vue 2 (tableau de bord) est fixée hors de l'écran, en
+   dessous ; à la bascule elle monte par-dessus Jarvis, qui recule et s'assombrit (sans flou).
+   Pas d'état intermédiaire : la transition part d'un geste et va jusqu'au bout. Ailleurs, le
+   tableau suit simplement Jarvis dans la page. */
+.deux-vues-bas {
+  margin-top: 3rem;
+}
+@media (min-width: 80rem) and (min-height: 43rem) {
+  .deux-vues-haut {
+    transform-origin: 50% 40%;
+    transition:
+      transform 0.75s var(--courbe-vues),
+      opacity 0.75s var(--courbe-vues),
+      filter 0.75s var(--courbe-vues);
+  }
+  .deux-vues[data-vue="2"] .deux-vues-haut {
+    transform: scale(0.9);
+    opacity: 0.45;
+    filter: brightness(0.7);
+  }
+  .deux-vues-bas {
+    position: fixed;
+    inset: 0;
+    z-index: 30; /* sous le bouton menu (z-40) */
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(1.5rem + var(--zone-haut)) calc(3.5rem + var(--zone-droite)) calc(1.5rem + var(--zone-bas)) calc(3.5rem + var(--zone-gauche));
+    background: var(--fond-1);
+    border-top: 1px solid var(--bord-verre);
+    border-radius: 1.5rem 1.5rem 0 0;
+    transform: translateY(100%);
+    transition:
+      transform 0.75s var(--courbe-vues),
+      border-radius 0.75s var(--courbe-vues);
+  }
+  .deux-vues[data-vue="2"] .deux-vues-bas {
+    transform: none;
+    border-radius: 0;
+  }
+}
+:root {
+  --courbe-vues: cubic-bezier(0.7, 0, 0.2, 1); /* départ franc, arrivée douce */
+}
+@media (prefers-reduced-motion: reduce) {
+  .deux-vues-haut,
+  .deux-vues-bas {
+    transition: none;
+  }
+}
+.deux-vues[data-instantane] .deux-vues-haut,
+.deux-vues[data-instantane] .deux-vues-bas {
+  transition: none;
+}

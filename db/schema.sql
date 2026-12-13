@@ -1,0 +1,527 @@
+-- Schéma de la base de Jarvis (SQLite), tel qu'après la migration 034.
+--
+-- Source de vérité pour une base NEUVE :  l'exécute en entier puis fixe
+-- PRAGMA user_version au numéro de la dernière migration. Une base existante n'exécute que les
+-- migrations de db/migrations/ dont le numéro dépasse son user_version.
+--
+-- Pour changer le schéma : ajouter une migration NNN_nom.sql (ou .py) ET reporter le changement
+-- ici, pour qu'une base neuve et une base migrée restent identiques (tests/test_migrations.py).
+--
+-- Tables héritées de DynaStasis gardées parce qu'elles contiennent des lignes, mais plus lues
+-- par le code : semaines_audit, score_config, modes_config, logos_gpa.
+
+
+CREATE TABLE focus_sessions (
+    id                  INTEGER PRIMARY KEY,
+    numero_session      INTEGER UNIQUE,
+    date_session        TEXT    NOT NULL,
+    heure_debut         TEXT    NOT NULL,
+    heure_fin           TEXT,
+    duree_min           REAL,
+    heures_manuelles    REAL,
+    channel             TEXT    DEFAULT 'local',
+    piliers             TEXT,   -- pilier(s) taggés, CSV parmi FORGE/LOGOS/VIGUEUR/RESONNANCE/SYSTEME
+    source              TEXT    NOT NULL DEFAULT 'local'
+                         CHECK (source IN ('discord_wrk','local_cli','manual')),
+    semaine_id          INTEGER REFERENCES semaines_audit(id),
+    created_at          TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), domaine TEXT, objectif_id INTEGER REFERENCES objectifs(id), debut_ts TEXT,
+    UNIQUE (date_session, heure_debut, source)
+);
+CREATE INDEX idx_focus_date ON focus_sessions(date_session DESC);
+
+CREATE TABLE comptes (
+    id           INTEGER PRIMARY KEY,
+    source       TEXT NOT NULL,
+    type_compte  TEXT NOT NULL,
+    libelle      TEXT NOT NULL,
+    classe_actif TEXT NOT NULL
+                  CHECK (classe_actif IN ('liquidites','livrets','actions','fonds_euros','immobilier')),
+    actif        INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE soldes_comptes (
+    id            INTEGER PRIMARY KEY,
+    compte_id     INTEGER NOT NULL REFERENCES comptes(id),
+    date_snapshot TEXT    NOT NULL,
+    solde         REAL    NOT NULL,
+    semaine_id    INTEGER REFERENCES semaines_audit(id),
+    UNIQUE (compte_id, date_snapshot)
+);
+
+CREATE TABLE objectifs (
+    id                     INTEGER PRIMARY KEY,
+    titre                  TEXT    NOT NULL,
+    pilier                 TEXT    NOT NULL
+                            CHECK (pilier IN ('FORGE','LOGOS','VIGUEUR','RESONNANCE','SYSTEME')),
+    statut                 TEXT    NOT NULL DEFAULT 'actif'
+                            CHECK (statut IN ('actif','en_pause','termine','abandonne')),
+    date_cible             TEXT,
+    description            TEXT,
+    priorite  INTEGER DEFAULT 1 CHECK (priorite BETWEEN 1 AND 3),
+    created_at             TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at             TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+, domaine TEXT, mesure TEXT, cible REAL);
+
+CREATE TABLE taches (
+    id            INTEGER PRIMARY KEY,
+    titre         TEXT    NOT NULL,
+    description   TEXT,
+    objectif_id   INTEGER REFERENCES objectifs(id),
+    priorite      INTEGER NOT NULL DEFAULT 3 CHECK (priorite BETWEEN 1 AND 3),
+    statut        TEXT    NOT NULL DEFAULT 'todo'
+                   CHECK (statut IN ('todo','en_cours','fait','annule')),
+    date_debut    TEXT,              -- début de la période (ISO date ou datetime)
+    date_echeance TEXT,              -- fin / deadline
+    heure_debut   TEXT,              -- "HH:MM"
+    heure_fin     TEXT,              -- "HH:MM"
+    completed_at  TEXT,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+, cours_id INTEGER REFERENCES cours_ecole(id), genre TEXT, note_obtenue TEXT);
+CREATE INDEX idx_taches_priorite ON taches(priorite, statut);
+
+CREATE TABLE cours_ecole (
+    id            INTEGER PRIMARY KEY,
+    semestre      TEXT,              -- NULL = ligne de référentiel (catalogue) ; sinon "A23 (TC01)"
+    code          TEXT    NOT NULL,
+    intitule      TEXT    NOT NULL,
+    type_uv       TEXT,
+    credits       INTEGER,
+    note          TEXT,              -- note obtenue pour une ligne d'historique
+    description   TEXT,
+    disponibilite TEXT,              -- "Automne" | "Printemps" | "Automne, Printemps"
+    competences   TEXT,              -- codes référentiel C1-1, C5-2, ... séparés par virgule
+    en_cours      INTEGER NOT NULL DEFAULT 0,
+    valide        INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (semestre, code)
+);
+
+CREATE TABLE logos_gpa (
+    id                INTEGER PRIMARY KEY CHECK (id = 1),
+    tc_gpa            REAL,
+    tc_uvs            INTEGER,
+    branche_gpa       REAL,
+    branche_uvs       INTEGER,
+    global_gpa        REAL,
+    global_uvs        INTEGER,
+    cible_gpa         REAL,
+    cible_uvs         INTEGER,
+    cs_gpa            REAL,
+    cs_uvs            INTEGER,
+    tm_gpa            REAL,
+    tm_uvs            INTEGER,
+    tsh_gpa           REAL,
+    tsh_uvs           INTEGER,
+    semestres_passes  INTEGER,
+    updated_at        TEXT
+);
+
+CREATE TABLE projets (
+    id          INTEGER PRIMARY KEY,
+    titre       TEXT    NOT NULL,
+    description TEXT,
+    statut      TEXT    NOT NULL DEFAULT 'en_cours'
+                 CHECK (statut IN ('en_cours','en_pause','termine','abandonne')),
+    objectif_id INTEGER REFERENCES objectifs(id),
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE projet_phases (
+    id              INTEGER PRIMARY KEY,
+    projet_id       INTEGER NOT NULL REFERENCES projets(id) ON DELETE CASCADE,
+    ordre           INTEGER NOT NULL DEFAULT 0,
+    titre           TEXT    NOT NULL,
+    objectif        TEXT,
+    prochaine_etape TEXT,
+    notes_json      TEXT,   -- [[titre, corps], ...]
+    UNIQUE (projet_id, ordre)
+);
+
+CREATE TABLE projet_taches (
+    id       INTEGER PRIMARY KEY,
+    phase_id INTEGER NOT NULL REFERENCES projet_phases(id) ON DELETE CASCADE,
+    ordre    INTEGER NOT NULL DEFAULT 0,
+    libelle  TEXT    NOT NULL,
+    fait     INTEGER NOT NULL DEFAULT 0 CHECK (fait IN (0, 1)),
+    done_at  TEXT
+);
+CREATE INDEX idx_projets_statut ON projets(statut);
+CREATE INDEX idx_projet_phases_projet ON projet_phases(projet_id, ordre);
+CREATE INDEX idx_projet_taches_phase ON projet_taches(phase_id, fait);
+
+CREATE TABLE score_config (
+    cle    TEXT PRIMARY KEY,
+    valeur REAL NOT NULL
+);
+
+CREATE TABLE modes_config (
+    code              TEXT PRIMARY KEY,
+    libelle           TEXT NOT NULL,
+    focus_jour_min    REAL NOT NULL,
+    focus_semaine_min REAL NOT NULL,
+    tag_pro           INTEGER NOT NULL DEFAULT 0,
+    ordre             INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE "semaines_audit" (
+    id                      INTEGER PRIMARY KEY,
+    week_start              TEXT    NOT NULL UNIQUE, -- ISO "2026-05-18"
+    week_label              TEXT    NOT NULL,        -- "Audit S21 – 18/05/2026"
+
+    -- VIGUEUR / Intervals.icu
+    ctl                     REAL,
+    atl                     REAL,
+    tsb                     REAL,
+    tss                     REAL,
+    ctl_delta               REAL,
+    vo2max                  REAL,
+    distance_km             REAL,
+    temps_sport_min         REAL,
+
+    -- TEMPS ÉCRAN / Samsung ADB
+    screen_time_min         REAL,
+    top_apps_text           TEXT,
+
+    -- FINANCE
+    capital_eur             REAL,
+    investissement_pea      INTEGER DEFAULT 0,
+    av_fonds_euros          INTEGER DEFAULT 0,
+    av_uc_diversifies       INTEGER DEFAULT 0,
+
+    -- RÉSONNANCE
+    social                  TEXT CHECK (social IN ('Connecté/Ressourcé','Isolé',NULL)),
+    pivot                   TEXT,
+
+    -- ROLLUPS calculés (cascade depuis focus_sessions + habitude_logs)
+    deep_focus_min          REAL,
+    nuits_bonne_recup       INTEGER,
+    sessions_lecture        INTEGER,
+    sessions_sport          INTEGER,
+    sessions_jeune          INTEGER,
+    score_semaine           REAL,   -- score semaine 0-100 (100=parfait)
+    hrv_delta_s1            REAL,   -- delta HRV médiane vs semaine précédente
+    focus_engagement_min     REAL,   -- minutes focus taguées FORGE_ENGAGEMENT (rollup cascade)
+    focus_projets_fond_min  REAL,   -- minutes focus FORGE_HARDSKILLS+FORGE_PRO+LOGOS (rollup cascade)
+    alertes_json            TEXT,
+
+    -- META
+    mode_actif              TEXT ,
+    created_at              TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at              TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+, is_frozen INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE journal_quotidien (
+    date_entry      TEXT PRIMARY KEY,          -- AAAA-MM-JJ
+    travail_redige  TEXT,                      -- ce que j'ai rédigé / produit aujourd'hui
+    notions         TEXT,                      -- notions apprises
+    sport_type      TEXT,                      -- ex. muscu haut du corps, course
+    sport_min       INTEGER,                   -- durée de la séance (minutes)
+    sport_notes     TEXT,                      -- détail de la séance
+    focus_min       INTEGER,                   -- temps de concentration (minutes)
+    poids_kg        REAL,
+    nlh_avancement  TEXT,                      -- avancée sur le projet NLH
+    nlh_pct         INTEGER,                   -- avancement global du projet NLH (0-100)
+    coucher         TEXT,                      -- HH:MM (veille au soir)
+    lever           TEXT,                      -- HH:MM
+    sommeil_min     INTEGER,                   -- calculé à partir de coucher / lever
+    maj_le          TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+, ecran_min INTEGER, sans_sport INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE pilote_programmes (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom          TEXT NOT NULL,
+    organisme    TEXT,
+    url          TEXT,                         -- accès direct au site du programme
+    statut       TEXT NOT NULL DEFAULT 'À surveiller',
+    ouverture    TEXT,                         -- AAAA-MM-JJ : ouverture des candidatures
+    date_limite  TEXT,                         -- AAAA-MM-JJ : clôture des candidatures
+    conditions   TEXT,                         -- âge, diplôme, anglais, médical…
+    notes        TEXT,
+    maj_le       TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+, pays TEXT, financement TEXT, langue TEXT);
+
+CREATE TABLE pilote_etapes (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    programme_id  INTEGER REFERENCES pilote_programmes(id) ON DELETE CASCADE,
+    titre         TEXT NOT NULL,
+    fait          INTEGER NOT NULL DEFAULT 0,
+    echeance      TEXT,
+    ordre         INTEGER NOT NULL DEFAULT 0,
+    notes         TEXT
+);
+CREATE INDEX idx_pilote_etapes_programme ON pilote_etapes(programme_id);
+
+CREATE TABLE pilote_liens (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    titre      TEXT NOT NULL,
+    url        TEXT,
+    categorie  TEXT NOT NULL DEFAULT 'Autre',  -- Préparation, Médical, Autre
+    notes      TEXT,
+    ordre      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE journal_seances (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    date_entry  TEXT NOT NULL,
+    categorie   TEXT NOT NULL,  -- Salle de musculation, Piste, Vélo, Street workout, Kiné, Autre
+    duree_min   INTEGER,
+    notes       TEXT
+);
+CREATE INDEX idx_journal_seances_date ON journal_seances(date_entry);
+
+CREATE TABLE minuteur_etat (
+    id                INTEGER PRIMARY KEY CHECK (id = 1),
+    phase             TEXT    NOT NULL DEFAULT 'inactif'
+                      CHECK (phase IN ('inactif', 'travail', 'pause', 'pret', 'suspendu')),
+    phase_suspendue   TEXT    CHECK (phase_suspendue IN ('travail', 'pause')),
+    debut_phase       TEXT,                    -- AAAA-MM-JJTHH:MM:SS, heure locale
+    duree_phase_s     INTEGER,                 -- durée de la phase en cours
+    reste_s           INTEGER,                 -- temps restant quand le minuteur est suspendu
+    travail_min       INTEGER NOT NULL DEFAULT 25,
+    pause_min         INTEGER NOT NULL DEFAULT 5,
+    pause_longue      INTEGER NOT NULL DEFAULT 0,   -- 1 : pause de 15 min toutes les 4 séances
+    cycles            INTEGER NOT NULL DEFAULT 0,   -- séances de travail terminées dans la série
+    domaine           TEXT,
+    objectif_id       INTEGER REFERENCES objectifs(id)
+);
+
+CREATE TABLE projet_liens (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    projet  TEXT NOT NULL,
+    titre   TEXT NOT NULL,
+    url     TEXT NOT NULL,                     -- toujours https://
+    ordre   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_projet_liens_projet ON projet_liens(projet);
+
+CREATE TABLE projet_notes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    projet     TEXT NOT NULL,
+    date_note  TEXT NOT NULL,                  -- AAAA-MM-JJ
+    texte      TEXT NOT NULL,
+    cree_le    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX idx_projet_notes_projet ON projet_notes(projet, date_note);
+
+CREATE TABLE budget_categories (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom               TEXT    NOT NULL UNIQUE,
+    plafond_centimes  INTEGER NOT NULL DEFAULT 0 CHECK (plafond_centimes >= 0),  -- par mois
+    ordre             INTEGER NOT NULL DEFAULT 0,
+    actif             INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE budget_depenses (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    date_depense      TEXT    NOT NULL,                                   -- AAAA-MM-JJ
+    montant_centimes  INTEGER NOT NULL CHECK (montant_centimes > 0),
+    categorie_id      INTEGER NOT NULL REFERENCES budget_categories(id),
+    libelle           TEXT,
+    cree_le           TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX idx_budget_depenses_date ON budget_depenses(date_depense);
+
+CREATE TABLE budget_mois (
+    mois                       TEXT PRIMARY KEY,                          -- AAAA-MM
+    revenus_centimes           INTEGER NOT NULL DEFAULT 0 CHECK (revenus_centimes >= 0),
+    objectif_epargne_centimes  INTEGER NOT NULL DEFAULT 0 CHECK (objectif_epargne_centimes >= 0)
+);
+
+CREATE TABLE projet_todo (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    projet   TEXT    NOT NULL,
+    section  TEXT    NOT NULL,
+    ordre    INTEGER NOT NULL,
+    libelle  TEXT    NOT NULL,
+    fait     INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (projet, ordre)
+);
+
+CREATE TABLE notes_jour (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    date_note TEXT    NOT NULL,                         -- AAAA-MM-JJ (fuseau configuré)
+    texte     TEXT    NOT NULL,
+    source    TEXT    NOT NULL DEFAULT 'pc'
+               CHECK (source IN ('pc', 'telephone', 'tablette')),
+    ajoute_le TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX idx_notes_jour_date ON notes_jour(date_note, id);
+
+CREATE TABLE note_blocs (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    date_note TEXT    NOT NULL,
+    ordre     INTEGER NOT NULL,
+    texte     TEXT    NOT NULL,
+    empreinte TEXT    NOT NULL,
+    statut    TEXT    NOT NULL DEFAULT 'en_attente'
+               CHECK (statut IN ('en_attente', 'traite', 'ignore')),
+    cree_le   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), ia_essais INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (date_note, empreinte)
+);
+
+CREATE TABLE actions (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposition_id INTEGER NOT NULL REFERENCES propositions(id),
+    genre          TEXT    NOT NULL CHECK (genre IN ('valider', 'refuser')),
+    table_cible    TEXT,                                 -- ligne créée par la validation
+    ligne_id       INTEGER,
+    avant          TEXT    NOT NULL,
+    fait_le        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    annulee_le     TEXT
+);
+CREATE INDEX idx_actions_proposition ON actions(proposition_id);
+
+CREATE TABLE agenda_taches (
+    href TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    tache_id INTEGER NOT NULL UNIQUE REFERENCES taches(id) ON DELETE CASCADE,
+    etag TEXT,
+    empreinte TEXT NOT NULL
+, collection TEXT NOT NULL DEFAULT 'jarvis');
+
+CREATE TABLE revisions_taches (
+    plan TEXT NOT NULL,
+    element TEXT NOT NULL,
+    tache_id INTEGER NOT NULL UNIQUE REFERENCES taches(id) ON DELETE CASCADE,
+    PRIMARY KEY (plan, element)
+);
+
+CREATE TABLE rendez_vous (
+    id          INTEGER PRIMARY KEY,
+    titre       TEXT NOT NULL,
+    date        TEXT NOT NULL,                           -- AAAA-MM-JJ
+    heure_debut TEXT,                                    -- HH:MM ; NULL = toute la journée
+    heure_fin   TEXT,
+    description TEXT,
+    cree_le     TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE agenda_rendez_vous (
+    rdv_id    INTEGER PRIMARY KEY,
+    href      TEXT NOT NULL UNIQUE,
+    etag      TEXT,
+    empreinte TEXT NOT NULL
+);
+
+CREATE TABLE "propositions" (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    bloc_id           INTEGER NOT NULL REFERENCES note_blocs(id),
+    type              TEXT    NOT NULL
+                       CHECK (type IN ('tache', 'rdv', 'decision', 'idee', 'appris', 'seance',
+                                       'mesure', 'inconnu')),
+    axe               TEXT    CHECK (axe IN ('etudes', 'aviation', 'corps', 'perso')),
+    projet            TEXT,
+    titre             TEXT    NOT NULL,
+    echeance          TEXT,                              -- AAAA-MM-JJ (jour d'une séance ou d'une mesure)
+    duree_min         INTEGER,
+    priorite          INTEGER CHECK (priorite BETWEEN 1 AND 4),
+    fait              INTEGER NOT NULL DEFAULT 0,
+    statut            TEXT    NOT NULL DEFAULT 'proposee'
+                       CHECK (statut IN ('proposee', 'validee', 'refusee')),
+    destination_table TEXT,
+    destination_id    INTEGER,
+    cree_le           TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    maj_le            TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    genre             TEXT    CHECK (genre IN ('devoir', 'examen')),
+    objectif_id       INTEGER REFERENCES objectifs(id),
+    heure             TEXT,
+    heure_fin         TEXT,
+    details           TEXT,                              -- JSON
+    origine           TEXT    NOT NULL DEFAULT 'note' CHECK (origine IN ('note', 'claude'))
+);
+CREATE INDEX idx_propositions_statut ON propositions(statut, id);
+CREATE INDEX idx_propositions_bloc ON propositions(bloc_id);
+
+CREATE TABLE plan_creneaux (
+    id         INTEGER PRIMARY KEY,
+    tache_id   INTEGER NOT NULL,                 -- pas de clé étrangère : la tâche peut disparaître
+    date       TEXT    NOT NULL,                 -- AAAA-MM-JJ
+    debut      TEXT    NOT NULL,                 -- HH:MM
+    fin        TEXT    NOT NULL,                 -- HH:MM
+    titre      TEXT    NOT NULL,
+    statut     TEXT    NOT NULL DEFAULT 'prevu' CHECK (statut IN ('prevu', 'retire', 'efface')),
+    href       TEXT,
+    etag       TEXT,
+    empreinte  TEXT,
+    cree_le    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX idx_plan_creneaux_date ON plan_creneaux(date, statut);
+
+CREATE TABLE resumes_semaine (
+    lundi    TEXT PRIMARY KEY,                       -- AAAA-MM-JJ
+    texte    TEXT NOT NULL,                          -- Markdown
+    cree_le  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE semaines (
+    semaine      TEXT PRIMARY KEY,                 -- lundi de la semaine, AAAA-MM-JJ
+    mode         TEXT NOT NULL DEFAULT 'nominal'
+                  CHECK (mode IN ('nominal','plan_b','degrade','survie')),
+    priorite_1   TEXT,
+    priorite_2   TEXT,
+    priorite_3   TEXT,
+    fait_1       INTEGER NOT NULL DEFAULT 0,
+    fait_2       INTEGER NOT NULL DEFAULT 0,
+    fait_3       INTEGER NOT NULL DEFAULT 0,
+    revue_le     TEXT,                             -- revue du dimanche faite (date et heure)
+    maj_le       TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE pilotest_sessions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    date       TEXT NOT NULL,                      -- AAAA-MM-JJ
+    duree_min  INTEGER,
+    score      REAL CHECK (score IS NULL OR (score >= 0 AND score <= 100)),
+    notes      TEXT,
+    cree_le    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX idx_pilotest_date ON pilotest_sessions(date);
+
+-- Savoirs : index des fichiers de cours (lecture seule) et recherche plein texte (FTS5).
+CREATE TABLE savoirs_fichiers (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    racine       TEXT NOT NULL,                    -- dossier racine indexé (chemin absolu)
+    chemin       TEXT NOT NULL,                    -- relatif à la racine, séparé par « / »
+    dossier      TEXT NOT NULL,                    -- dossier relatif ('' à la racine)
+    nom          TEXT NOT NULL,
+    extension    TEXT NOT NULL,                    -- en minuscules, sans le point
+    genre        TEXT NOT NULL,                    -- pdf, image, code, texte, document, autre
+    periode      TEXT,                             -- semestre ou année (GI03, PT…), déduit des dossiers
+    matiere      TEXT,                             -- AI38, Maths…, déduite des dossiers
+    matiere_cle  TEXT,                             -- matière comparable d'une année à l'autre
+    taille       INTEGER NOT NULL,                 -- octets
+    modifie_le   TEXT NOT NULL,                    -- date de modification du fichier
+    texte        TEXT,                             -- texte extrait (tronqué), NULL si aucun
+    indexe_le    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (racine, chemin)
+);
+CREATE INDEX idx_savoirs_dossier ON savoirs_fichiers(racine, dossier);
+CREATE INDEX idx_savoirs_matiere ON savoirs_fichiers(matiere_cle);
+
+CREATE TABLE savoirs_racines (
+    racine       TEXT PRIMARY KEY,                 -- chemin absolu
+    parcouru_le  TEXT NOT NULL                     -- dernier parcours complet
+);
+
+CREATE VIRTUAL TABLE savoirs_recherche USING fts5(
+    nom, chemin, texte,
+    content='savoirs_fichiers', content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER savoirs_fichiers_ai AFTER INSERT ON savoirs_fichiers BEGIN
+    INSERT INTO savoirs_recherche(rowid, nom, chemin, texte)
+    VALUES (new.id, new.nom, new.chemin, new.texte);
+END;
+
+CREATE TRIGGER savoirs_fichiers_ad AFTER DELETE ON savoirs_fichiers BEGIN
+    INSERT INTO savoirs_recherche(savoirs_recherche, rowid, nom, chemin, texte)
+    VALUES ('delete', old.id, old.nom, old.chemin, old.texte);
+END;
+
+CREATE TRIGGER savoirs_fichiers_au AFTER UPDATE ON savoirs_fichiers BEGIN
+    INSERT INTO savoirs_recherche(savoirs_recherche, rowid, nom, chemin, texte)
+    VALUES ('delete', old.id, old.nom, old.chemin, old.texte);
+    INSERT INTO savoirs_recherche(rowid, nom, chemin, texte)
+    VALUES (new.id, new.nom, new.chemin, new.texte);
+END;

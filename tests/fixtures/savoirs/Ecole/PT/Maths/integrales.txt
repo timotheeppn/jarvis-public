@@ -1,0 +1,2 @@
+Intégrales impropres : convergence, critère de Riemann.
+Une intégrale converge si la limite existe. Intégrales de référence.

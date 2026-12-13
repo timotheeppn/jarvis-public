@@ -1,0 +1,11 @@
+[Unit]
+Description=Jarvis — sauvegarde de la base SQLite (copie vérifiée, 14 gardées)
+
+[Service]
+Type=oneshot
+WorkingDirectory=__WORKDIR__
+# ~/.local/share/jarvis/sauvegardes/ ; rotation : les 14 plus récentes sont gardées
+ExecStart=/usr/bin/python3 __WORKDIR__/scripts/backup_db.py --db __BASE__ --keep 14
+SyslogIdentifier=jarvis-sauvegarde
+# Copies lisibles par toi seul (600)
+UMask=0077

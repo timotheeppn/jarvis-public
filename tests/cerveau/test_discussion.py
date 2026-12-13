@@ -1,0 +1,295 @@
+"""Discussion : actions demandées à Jarvis dans le chat, et historique Markdown du jour."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from fastapi.testclient import TestClient
+
+from src.cerveau import discussion, ia
+from src.services import agenda as agenda_svc
+
+JOUR = dt.date(2026, 12, 9)
+MAINTENANT = dt.datetime(2026, 12, 9, 9, 30)
+
+
+def _tache(conn, titre: str) -> None:
+    conn.execute("INSERT INTO taches (titre, priorite, statut) VALUES (?, 1, 'todo')", (titre,))
+
+
+def test_rdv_aujourdhui_refait_le_plan_autour(conn, monkeypatch):
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    _tache(conn, "réviser AI38 ~8h")  # assez long pour remplir l'après-midi
+    actions = [
+        {
+            "type": "rdv",
+            "titre": "RDV médical",
+            "date": "2026-12-09",
+            "heure_debut": "16:00",
+            "heure_fin": "",
+        },
+        {
+            "type": "replanifier",
+            "titre": "",
+            "date": "2026-12-09",
+            "heure_debut": "",
+            "heure_fin": "",
+        },
+    ]
+    comptes = discussion.executer(conn, actions, JOUR, MAINTENANT, lambda d: [])
+    assert comptes[0] == "✓ Rendez-vous ajouté : RDV médical, aujourd'hui 16:00–17:00."
+    assert comptes[1].startswith("✓ Plan d'aujourd'hui refait :")
+    sessions = conn.execute(
+        "SELECT debut, fin FROM plan_creneaux WHERE date = '2026-12-09' AND statut = 'prevu'"
+    ).fetchall()
+    assert sessions and all(f <= "16:00" or d >= "17:00" for d, f in sessions)
+
+    # Renvoyée au tour suivant (Claude voit l'historique) : pas de doublon.
+    discussion.executer(conn, actions[:1], JOUR, MAINTENANT, lambda d: [])
+    assert conn.execute("SELECT count(*) FROM rendez_vous").fetchone()[0] == 1
+
+
+def test_tache_et_actions_invalides(conn, monkeypatch):
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    comptes = discussion.executer(
+        conn,
+        [
+            {
+                "type": "tache",
+                "titre": "appeler le garage",
+                "date": "2026-12-11",
+                "heure_debut": "",
+                "heure_fin": "",
+            },
+            {
+                "type": "rdv",
+                "titre": "",
+                "date": "2026-12-09",
+                "heure_debut": "16:00",
+                "heure_fin": "",
+            },
+            {
+                "type": "replanifier",
+                "titre": "",
+                "date": "2026-12-01",
+                "heure_debut": "",
+                "heure_fin": "",
+            },
+        ],
+        JOUR,
+        MAINTENANT,
+        lambda d: [],
+    )
+    assert comptes == ["✓ Tâche ajoutée : appeler le garage, pour vendredi 11 décembre."]
+    assert conn.execute("SELECT count(*) FROM rendez_vous").fetchone()[0] == 0
+
+
+def test_historique_markdown_du_jour():
+    discussion.noter(
+        MAINTENANT, "j'ai un rdv à 16h", "C'est noté.\n\n✓ Rendez-vous ajouté.", ["note du 9 déc."]
+    )
+    discussion.noter(MAINTENANT.replace(hour=10), "et demain ?", "Rien.")
+    texte = discussion.fichier_du_jour(JOUR).read_text(encoding="utf-8")
+    assert texte.startswith("---\ndate: 2026-12-09\ntype: discussion-jarvis")
+    assert texte.count("# Discussion avec Jarvis") == 1
+    assert (
+        "## 09:30\n\n**Moi** : j'ai un rdv à 16h\n\n**Jarvis** :\n> C'est noté.\n>\n> ✓ Rendez-vous ajouté."
+        in texte
+    )
+    assert "*Sources : note du 9 déc.*" in texte and "## 10:30" in texte
+
+
+def test_api_discuter_execute_et_note(db, conn, monkeypatch):
+    from src.api import jarvis as route
+    from src.api.main import app
+
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    monkeypatch.setattr(route, "now_local", lambda: dt.datetime(2026, 12, 9, 9, 30))
+    monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
+    monkeypatch.setattr(
+        ia,
+        "appeler",
+        lambda *a, **k: {
+            "reponse": "J'ajoute ton rendez-vous et je refais ton plan.",
+            "sources": [],
+            "actions": [
+                {
+                    "type": "rdv",
+                    "titre": "RDV médical",
+                    "date": "2026-12-09",
+                    "heure_debut": "16:00",
+                    "heure_fin": "17:00",
+                },
+                {
+                    "type": "replanifier",
+                    "titre": "",
+                    "date": "2026-12-09",
+                    "heure_debut": "",
+                    "heure_fin": "",
+                },
+            ],
+        },
+    )
+    monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
+    r = (
+        TestClient(app)
+        .post(
+            "/api/v1/compagnon/discuter",
+            headers={"Authorization": "Bearer secret"},
+            json={"message": "j'ai un rdv médical aujourd'hui à 16h, mets à jour le planning"},
+        )
+        .json()
+    )
+    assert r["niveau"] == 2 and r["actions"][0].startswith("✓ Rendez-vous ajouté : RDV médical")
+    assert "✓ Plan d'aujourd'hui refait" in r["reponse"]
+    assert tuple(conn.execute("SELECT titre, heure_debut FROM rendez_vous").fetchone()) == (
+        "RDV médical",
+        "16:00",
+    )
+    assert "mets à jour le planning" in discussion.fichier_du_jour(JOUR).read_text(encoding="utf-8")
+
+
+def _action(type_: str, **champs) -> dict:
+    base = {"titre": "", "date": "", "heure_debut": "", "heure_fin": "", "champ": "", "valeur": ""}
+    return {**base, "type": type_, **champs}
+
+
+def test_mesure_ecrit_le_journal_et_recalcule_le_sommeil(conn, monkeypatch):
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    actions = [
+        _action("mesure", champ="coucher", valeur="02:00", date="2026-12-08"),
+        _action("mesure", champ="lever", valeur="12h", date="2026-12-09"),
+        _action("mesure", champ="lever", valeur="tard", date="2026-12-09"),  # illisible : ignorée
+        _action("mesure", champ="taille", valeur="180", date="2026-12-09"),  # champ inconnu
+    ]
+    comptes = discussion.executer(conn, actions, JOUR, MAINTENANT, lambda d: [])
+    assert comptes == [
+        "✓ Journal de mardi 8 décembre : Coucher : 02:00.",
+        "✓ Journal de aujourd'hui : Lever : 12:00.",
+    ]
+    ligne = conn.execute(
+        "SELECT lever, sommeil_min FROM journal_quotidien WHERE date_entry = '2026-12-09'"
+    ).fetchone()
+    assert tuple(ligne) == ("12:00", 600)
+    # renvoyée au tour suivant : rien de refait
+    assert discussion.executer(conn, actions[1:2], JOUR, MAINTENANT, lambda d: []) == []
+
+
+def test_valider_note_valide_ce_qui_peut_l_etre(conn, monkeypatch):
+    from src.cerveau import service
+
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    monkeypatch.setattr(ia, "programme", lambda: None)  # tri sans Claude
+    service.ajouter(conn, "2026-12-09", "- [ ] appeler le garage\n\nil a fait beau")
+    comptes = discussion.executer(
+        conn, [_action("valider_note", date="2026-12-09")], JOUR, MAINTENANT, lambda d: []
+    )
+    assert comptes == [
+        "✓ Note de aujourd'hui : 1 proposition(s) validée(s), 1 à retoucher sur la page Note."
+    ]
+    assert (
+        conn.execute("SELECT count(*) FROM taches WHERE titre = 'appeler le garage'").fetchone()[0]
+        == 1
+    )
+    comptes = discussion.executer(
+        conn, [_action("valider_note", date="2026-12-10")], JOUR, MAINTENANT, lambda d: []
+    )
+    assert comptes == ["Rien à valider dans la note de demain."]
+
+
+def test_api_discuter_remplit_la_note_du_jour_sans_doublon(db, conn, monkeypatch):
+    """« Je me suis levé à midi et j'ai compris les graphes » : le lever va dans le journal
+    (action), la phrase dans la note du jour ; le tri de la note ne repropose pas le lever."""
+    from src.api import jarvis as route
+    from src.api.main import app
+    from src.cerveau import service
+
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    monkeypatch.setattr(route, "now_local", lambda: dt.datetime(2026, 12, 9, 13, 0))
+    monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
+    monkeypatch.setattr(
+        ia,
+        "appeler",
+        lambda *a, **k: {
+            "reponse": "Noté, bon réveil !",
+            "sources": [],
+            "a_noter": "Je me suis levé à midi et j'ai compris les graphes.",
+            "actions": [
+                {
+                    "type": "mesure",
+                    "titre": "",
+                    "date": "2026-12-09",
+                    "heure_debut": "",
+                    "heure_fin": "",
+                    "champ": "lever",
+                    "valeur": "12:00",
+                },
+            ],
+        },
+    )
+
+    def tri(texte):  # Claude trie le bloc ajouté : le lever (déjà fait) et une chose apprise
+        bloc = next(
+            int(x.split()[1].rstrip("]")) for x in texte.splitlines() if x.startswith("[bloc ")
+        )
+        return {
+            "blocs": [
+                {
+                    "id": bloc,
+                    "propositions": [
+                        {
+                            "type": "mesure",
+                            "titre": "lever",
+                            "champ": "lever",
+                            "valeur": "12:00",
+                            "echeance": "2026-12-09",
+                        },
+                        {"type": "appris", "titre": "Les graphes"},
+                    ],
+                }
+            ]
+        }
+
+    monkeypatch.setattr(ia, "lancer", tri)
+    monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
+    r = (
+        TestClient(app)
+        .post(
+            "/api/v1/compagnon/discuter",
+            headers={"Authorization": "Bearer secret"},
+            json={
+                "message": "je me suis levé à midi, j'ai compris les graphes",
+                "source": "telephone",
+            },
+        )
+        .json()
+    )
+    assert r["actions"] == [
+        "✓ Journal de aujourd'hui : Lever : 12:00.",
+        "✓ Ajouté à ta note du jour.",
+    ]
+    note = conn.execute("SELECT texte, source FROM notes_jour").fetchone()
+    assert tuple(note) == (
+        "Dit à Jarvis : Je me suis levé à midi et j'ai compris les graphes.",
+        "telephone",
+    )
+    restantes = [p["titre"] for p in service.etat_jour(conn, "2026-12-09")["propositions"]]
+    assert restantes == ["Les graphes"]
+
+
+def test_une_question_ne_va_pas_dans_la_note(db, conn, monkeypatch):
+    from src.api.main import app
+
+    monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
+    monkeypatch.setattr(
+        ia,
+        "appeler",
+        lambda *a, **k: {"reponse": "Rien demain.", "sources": [], "actions": [], "a_noter": ""},
+    )
+    monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
+    TestClient(app).post(
+        "/api/v1/compagnon/discuter",
+        headers={"Authorization": "Bearer secret"},
+        json={"message": "qu'est-ce que j'ai demain ?"},
+    )
+    assert conn.execute("SELECT count(*) FROM notes_jour").fetchone()[0] == 0

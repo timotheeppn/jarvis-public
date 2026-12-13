@@ -1,0 +1,98 @@
+[
+  {
+    "nom": "aujourd'hui, demain, après-demain",
+    "reference": "2026-12-04",
+    "note": "TODO: courses aujourd'hui\nTODO: pressing demain\nTODO: vidange après-demain",
+    "attendu": [
+      {"type": "tache", "titre": "courses", "echeance": "2026-12-04"},
+      {"type": "tache", "titre": "pressing", "echeance": "2026-12-05"},
+      {"type": "tache", "titre": "vidange", "echeance": "2026-12-06"}
+    ]
+  },
+  {
+    "nom": "jour de la semaine : le prochain, jamais le jour même",
+    "reference": "2026-12-04",
+    "note": "- [ ] appeler l'aéroclub lundi\n- [ ] rendre le livre vendredi\n- [ ] footing dimanche",
+    "attendu": [
+      {"type": "tache", "titre": "appeler l'aéroclub", "echeance": "2026-12-07"},
+      {"type": "tache", "titre": "rendre le livre", "echeance": "2026-12-11"},
+      {"type": "tache", "titre": "footing", "echeance": "2026-12-06"}
+    ]
+  },
+  {
+    "nom": "« vendredi prochain » = celui de la semaine suivante",
+    "reference": "2026-12-08",
+    "note": "- [ ] rapport vendredi\n- [ ] oral vendredi prochain\n- [ ] dentiste lundi prochain",
+    "attendu": [
+      {"type": "tache", "titre": "rapport", "echeance": "2026-12-11"},
+      {"type": "tache", "titre": "oral", "echeance": "2026-12-18"},
+      {"type": "tache", "titre": "dentiste", "echeance": "2026-12-14"}
+    ]
+  },
+  {
+    "nom": "dans N jours / semaines (chiffres ou lettres)",
+    "reference": "2026-12-04",
+    "note": "- [ ] relancer le banquier dans 3 jours\n- [ ] bilan dans 2 semaines\n- [ ] visite dans une semaine",
+    "attendu": [
+      {"type": "tache", "titre": "relancer le banquier", "echeance": "2026-12-07"},
+      {"type": "tache", "titre": "bilan", "echeance": "2026-12-18"},
+      {"type": "tache", "titre": "visite", "echeance": "2026-12-11"}
+    ]
+  },
+  {
+    "nom": "« avant », « pour », « d'ici » sont retirés avec la date",
+    "reference": "2026-12-04",
+    "note": "- [ ] envoyer le dossier avant vendredi\n- [ ] imprimer le CV pour demain\n- [ ] trier les mails d’ici lundi",
+    "attendu": [
+      {"type": "tache", "titre": "envoyer le dossier", "echeance": "2026-12-11"},
+      {"type": "tache", "titre": "imprimer le CV", "echeance": "2026-12-05"},
+      {"type": "tache", "titre": "trier les mails", "echeance": "2026-12-07"}
+    ]
+  },
+  {
+    "nom": "date numérique : passe à l'année suivante si déjà passée",
+    "reference": "2026-12-04",
+    "note": "- [ ] inscription le 12/01\n- [ ] cadeaux le 25/12\n- [ ] facture le 04/12\n- [ ] visa le 3/2/2027",
+    "attendu": [
+      {"type": "tache", "titre": "inscription", "echeance": "2027-01-12"},
+      {"type": "tache", "titre": "cadeaux", "echeance": "2026-12-25"},
+      {"type": "tache", "titre": "facture", "echeance": "2026-12-04"},
+      {"type": "tache", "titre": "visa", "echeance": "2027-02-03"}
+    ]
+  },
+  {
+    "nom": "jour et mois en lettres, avec ou sans accent ni année",
+    "reference": "2026-12-04",
+    "note": "- [ ] médian 12 janvier\n- [ ] stage le 1er mars 2027\n- [ ] dossier 15 fevrier\n- [ ] repas de Noël jeudi 24 décembre",
+    "attendu": [
+      {"type": "tache", "titre": "médian", "echeance": "2027-01-12"},
+      {"type": "tache", "titre": "stage", "echeance": "2027-03-01"},
+      {"type": "tache", "titre": "dossier", "echeance": "2027-02-15"},
+      {"type": "tache", "titre": "repas de Noël", "echeance": "2026-12-24"}
+    ]
+  },
+  {
+    "nom": "date ISO",
+    "reference": "2026-12-04",
+    "note": "À faire: payer l'assurance 2026-12-12",
+    "attendu": [
+      {"type": "tache", "titre": "payer l'assurance", "echeance": "2026-12-12"}
+    ]
+  },
+  {
+    "nom": "date impossible laissée dans le texte",
+    "reference": "2026-12-04",
+    "note": "TODO: vérifier le 31/02",
+    "attendu": [
+      {"type": "tache", "titre": "vérifier le 31/02"}
+    ]
+  },
+  {
+    "nom": "majuscules acceptées",
+    "reference": "2026-12-04",
+    "note": "TODO: Révisions DEMAIN",
+    "attendu": [
+      {"type": "tache", "titre": "Révisions", "echeance": "2026-12-05"}
+    ]
+  }
+]

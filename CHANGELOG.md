@@ -1,0 +1,301 @@
+# Journal des changements
+
+Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas encore de versions numérotées : les changements sont regroupés par période.
+
+## Non publié
+
+### Ajouté (Galaxie des cours)
+- **Cours : vue Galaxie** (`/cours?vue=galaxie`, bascule « Dossiers | Galaxie ») : tes périodes, matières et notions en graphe. Une notion commune relie les matières qui en parlent, et la même matière est reliée d'une année à l'autre (Maths en PT ↔ Mathématiques en PCSI). Zoom à la molette ou en pinçant, recherche, panneau de détail qui mène à la liste ou à la fiche du fichier ; les fichiers récents de chaque matière s'affichent d'une touche. Moteur repris du web-graph de second-brain (MIT, voir `NOTICE`).
+
+### Ajouté (Cours, Système, Logs)
+- **Cours** devient une grande carte de la vue du bas de l'accueil (avec le nombre de fichiers et la date de mise à jour), à l'adresse `/cours`, et n'est plus un lien de la page École. La vue du bas a maintenant 8 cartes, en deux rangées de 4.
+- **Système : « Ce qui tourne sur le PC »** : services Jarvis et pilotage à distance (`systemctl --user status jarvis claude-remote`), ports ouverts (`ss -ltnp`), programmes les plus gourmands (comme `htop`, en photo), charge, mémoire et disque. Chaque sortie se copie pour la coller à Claude.
+- **Logs : commandes à copier** depuis l'ordinateur de dev : lancer le Jarvis de dev, rafraîchir sa base avec la vraie, mettre le vrai Jarvis à jour, suivre son journal, voir ses programmes. Réglages `JARVIS_SSH` (PC de Jarvis, ex. `tim@jarvis-serveur`) et `JARVIS_DEV_DOSSIER` (défaut `~/Projets/jarvis`).
+
+### Ajouté (Savoirs)
+- **Onglet Savoirs** (devenu **Cours**) : tes fichiers de cours, en lecture seule (Jarvis n'y écrit ni ne déplace jamais rien). Dossiers à régler dans `JARVIS_SAVOIRS_DOSSIERS` (secrets.env, séparés par « : »). Arbre des dossiers avec fil d'Ariane, fiche d'un fichier (ouvrir, télécharger, aperçu PDF, image ou texte), et **Reliés** : même matière dans un autre semestre ou une autre année (« Maths » en PT et « Mathématiques » en PCSI), même sujet (mots-clés communs), même dossier. **Recherche dans le contenu** des PDF, documents, textes et code. L'index se met à jour chaque nuit et par le bouton « Actualiser ». Lire le texte des PDF demande `pdftotext` (`sudo apt install poppler-utils`).
+- « Demande à Jarvis » cherche aussi dans tes fichiers de cours et cite le fichier.
+
+### Modifié
+
+- **Plus de nom « DynaStasis » dans le code** : variables `JARVIS_*` (`JARVIS_API_TOKEN`, `JARVIS_DB`, `JARVIS_ENV_FILE`, `JARVIS_SAUVEGARDES`…), base `~/.local/share/jarvis/jarvis.db`, réglages `~/.config/jarvis/`, sauvegardes `~/.local/share/jarvis/sauvegardes/jarvis-*.db`. `scripts/mettre-a-jour.sh` déplace l'ancienne installation une seule fois, Jarvis arrêté. Le crédit à DynaStasis reste dans `README.md`, `LICENSE` et `NOTICE`.
+
+### Corrigé (minuteur iPhone)
+- On ne pouvait ni mettre en pause ni arrêter facilement une séance : il n'y avait pas de pause, et le menu n'apparaissait qu'après 8 à 16 s d'attente du réseau quand le PC était éteint.
+
+### Corrigé (accueil)
+- L'accueil sur grand écran n'a plus de barre de défilement : la brume de la nébuleuse dépassait en bas de l'écran (22 px en 1920×1080).
+
+### Corrigé
+- Note du jour : une heure écrite en toutes lettres n'est plus perdue. « réveillé vers midi, midi et demi » donne bien « Lever : 12:00 » ; « 2h du matin », « minuit et quart », « 8h du soir » et les fourchettes (première heure gardée) sont compris. Une mesure que Jarvis ne sait pas lire reste proposée, « valeur à corriger », au lieu de disparaître, et ce que Jarvis écarte des réponses de Claude est noté dans Logs.
+
+### Ajouté
+- **Onglet Concentration refait**, sur le modèle de la page « Jarvis est éteint » : bascule Minuteur / Chrono, deux barres de pastilles (domaine, puis durée 25, 50, 90 min ou Perso), grand cadran à anneau et chiffres fins, **bruit blanc** (généré, sans fichier) et **plein écran** (fond noir, grands chiffres, bouton lecture/pause ; touche F, Échap pour sortir). L'horloge à plaquettes et le cadran à tirets sont retirés.
+- **Minuteur iPhone : vraie interface** : page plein écran (pastilles de domaine, cadran, Pause / Reprendre / Terminer, annulation en deux touches, plein écran noir à grands chiffres, bruit blanc, thèmes clair et sombre) affichée tout de suite, le réseau passant après. Widget refait : heure de fin, barre de progression, état en pause.
+- **Minuteur sur la page « Jarvis est éteint »** : l'écran se coupe en deux, minuteur de concentration et note du jour (côte à côte sur iPad et PC). Pomodoro 25/50/90 min ou chrono libre par domaine, pause, plein écran, bruit blanc, son de fin. Les séances attendent sur le téléphone puis partent vers Jarvis dès qu'il répond, à leur vraie heure, sans doublon ; la page ne quitte plus une séance en cours quand le PC revient.
+- **Minuteur iPhone (Scriptable)** : Pomodoro ou chrono libre avec une vraie alerte de fin même téléphone verrouillé, pause de 5 min, widget au compte à rebours en direct (écran d'accueil et écran verrouillé), Siri. Marche sans réseau : les séances partent vers Jarvis dès qu'il répond, à leur vraie heure, sans doublon (`POST /concentration/ajouter` accepte `debut`). Installation : `docs/minuteur.md`.
+- **La méthode des 3 documents** : la Boussole, l'Unfair Advantage et le PAO décrivent le projet perso et ses objectifs. Jarvis les lit (`~/.local/share/jarvis/methode/`, hors du dépôt) : la discussion aide à atteindre l'objectif et rappelle les limites rouges, le résumé de la semaine la juge face à la Boussole et au PAO. Modèles vierges dans `docs/methode/modeles/` ; l'onboarding écrit les 3 documents avec la personne avant de régler Jarvis.
+- La discussion avec Jarvis remplit la note du jour : ce que tu lui racontes de ta journée y est ajouté (« Dit à Jarvis : … ») et trié comme le reste. Ce qu'il a déjà enregistré n'est pas reproposé, et plus largement une proposition déjà présente dans le journal, les tâches ouvertes ou l'agenda est retirée.
+- Jarvis (la nébuleuse) écrit dans le journal quand on le lui demande (« note que je me suis levé à midi », « je pèse 72,4 ») et valide la note du jour (« valide ma note »). « Fais le boulot de ma note » : il en tire lui-même mesures, tâches et rendez-vous.
+- PC éteint : au lieu d'un écran vide, l'iPhone affiche « Jarvis est éteint » avec une note à écrire. Elle reste sur le téléphone et part dans la note du jour (avec son jour et son heure d'écriture) dès que Jarvis répond. Il faut ouvrir Jarvis une fois, PC allumé, après la mise à jour.
+- Onboarding pour installer Jarvis chez soi : `BIENVENUE.md` explique les 3 documents de base (README, installation, CLAUDE.md), et `/onboarding` dans Claude Code guide la personne : ses projets, les pages utiles pour elle, ses réglages, l'installation. Nouveaux réglages `JARVIS_PRENOM` et `JARVIS_PROFIL` (Claude parle de la bonne personne) et `JARVIS_PAGES_MASQUEES` (pages cachées du menu, des onglets et de l'accueil, ex. `pilote`).
+- Apparence au choix : mode automatique, clair ou sombre, et une troisième couleur, « Graphite et lavande » (inspirée de Second Brain). Chaque couleur a sa version claire. Réglable dans Personnalisation ou par Ctrl+K (« Thème clair », « Thème sombre »…).
+- Accueil au choix (page Personnalisation ou Ctrl+K) : « Jarvis » (la nébuleuse, par défaut) ou « Tableau de bord », inspiré de Second Brain, qui remplace la nébuleuse dans la vue du haut. À gauche, une barre latérale avec les six domaines (chiffre clé et petit graphe) et « Parler à Jarvis » (panneau en bas à droite) ; à droite, la date et un résumé en pastilles (tâches ouvertes, en retard, rendez-vous, sessions, journal), puis les échéances groupées (en retard, aujourd'hui, cette semaine, plus tard ; cochables), les tâches sans date, le mois (un point sous les jours chargés), les rendez-vous et le plan du jour. Les 7 grandes cartes restent dans la vue du bas.
+- Accueil Jarvis en deux vues distinctes, sur grand écran en paysage : un geste vers le bas (molette, pavé tactile, glissé, Page suivante) bascule d'un coup vers la vue du bas, qui monte par-dessus Jarvis (Jarvis recule et s'assombrit) ; vers le haut, retour à Jarvis. Jamais d'entre-deux. La vue du bas occupe tout l'écran avec les 7 pages qui n'ont pas de carte sur l'accueil, en grandes cartes (Finances, Logs, Bilan, Revue, Pilote, Système, Personnalisation). Rien ne change sur téléphone et iPad en portrait.
+- Nouvelle page **Personnalisation** : visuel de l'accueil, mode clair ou sombre et couleurs, sortis de Système (qui y renvoie).
+- Les 7 grandes cartes montrent un aperçu : dépenses du mois et barre du budget (Finances), erreurs des dernières 24 h (Logs), concentration sur 7 jours avec sa courbe (Bilan), revue et priorités de la semaine (Revue), programmes actifs et parcours (Pilote), santé de la base et dernière sauvegarde (Système), couleurs disponibles (Personnalisation).
+- Revenir à Aujourd'hui depuis une page ouverte dans la vue du bas ramène à la vue du bas, et non plus à la nébuleuse.
+- Le bouton de retour à Aujourd'hui montre où est l'accueil : à droite (« Aujourd'hui → ») pour Concentration, Sport et École, ouvertes depuis la colonne de gauche ; vers le haut (« ↑ Aujourd'hui ») pour les pages des grandes cartes.
+- Finances, Bilan, Pilote, Logs, Système, Personnalisation et Revue utilisent davantage la largeur de l'écran.
+
+### Règles de Jarvis et plan du jour
+- **Règles de Jarvis**, un petit système expert sans IA, listé dans Système. Elles corrigent les petits cas qui faussaient le plan du jour, comme « cours de AI05 de 8 à 11h puis kiné à 11h » écrit à minuit et oublié :
+  - une ligne faite de créneaux à heure fixe (cours, TD, kiné, médecin, réunion…) devient un rendez-vous par créneau, sans attendre Claude ;
+  - la nuit (avant 5 h), « demain » est le jour qui commence ;
+  - Claude reçoit ces règles, et une séance à venir ou une tâche à heure fixe qu'il proposerait devient un rendez-vous.
+- Le plan du jour se refait tout seul quand un rendez-vous ajouté après coup (note validée, Calendrier, iPhone) chevauche une session à venir. Les sessions commencées restent, et celles retirées ne reviennent pas.
+- 20 min de trajet sont gardées libres avant et après un rendez-vous de santé (kiné, médecin…).
+- Sur le Jarvis de dev, la page Note prévient que la note n'ira pas dans le vrai Jarvis.
+
+### Changé
+- Tableau de bord plus épuré : tâches et plan du jour en lignes fines, sans filet ni carte (32 px à la souris, 44 px au doigt).
+- « Cette semaine » (mode, compteurs, 3 priorités) quitte Objectifs pour la page **Revue du dimanche**, au-dessus de la revue.
+
+### Journal des logs
+- Jarvis note ses erreurs dans `~/.local/state/jarvis/jarvis.log` : erreurs et lenteurs de l'API (avec la trace pour une erreur 500), messages des services (agenda, dictée…), API injoignable vue par l'interface, erreurs JavaScript du navigateur. Jamais de données saisies.
+- Nouvelle page **Logs** (depuis Système ou le menu) : dernières entrées, filtre Erreurs / Avertissements / Infos, bouton Copier pour les coller à Claude.
+- Quand l'API démarre encore, les pages affichent « Jarvis démarre… » et réessaient toutes les 2 s au lieu d'une erreur.
+
+### iPad en portrait
+- Tenu en portrait, l'iPad passe tout seul en **version téléphone** sur toutes les pages : une colonne et la barre d'onglets en bas. En paysage, rien ne change ; l'iPhone et l'ordinateur non plus.
+- Corrige au passage les colonnes trop étroites de la page Objectifs en iPad portrait.
+
+### Dictée vocale
+- Bouton **micro** dans la discussion avec Jarvis et dans la Note du jour : un appui pour parler, un second pour arrêter ; le texte arrive dans le champ, à relire avant d'envoyer. Fonctionne sur iPhone et iPad (adresse HTTPS Tailscale).
+- Transcription par **Whisper sur le PC** (`faster-whisper`, modèle `small`, en français) : gratuit, hors ligne, rien n'est envoyé à un service en ligne. Le modèle (~500 Mo) se télécharge une fois, au premier usage. Les phrases que Whisper invente sur du bruit (« Sous-titres réalisés par… ») sont écartées.
+
+### Concentration
+- Page Concentration refaite : à côté du chrono, le **jour choisi** (sessions et total) avec un formulaire pour noter du temps fait sans le chrono, **à n'importe quel jour passé** (champ date ou clic sur la courbe). En dessous, la **courbe des 30 derniers jours** avec la moyenne par jour, le total et le nombre de jours travaillés.
+- Carte Concentration de l'accueil : aperçu de la courbe sur 14 jours ; « Ajouter du temps » permet aussi de choisir le jour.
+- API : `POST /concentration/ajouter` accepte `date` (refus d'un jour futur) ; nouvelle route `GET /concentration/courbe?jours=30`.
+
+### Accueil épuré
+- Les six domaines de l'accueil ne sont plus des cartes : du texte (titre, chiffre clé, phrase) et de petits graphes posés sur le fond, sans cadre, sans icône ni flèche. Toute la zone d'un domaine est cliquable (les boutons qu'elle contient gardent leur action) ; un léger fond apparaît au survol.
+- Plus de cercle (graduations et arc d'avancement) autour de la nébuleuse.
+- Changer de jour : un clic sur le titre « Aujourd'hui » ouvre le calendrier ; les boutons « ← Veille » et « Lendemain → » disparaissent. « Revenir à aujourd'hui » reste quand un autre jour est affiché.
+- Titres des pages et des blocs du journal sans icône à côté : le texte seul.
+- Bande du ScreenPad dans le même esprit : colonnes sans cadres, raccourcis en texte, sans icônes.
+- Développement : ports du Jarvis de dev réglables (`JARVIS_DEV_WEB_PORT`, `JARVIS_DEV_API_PORT`, `JARVIS_DEV_TS_PORT`) pour lancer plusieurs essais côte à côte.
+
+### Corrigé
+- Arrêt de Jarvis (et donc `mettre-a-jour.sh`) : un numéro de processus périmé faisait quitter le lanceur en silence, sans rien arrêter ; la mise à jour laissait alors tourner l'ancien code. L'arrêt continue désormais, et libère aussi les ports 8520, 8521 et 5232 si un processus orphelin y est resté.
+- **La journée se planifie toute seule** chaque matin (à partir de 6 h, ou au démarrage de Jarvis s'il est allumé plus tard) : tâches placées entre les cours et les rendez-vous, et sessions envoyées dans le Calendrier. Avant, il fallait appuyer sur « Planifier ma journée », sinon la journée et le Calendrier restaient vides. Un plan fait ou retouché à la main n'est jamais écrasé.
+- Le bouton « ← Aujourd'hui » des pages ramène toujours à l'accueil ; avant, il revenait à la page ouverte juste avant. Échap, Ctrl+Z et Alt+← gardent le retour à la page précédente.
+
+### Méthode de la semaine
+- **Mode de la semaine** (Nominal, Plan B, Dégradé, Survie) et ses cibles : sommeil 8 h, séances de sport, sessions Pilotest, révision (chrono domaine École), projets perso (chrono Projet perso). Compteurs du lundi à aujourd'hui, en haut de la page Objectifs ; le mode peut baisser en cours de semaine. Une semaine sans choix reprend le mode de la précédente.
+- **3 priorités de la semaine**, modifiables et cochables (Objectifs et bande du ScreenPad).
+- Page **Revue du dimanche** (`/revue`) : bilan de la semaine passée, échéances des 8 jours et choix du mode, 3 priorités, et un dimanche sur deux la revue longue (planning des 2 semaines, Boussole, livrables). Oubliée le dimanche, elle se rattrape le lundi. Bouton « Faire la revue » sur Objectifs et sur la bande quand elle est due.
+- **Sessions Pilotest** (page Pilote) : date, durée, score sur 100, note ; courbe des scores ; comptées dans la semaine.
+- API : `GET /semaine`, `PUT /semaine/{lundi}`, `POST /semaine/{lundi}/revue`, `GET|POST /pilotest`, `DELETE /pilotest/{id}`. Migration 035 (tables `semaines`, `pilotest_sessions`, ajouts seulement).
+
+### Bande du ScreenPad
+- Page **`/ecran`** pour l'écran tactile sous l'écran principal (1920 × 515) : session ou rendez-vous en cours et suivants, minuteur 25 min (démarrer, pause, arrêter), tâches du jour à cocher d'un toucher, jauges des objectifs (sommeil, concentration…), échéances à venir, raccourcis (note, Jarvis, planifier la journée, concentration, objectifs). Tout tient sans défiler, rafraîchi chaque minute. Les raccourcis ouvrent la page dans le navigateur habituel, sur l'écran principal (`POST /api/v1/ecran/ouvrir`, liste fermée de pages), au lieu de la poser par-dessus la bande. Appli **ScreenPad** avec son icône dans le centre d'applications (une seule bande à la fois, « Fermer la bande » au clic droit).
+- `scripts/ecran.sh` l'ouvre en plein écran sur le ScreenPad (Brave en kiosque via XWayland, position lue avec xrandr) ; Alt+F4 la ferme.
+- En dev, plus de pastille Next.js par-dessus la page.
+
+### Environnement de développement
+- Le Jarvis de dev s'ouvre aussi depuis l'iPhone et l'iPad : `https://<nom-du-pc>.ts.net:8444` (Tailscale), pendant que `scripts/dev.sh` tourne.
+- **Le vrai Jarvis vit à part** : `~/Jarvis`, une copie de travail toujours sur `origin/main`, avec ses données dans `~/.local/share/jarvis/` (base et plans de révision). Changer de branche ou développer dans le dépôt ne le touche plus.
+- `scripts/mettre-a-jour.sh` l'installe puis le met à jour après chaque fusion : dépendances, arrêt, sauvegarde, migrations, icône, sauvegarde du soir, relance. La première fois, il y déplace la base.
+- `scripts/dev.sh` : Jarvis de dev sur http://localhost:8530 (API 8531), rechargé à chaque modification, sur une copie de la vraie base (`scripts/dev.sh copie` pour la rafraîchir), agenda coupé, Obsidian de test, badge « DEV ».
+- Tests e2e sur leurs propres ports (8540/8541) et leur propre construction (`.next-e2e`) : plus besoin d'arrêter Jarvis.
+- `scripts/jarvis-launch.sh` lancé depuis le dépôt passe la main à `~/Jarvis`.
+
+### Ménage : Jarvis sans l'héritage de DynaStasis
+- **Retirés** : l'ancienne interface Streamlit (encore lancée en arrière-plan par le lanceur, port 8510), les bots et collecteurs (Intervals.icu, Strava, ADB, exports bancaires), les piliers, le score hebdomadaire, la base de démo, la saisie détaillée des séances, l'image Docker et ses compose, les timers systemd de synchronisation, la section « Synchronisations » de la page Système et ~60 modules que l'API n'utilisait plus. `main.py` ne garde que `init-db`.
+- **Base** : migration 034, qui supprime 36 tables vides et les 7 vues du score. Les migrations 001 à 033 sont fusionnées dans `db/schema.sql` (454 lignes au lieu de 1 120) ; une base neuve reçoit aussi `db/donnees_initiales.sql`. Une base existante doit être en version 33 au moins. Un test vérifie qu'une base migrée et une base neuve ont la même structure.
+- **Dépendances** : il ne reste que FastAPI, Uvicorn et Requests (plus de Streamlit, pandas, numpy, plotly, openpyxl ni sqlite_web).
+- **Réglages** : `config/user.toml` disparaît, le fuseau horaire se règle avec `JARVIS_FUSEAU` ; `.streamlit/secrets.toml` n'est plus lu.
+- **Docs** : README, architecture et installation réécrits ; `CLAUDE.md` pour l'IA qui modifie Jarvis ; captures, FAQ, configuration, CONTRIBUTING et audit retirés.
+
+### Discussion : Jarvis agit, et garde l'historique
+- Dans le chat, « j'ai un rdv médical aujourd'hui à 16h, mets à jour le planning » : Jarvis (Claude Haiku) ajoute le rendez-vous (puis l'agenda, app Calendrier) et refait le plan du jour autour. Il sait aussi ajouter une tâche (« rappelle-moi d'appeler le garage vendredi ») et refaire le plan d'un jour. Un rendez-vous ajouté un jour qui a déjà un plan le fait refaire. Le compte rendu (« ✓ Rendez-vous ajouté… ») s'affiche sous la réponse, et une action renvoyée deux fois n'est pas refaite.
+- Historique : chaque échange est ajouté au fichier Markdown du jour, `<dossier Obsidian de Jarvis>/Discussions/AAAA-MM-JJ.md` (par défaut `~/Obsidian-prep/Jarvis`), avec ses sources.
+- Planificateur : refaire le plan en cours de journée ne replace plus une tâche dont une session est déjà passée (la fiche du matin revenait le soir).
+
+### Objectifs : la semaine, les tâches en trois colonnes ; accueil épuré
+- La page Objectifs commence par la **semaine** (lundi à dimanche, 6 h – 22 h) : rendez-vous de l'agenda et sessions du planificateur dans la grille horaire, tâches à échéance en haut de chaque jour, trait de l'heure actuelle, bouton « Planifier ma journée ». Le calendrier du mois reste sur la page Agenda.
+- Dessous, les **tâches en trois colonnes** sur tablette et ordinateur (en retard et aujourd'hui, prochainement, sans date et terminées), la note du jour à leur droite sur grand écran, puis les cartes d'objectifs et leurs courbes, sport et école d'abord.
+- Les sessions du plan, renvoyées aussi par l'agenda (Radicale), n'apparaissent plus en double dans la semaine. Sport et École côte à côte sur tablette et ordinateur.
+- L'accueil ne montre plus le plan, les rendez-vous, la date ni le logo au centre : « Aujourd'hui » et le cercle de Jarvis. La discussion (Claude Haiku) apparaît en bas quand on touche le cercle ; un second toucher ou Échap la referme. Le plan d'un autre jour s'ouvre avec `/agenda?date=`.
+- Liste des tâches : un rechargement lancé avant une case cochée ne l'efface plus.
+- Thème clair : le cercle central a un disque net, un contour et des graduations visibles ; la brume est peinte en orange plus soutenu et plus dense, au cœur plus net, au lieu d'être additionnée (elle formait un voile pâle et flou).
+
+### Journal : aperçu du déjà rempli et jour sans sport
+- En haut du journal, le bloc **« Déjà rempli »** donne un aperçu de ce qui est enregistré ce jour-là : travail, notions, sport, concentration, écran, sommeil et poids. Chaque carte remplie porte une **coche verte**.
+- Case **« Pas de sport aujourd'hui (repos) »** dans la carte Sport, quand aucune séance n'est saisie. Une séance ajoutée ensuite, depuis le journal ou la note, l'annule. La carte Sport de l'accueil affiche « repos ».
+- Migration 033 : `journal_quotidien.sans_sport`.
+
+### Demande à Jarvis : Claude répond sur tes notes
+- La discussion de la page Aujourd'hui répond aux vraies questions : « quand ai-je décidé de garder Dawn ? », « qu'est-ce que je dois faire demain ? », « différence TCP/UDP d'après mon cours AI05 ? ». Claude (Haiku, 5 à 10 s) répond à partir de la mémoire de Jarvis (note, décisions, journal, séances, résumés de semaine, tâches faites), de l'état du moment (tâches avec leur priorité, rendez-vous, cours et plan d'aujourd'hui et de demain, objectifs, projets, cours) et des notes Markdown du coffre Obsidian liées à la question. Il cite ses sources sous la réponse.
+- Les 6 derniers échanges sont envoyés avec la question, pour les questions de suite. Les ordres de navigation (« ouvre sport ») restent traités sans IA. Si Claude est coupé ou ne répond pas, le compagnon répond comme avant, sans IA.
+
+### Résumé de la semaine écrit par Claude
+- Bloc **« Résumé de la semaine »** en haut de la page Bilan. Claude (Sonnet) écrit les sections En bref, Fait, Décidé, Appris, Corps, Ce qui a glissé et Semaine prochaine, uniquement à partir des faits de la semaine : note du jour, décisions, idées et choses apprises validées, tâches faites et en retard, journal, séances. On navigue de semaine en semaine, et le bouton écrit ou réécrit le résumé.
+- Écrit tout seul le dimanche à partir de 20 h, ou rattrapé ensuite si le PC était éteint. Ne tourne qu'avec le lanceur (`JARVIS_QUOTIDIEN=1`).
+- Copié dans Obsidian : `Jarvis/Résumés/AAAA-Sxx.md`. Le dossier vient de `JARVIS_OBSIDIAN` (par défaut `~/Obsidian-prep/Jarvis`).
+- Migration 032 : table `resumes_semaine`. API : `GET`/`POST /cerveau/resume?semaine=`. L'appel à Claude est rendu générique (`ia.appeler`).
+
+### Planificateur : Jarvis place tes tâches dans ta journée
+- Bouton **« Planifier ma journée »** (page Aujourd'hui et page Agenda) : les tâches ouvertes sont placées dans les créneaux libres entre 8 h et 22 h. Les repas (12 h – 13 h, 19 h – 20 h), les rendez-vous (Calendrier et note du jour) et les tâches à heure fixe sont évités, avec 10 min de battement. Les plus urgentes passent d'abord : en retard ou pour aujourd'hui, puis 3 jours, puis 14 jours, puis plus tard, puis sans date ; la priorité départage.
+- Durée lue dans la tâche (« ~2h », « (1 h 30) », durée de la note du jour), 30 min par défaut. Une tâche longue est coupée en sessions de 2 h au plus. Les examens ne sont pas placés.
+- Les sessions arrivent dans l'app **Calendrier** (agenda « Agenda », titre « ▸ … »). Refaire le plan remplace les sessions à venir ; une session retirée (croix, page Agenda) n'est plus replacée ce jour-là.
+- **Emploi du temps** : les cours d'un `.ics` exporté (dossier `~/.config/jarvis/emploi-du-temps/`, hors dépôt) sont évités, répétitions hebdomadaires comprises. Les tests n'y touchent jamais (`JARVIS_EDT`).
+- Migration 031 : table `plan_creneaux`. API : `GET`/`POST /plan?date=`, `DELETE /plan/creneaux/{id}`.
+
+### Note du jour : Claude trie le texte libre (second cerveau, étape 2)
+- **Claude trie la note** : le texte que la syntaxe ne reconnaît pas part chez `claude -p` (Haiku, sans outil ni MCP), un seul appel par ajout. Il propose tâches, devoirs, rendez-vous, décisions, idées, choses apprises, **séances** et **mesures**. Chaque champ est vérifié côté Python ; rien n'est écrit sans validation. `JARVIS_IA=0` coupe Claude, et la note marche alors comme avant.
+- **Séances depuis la note** : une séance décrite est une séance faite (« ce matin street workout 45 min, 4x10 pompes »). Une fois validée, elle va dans `journal_seances` (page Sport), avec sa catégorie, sa durée et ses exercices ; elle s'annule.
+- **Mesures depuis la note** : poids, lever, coucher, sommeil et temps d'écran vont dans le journal du bon jour (le sommeil est recalculé). L'annulation remet la valeur d'avant.
+- Bouton **« Demander à Claude »** pour relancer le tri (2 essais automatiques par bloc). Une proposition triée par Claude porte l'étiquette « trié par Claude ».
+- Migration 030 : types `seance` et `mesure`, colonnes `propositions.details` (JSON) et `origine`, `note_blocs.ia_essais`. Les tests (pytest et e2e) n'appellent jamais Claude.
+
+### Agenda et école
+- **Nouvelle page Agenda** (`/agenda`, menu Ctrl+K) : le mois en grand avec rendez-vous, examens, devoirs et tâches dans chaque case (des points sur téléphone).
+- **Devoirs et examens dans les tâches** : ils apparaissent dans la liste et le calendrier des tâches, avec un badge « Examen · AI03 » ou « Devoir · RV01 ».
+- **Page École** : bloc « Plan de révisions », avec le lien vers le plan complet, les séances faites sur le total et les séances du jour.
+- Les tests (pytest et e2e) ne lisent plus les plans de révisions personnels (`JARVIS_REVISIONS` pointe vers un dossier vide).
+
+### Audit de code, P1 (nettoyage)
+- **Corrigé** : les soldes Linxea de la page Finances (Streamlit) restaient vides ; `finance_viz.py` importait un module absent (`core.finance_collector`) et taisait l'erreur. L'erreur est maintenant journalisée ; test ajouté.
+- **Retiré** : l'ancienne page mobile de saisie de séance (PWA servie par l'API sur `/`) et ses routes `/api/workouts`, `/api/history`, `/api/exercises`, `/api/templates`. L'enregistrement d'une séance détaillée passe par `services.workouts.enregistrer`, toujours testé.
+- **Retiré** : code mort vérifié (8 fonctions Python, `Messages.tsx`, 7 `export` inutiles).
+
+### Ajouté (iPhone)
+- **Widget des tâches du jour** (Scriptable, `scripts/scriptable/jarvis-taches.js`) : tâches du jour et en retard, toucher une tâche la coche, toucher le widget ouvre la page Objectifs. Voir `docs/widget.md`.
+
+### Ajouté (agenda local)
+- **Agenda Radicale** (CalDAV, sur le PC) : les tâches hors objectif vont dans la liste « Jarvis » de l'app Rappels de l'iPhone, synchronisées dans les deux sens (cocher, renommer, dater, supprimer, créer) ; un agenda « Agenda » est créé pour l'app Calendrier. Démarré par le lanceur, accessible par Tailscale. Migration 027 (`agenda_taches`). Voir `docs/agenda.md`.
+- **Liste « École » dans Rappels** : devoirs et examens (« Examen AI03 · … ») synchronisés dans les deux sens, comme les tâches. Migration 028.
+- **Rendez-vous dans la note du jour** : « rdv dentiste jeudi 14h » devient une proposition « Rendez-vous » (jour, heures retouchables) ; validée, elle va dans l'agenda de l'iPhone. Migration 029.
+- **Rappel du soir à 21 h 45** (app Rappels) : remplir la journée dans Jarvis (champs vides) et ce qui arrive le lendemain.
+- **Liste « Objectifs » dans Rappels** : tâches des objectifs actifs ou en pause, nom de l'objectif dans les notes, deux sens.
+- **Séances de révision quotidiennes** : chaque jour, les séances du plan (`data/revisions/*.json`) deviennent des tâches du jour, envoyées dans la liste « École ».
+- **Rendez-vous de l'agenda dans Jarvis** : ceux du jour en haut de la page Aujourd'hui, et dans la vue Calendrier des tâches (repère vert par jour, liste du jour choisi avec horaire et lieu). Récurrences dépliées par Radicale, heures dans le fuseau configuré. API `GET /api/v1/agenda/evenements?debut=&fin=`.
+
+### Ajouté (note du jour et objectifs)
+- **Tâches refaites (page Objectifs)** : cercle à cocher avec retour visuel (la tâche reste un instant barrée puis rejoint « Terminées ») ; sections En retard (bouton « Reporter » : aujourd'hui, demain, lundi prochain ou une date), Aujourd'hui, Prochainement (par jour), Sans date, Terminées.
+- **Ajout rapide avec date reconnue à la frappe** : « demain », « vendredi », « dans 2 jours », « le 12/01 »… sont surlignés dans le champ et deviennent l'échéance, montrée en badge modifiable ; la date quitte le titre à l'ajout. Même analyse que la note du jour (`GET /api/v1/cerveau/date`).
+- **Vue calendrier** des tâches : le mois avec un point par tâche, le jour choisi montre ses tâches et permet d'en ajouter une à cette date.
+- **Note du jour dans la page Objectifs** sur grand écran (ordinateur, iPad paysage), en colonne à droite ; une tâche validée apparaît aussitôt dans la liste.
+- `PATCH /api/v1/taches/{id}` accepte `date_echeance` (reporter ; null l'enlève), `fait` devient facultatif.
+- **Note du jour** : l'étiquette (« À qualifier », « Devoir »…) passe au-dessus du texte, qui prend toute la largeur ; Valider, Modifier et Refuser sur une même ligne.
+- **Retoucher une proposition** : bouton « Modifier » sur chaque proposition à valider (titre, échéance, durée, priorité, axe, type). Les retouches partent avec « Valider » ; « Fermer » les abandonne.
+- **Devoirs et examens depuis la note** : préfixes `Devoir:` et `Examen:` (aussi en liste : « Devoirs : » puis des éléments). Ils vont sur la page École, rattachés au cours dont le code est dans le titre ; la date est obligatoire (champ date proposé à la validation si elle manque).
+- **Tâches dans Objectifs** : section « Tâches » en haut de la page Objectifs (tâches de la note et ajoutées à la main, hors objectif) ; `#mot` dans la note ou la liste « Objectif » à la validation range une tâche dans un objectif. API `GET/POST /api/v1/taches`. Migration 026 (`propositions.genre`, `propositions.objectif_id`).
+
+### Modifié (journal)
+- **Lever le matin, coucher le soir** : le coucher d'une journée est celui du soir même (avant : la veille au soir). Le sommeil d'une nuit reste compté le jour du réveil (coucher de la veille → lever du jour) ; enregistrer un jour recalcule aussi la nuit suivante. Migration 025 : chaque ancien coucher passe sur la veille, les durées de sommeil déjà calculées ne changent pas.
+
+### Ajouté (refonte tactile : iPhone 17 et iPad Air 13")
+- **Trois mises en page de l'accueil** : téléphone (une colonne), tablette (iPad portrait : cercle et discussion côte à côte, cartes en 3 × 2), HUD au nombre d'or seulement sur écran large et haut (iPad paysage, ordinateur), variante Tailwind `hud:`.
+- **Barre d'onglets** en bas sur iPhone (Aujourd'hui, Journal, Chrono, Sport, Plus).
+- **Mode app** : manifeste web et réglages Apple, Jarvis s'installe sur l'écran d'accueil et s'ouvre en plein écran.
+- **Toucher** : zones sûres (encoche, barre d'accueil), champs à 16 px (plus de zoom de Safari), cibles de 44 px (classe `compact` réservée à la souris), survols réservés aux souris, cases à cocher et leurs lignes entières touchables, balayage dans les carrousels, écran gardé allumé pendant un chrono.
+- **Contrôles d'écran** (`e2e/ecrans.spec.ts`) sur ordinateur, iPhone 17, iPad portrait et paysage (WebKit en CI) : aucun débordement, champs ≥ 16 px, cibles ≥ 44 px, aucun chevauchement sur l'accueil, captures par page.
+
+### Corrigé (refonte tactile)
+- Pages Sport, École et Pilote coupées à droite sur iPhone (Sport : 653 px pour 402) : les grilles sans colonnes définies s'élargissaient jusqu'à leur contenu ; elles prennent `grid-cols-1`. Le contrôle d'écran cherche désormais les éléments qui sortent de l'écran (la page coupe le débordement, la largeur de défilement ne voyait rien). Courbes : étiquettes min et max qui se chevauchaient.
+- Onglets du bas lents : l'onglet s'allume au toucher, navigation sans animation. (Un écran de chargement `loading.tsx` a été essayé puis retiré : il cassait les changements de jour du Journal et laissait les formulaires inactifs un instant.) La **Note du jour** entre dans le menu et dans la barre d'onglets (à la place de Chrono, toujours dans « Plus »).
+- Accueil qui débordait sur iPhone (419 px pour 402) et iPad portrait (1503 px) à cause du canvas de la nébuleuse ; cartes qui chevauchaient la discussion sur iPad portrait ; carrousel écrasé hors HUD.
+- Tests e2e : saisies perdues sous WebKit quand on tapait avant l'hydratation de React (marqueur `<html data-pret>`).
+
+### Ajouté (second cerveau, étape 1)
+- **Note du jour** (`/note`, pas encore dans le menu) : on écrit en vrac, Jarvis découpe la note en blocs et propose tâches, décisions, idées et choses apprises (cases `- [ ]`, préfixes, `@axe`, `+projet`, durées, priorités `!!`, dates en français). Sans IA. Valider écrit la tâche dans `taches` (devoir si `@etudes` daté) ou dans la to-do du projet ; tout s'annule. Idempotent (empreinte par bloc). API `/api/v1/cerveau`, migration 024 (`notes_jour`, `note_blocs`, `propositions`, `actions`), antisèche `docs/cerveau.md`, crédit dans `NOTICE`.
+
+### Ajouté (Jarvis, cartes vivantes)
+- **Objectifs suivis automatiquement** : séances de sport par semaine, sommeil par nuit, concentration par jour, temps d'écran par jour (au plus). Avancement calculé sur 7 jours à partir du journal, courbe sur 14 jours, cible réglable (page Objectifs, « Suivi automatique »). Temps d'écran saisi dans le journal (la synchro Android de l'ancienne interface est reprise si elle tourne).
+- **Cartes de l'accueil** : Concentration avec tendance par rapport à la moyenne sur 7 jours et « Ajouter du temps » ; Sport qui défile entre phrases de tendance (heures de la semaine et évolution, % de séances par catégorie, heures sur 30 jours, sommeil moyen), courbe de poids et courbe de sommeil ; École avec les devoirs du plus proche au plus lointain ; Objectifs qui défilent (mini-courbe et phrase par objectif) ; NLH avec les prochaines tâches et le compte fait/total ; Remplir ma journée avec les 6 champs cochés. Défilement toutes les 5 s, en pause au survol ou au focus, arrêté par les points, jamais automatique avec « moins d'animations ».
+- **To-do du projet perso**, importée une fois, cochable dans Projet perso. Migration 023.
+
+### Corrigé
+- Docstrings de l'API mal placées par l'audit (fonctions sans annotation de retour) : remises sur les bonnes fonctions.
+
+### Ajouté (Jarvis, fin de la refonte)
+- Page **Système** (`/systeme`) : état de la base (version, taille, contrôle d'intégrité rapide, nombre de lignes par table), bouton « Sauvegarder maintenant » (copie vérifiée par `scripts/backup_db.py`, rotation sur 14), liste des sauvegardes, état des synchronisations, fuseau et versions. `DYNASTASIS_SAUVEGARDES` choisit le dossier (les tests utilisent un dossier jetable). Plus aucune page « bientôt » : la route générique est retirée.
+- Audit complet : `docs/AUDIT-2026-12.md` (notes, constats, plan d'action) ; protection CSRF et DNS rebinding du relais, en-têtes de sécurité, dépendances à jour, commentaires de contrat sur les fichiers critiques.
+
+### Ajouté (Jarvis, étape 3)
+- Page **Sport** (`/sport`) : temps de sport, séances et kiné (à part) sur 7 et 30 jours, minutes par catégorie, courbes SVG du poids et du sommeil sur 14 jours, ajout rapide d'une séance (qui s'ajoute aux séances du jour) et suppression. API `sport`, `sport/seances`. Plan : `docs/plan-etape3.md`. Depuis la palette Ctrl+K, la navigation se fait en fondu.
+- Page **Projet perso** (`/projet-perso`) : NLH en premier (avancée du jour et pourcentage enregistrés dans le journal, courbe et historique sur 90 jours), liens rapides ouverts dans un nouvel onglet modifiables depuis la page (adresse en `https://` obligatoire), notes datées ; autres projets avec objectif lié, phases et tâches à cocher, statut. Migration 020 : `projet_liens`, `projet_notes`.
+- Page **Pilote** (`/pilote`) : programmes cadets (pays, financement, date limite, conditions) avec badge « Clôture dans N j » sous 14 jours (même règle que le compagnon), statut en un clic (étape suivante) ou au choix, programmes refusés ou fermés masqués par défaut, étapes par programme, parcours général, liens utiles par catégorie (Pilotest, CEMPN…). Ajout de programmes, d'étapes et de liens. Aucune migration.
+- Sport : catégorie **Piscine** (comptée comme du sport).
+- Page **École** (`/ecole`) : cours du semestre (ajout, « en cours »), devoirs à rendre et examens rattachés à un cours, avec échéance (« Aujourd'hui », « Demain », « En retard ») et note d'examen ; ils sont des tâches, donc rappelés par Jarvis dans les tâches du jour. Notions apprises des 30 derniers jours, reprises du journal. Migration 021 : `taches.cours_id`, `taches.genre`, `taches.note_obtenue`.
+- Page **Finances et budget** (`/finances`) : budget mensuel par catégorie (plafond modifiable, barre et reste, dépassement en rouge), saisie de dépenses, revenus et objectif d'épargne du mois, épargne du mois (revenus − dépenses) et épargne placée (soldes des comptes existants), navigation de mois en mois. Tous les montants sont en **centimes entiers** (saisie « 12,50 » convertie sans virgule flottante). Aucune connexion bancaire. Migration 022 : `budget_categories`, `budget_depenses`, `budget_mois`.
+- Page **Bilan** (`/bilan`) : 7 ou 30 jours glissants, avec un résumé en une phrase, la concentration et le sport par jour (histogrammes SVG maison), le sommeil et le poids (courbes), l'évolution par rapport à la période précédente (écrite en toutes lettres), l'avancement des objectifs actifs et les dépenses du mois par catégorie. Chaque graphique a un résumé texte pour les lecteurs d'écran. Aucune dépendance de graphiques ajoutée, aucune migration.
+
+### Ajouté (Jarvis, étape 2)
+- Page **Objectifs** (`/objectifs`) : objectifs rangés par domaine (projet perso, sport, école, finances, pilote, autre), barre d'avancement, badge « En retard » / « Dépassé » (mêmes règles que le compagnon), tâches dépliables (cocher, ajout rapide, suppression annulable), fenêtre « Nouvel objectif ». Migration 018 : `objectifs.domaine` ; les anciens objectifs sont rangés d'après leur pilier.
+- Page **Concentration** (`/concentration`) : chrono et **minuteur Pomodoro** (25/5, 50/10, 90/20 ou perso, pause longue de 15 min toutes les 4 séances, compteur de cycles, « Passer la pause »). État gardé côté serveur (migration 019, table `minuteur_etat` ; migration 018 : `focus_sessions.domaine`, `objectif_id`, `debut_ts`) : rien ne dérive, tout survit à un rechargement ou à un onglet en arrière-plan ; une séance finie pendant que l'onglet dormait est close à son heure exacte. Seules les séances de travail sont enregistrées dans `focus_sessions` et ajoutées au `focus_min` du journal (fusion, plafonné à 24 h). Horloge à plaquettes qui basculent et couronne de 60 tirets qui s'allument (vert pendant les pauses), son doux en fin de phase (Web Audio), notification système demandée au premier démarrage, temps restant dans le titre de l'onglet, raccourci Espace. Sans animation si le système le demande.
+- API `/api/v1` : `objectifs`, `objectifs/{id}`, `objectifs/{id}/taches`, `taches/{id}`, `concentration` (+ `demarrer`, `arreter`), `minuteur` (+ `demarrer`, `pause`, `reprendre`, `passer`, `arreter`).
+
+### Ajouté (Jarvis, vue HUD)
+- Page Aujourd'hui sur un seul écran : grille au nombre d'or (1 : 1,618 : 1), cartes-onglets dans les colonnes, cercle galaxie animé, discussion avec Jarvis intégrée. Menu caché (palette Ctrl+K, bouton en haut à gauche, « ouvre sport » à Jarvis). Journal en page (`/journal`). Transitions directionnelles (API View Transitions) et retour par Ctrl+Z, Alt+← ou le bouton du navigateur.
+
+### Corrigé
+- Tests e2e : la base de test est vraiment remise à zéro à chaque lancement (le chemin supprimé pointait hors du dépôt).
+- Chrono : « Pause » puis « Reprendre » dans la même minute ne plante plus (contrainte d'unicité de `focus_sessions`).
+- Jarvis, relecture de l'étape 1 : un nombre illisible (ex. « 72,4kg ») est refusé au lieu d'effacer la valeur enregistrée ; contrastes WCAG AA (accent du thème clair, pastille du thème sombre) ; boutons « Veille / Lendemain » pour remplir un autre jour (`/?date=AAAA-MM-JJ`) ; les pages à venir annoncent la bonne étape ; message sport « depuis 30 jours ». Règles Web Interface Guidelines : zone sûre iPhone pour le bouton rond, `theme-color`, survol des boutons, options de liste lisibles en sombre.
+
+### Ajouté
+- Jarvis, refonte étape 1 : interface web `web/` (Next.js 15, Tailwind 4, style verre clair et sombre, police Manrope) avec menu par domaine, page Aujourd'hui, bouton rond central et barre de discussion ; relais `/api/jarvis/*` qui garde le jeton côté serveur. API `/api/v1` (`src/api/jarvis.py`) : journal du jour (fusion des champs), configuration, compagnon. Compagnon niveau 1 (`src/jarvis/`) : relances sans IA (journée d'hier incomplète, rappel du soir, pause sportive hors kiné, sommeil court, objectifs en retard, tâches du jour, dates limites Pilote). Tests Python et Playwright (ordinateur et téléphone), workflow `web.yml`.
+- Jarvis : programmes cadets européens, liens utiles Pilote, séances de sport par catégorie (migration 017).
+- Jarvis : pages Journal et Pilote (migrations 015 et 016).
+- Bascule entre machines fiabilisée (`scripts/handoff.py bascule`, appelé par `stop_peer.sh` et le bouton « Basculer ici »). Streamlit **et** l'API sont désormais arrêtés/démarrés ensemble (`DYNASTASIS_CONTAINERS`) ; avant tout démarrage local : synchro Syncthing vérifiée par l'API (scan forcé, pair à 100 %), sha256 de la base identique des deux côtés, `integrity_check`, aucun `-wal` résiduel, aucun nouveau `sync-conflict`. Le même contrôle protège le démarrage et l'extinction (une base non saine n'est jamais propagée). Cause traitée : corruptions « malformed » à chaque arrêt/allumage d'un PC (fichier remplacé par Syncthing sous un conteneur ouvert ou à côté d'un `-wal` périmé ; étape hôte du timer `dynastasie-sync` qui écrivait dans la base d'un PC non actif).
+- Temps d'écran ADB : quand le téléphone n'annonce pas son service mDNS, repli par balayage des ports 30000-50000 de l'hôte configuré (`SAMSUNG_ADB_HOST`) puis `adb connect`, avant l'ancien repli sur le port 5555 (inexistant avec le débogage sans fil d'Android 11+). Le port de jumelage est déconnecté s'il ne donne pas d'appareil.
+- Bouton *Sync Écran* fiabilisé : en conteneur, demande déposée dans `data/` et traitée sur l'hôte par `dynastasie-logos.path` (`scripts/handle_logos_request.sh`), car le mDNS ne passe pas le réseau pont ; sinon sous-processus avec délai. Un échec ADB n'est plus affiché comme un succès, et la synchro alimente `sync_checkpoints` et `logs_systeme`. Correctif : `logs_systeme.timestamp` est écrit à l'heure locale configurée (il était en UTC dans le conteneur, 1 h de retard).
+- Vigueur : onglet Charge & Récupération réduit à la courbe CTL/ATL/TSB (pauses du système en bandes ambre) et au macro-cycle avec ses jalons cochables, tâches de l'objectif Forge désigné par `vigueur.macro_cycle_objectif`. Onglet Performances, mode téléphone, flux de séance en direct, 5 métriques, 4 mini-graphiques et temps d'écran supprimés. Log Workouts : saisie après coup avec les fonctions de la PWA (templates, exercices statiques et lestés, EMOM avec temps par minute, côté D/G, séries vides ignorées, numéro et volume à l'enregistrement) ; édition d'une séance en conservant son identifiant. Migration 012 (`workout_session_sets.side`), migration 013 (index des séances : la requête « Préc. » passe de 38 s à quelques millisecondes). Compteur d'entraînements : les activités Intervals.icu comptent après la date de départ.
+- PWA de séance mobile (`src/api/`, service `api` de docker-compose) : API FastAPI protégée par jeton (`JARVIS_API_TOKEN`), `POST /api/workouts` atomique et idempotent, `GET /api/history`, `GET /api/exercises` (colonne « Précédent »), page installable avec brouillon hors ligne. Migration 008 : `workout_sessions.client_uuid`, `workout_session_sets.rpe`. Nouveau type de série `D` (drop). `GET /api/templates` : démarrage d'une séance depuis un template, exercices choisis dans la bibliothèque ; un exercice inconnu est refusé sauf création explicite. Réglages poids du corps (enregistré par séance, repris de la dernière séance si vide) et taille. Saisie rapide : « Préc. » copiable, barre − / + sans clavier, colonne « Lest » pour les exercices au poids du corps (formule choisie à la création), exercices statiques en secondes (`exercise_library.unit`). EMOM d'une minute par série : bloc multi-exercices personnalisé (durée totale multiple du nombre d'exercices) ou issu d'un template, barre de temps par ligne, temps mis pour faire les reps (`workout_session_sets.duration_s`), bips aux secondes 57-58-59 puis bip différent à 60. Interface sobre sans pictogrammes, menus déroulants. Migration 009. Séries validées stockées mais masquées (résumé + « Voir »), retrait des séries non validées, envoi des seules séries validées, fenêtre de fin « Entraînement #X / Volume Y kg » (`number` et `volume_kg` dans la réponse de `POST /api/workouts`). Migration 011 et `python main.py training-counter` : numéro d'entraînement aligné sur un compteur externe (point de départ local), synchro Intervals.icu enregistrant chaque activité (`intervals_activities`). Migration 010 : `exercise_library.bw_fraction` (0.7 pour les pompes) et `rep_factor` (1.0) dans le volume ; `scripts/suggest_rep_factor.py` propose un coefficient sur les données de l'utilisateur. Correctif : « Préc. » ignore les séances sans série validée. Temps d'entraînement au journal : `workout_sessions.duration_min` et `vigueur_entries.workout_min` (non écrasée par Intervals.icu), pris en compte par le score et le graphique d'entraînement.
+- `scripts/handoff.py` et service systemd `dynastasie-handoff` : à l'extinction, arrêt du conteneur local, attente de la synchronisation Syncthing puis démarrage sur l'autre machine ; au démarrage, lancement local seulement si l'autre machine est joignable, arrêtée et synchronisée, sinon attente de confirmation (notification à l'ouverture de session). Installé par `scripts/systemd/install.sh`. Limite constatée le 10/11 : Syncthing étant un service utilisateur, il n'est pas disponible à l'extinction ni avant l'ouverture de session, donc le passage automatique s'abandonne (sans risque) ; la reprise fiable passe par le bouton « Basculer ici ».
+- Migration 007 : suppression de la table historique `cours_utc` (contenu déjà copié dans `cours_ecole`).
+- `python main.py documents import|export|list` et table `documents` (migration 006) : notes et rapports markdown stockés dans la base, hors historique git.
+- Résonnance → Notes pour trop tard → « Chantiers & RETEX » : chantiers d'introspection (RETEX, chantier psy, exercice, écueil, défi relationnel, qualité, défaut), rattachés à une personne ou à soi, avec statut et entrées de suivi datées (tables `npt_chantiers`, `npt_chantier_entrees`).
+- `python main.py seed-demo` : base de démonstration entièrement fictive (semaines, habitudes, focus, sport, temps d'écran, finances, objectifs, projet à phases, plan de profil), idempotente, avec garde-fous contre l'écrasement d'une base réelle.
+- `DYNASTASIS_DB` : chemin de base configurable ; `docker-compose.demo.yml` pour essayer l'application sans rien configurer.
+- `config/user.toml` (modèle `user.toml.example`) : fuseau horaire, piliers actifs, modes, seuils et poids du score, critère « engagement » (libellé et activation), widget externe facultatif.
+- Migrations `.py` (`apply(conn)`) en plus des migrations SQL.
+- Documentation publique : README, `docs/` (installation, configuration, piliers, architecture, FAQ), CONTRIBUTING.
+- `python main.py sync` : lance chaque source configurée dans un sous-processus isolé (délai, code de retour agrégé), journal JSON dans `data/logs/sync.log`, statut par source (`sync_checkpoints`, `logs_systeme`) affiché dans *Système → Synchronisation* (migration 005).
+- `scripts/backup_db.py` et timer systemd `dynastasie-backup` : sauvegarde quotidienne rotative de la base ; documentation de restauration.
+
+- Registre de piliers (`src/pillars/`) : navigation, commandes CLI (`python main.py --help`) et sources de synchronisation en dérivent ; ajouter un pilier ne touche plus `main.py` (voir `docs/piliers.md`).
+- Couches `src/repositories/` (SQL) et `src/services/` (règles métier), avec leurs tests (+60 tests, couverture 64 %).
+
+### Modifié
+- `scripts/sync_conteneur.sh` : le conteneur synchronise sans `logos` (`sync --skip`, ou `DYNASTASIS_SYNC_SKIP`), `logos` tourne sur l'hôte où l'ADB retrouve le téléphone par mDNS ; `SAMSUNG_ADB_MDNS=1` remplace l'IP fixe.
+- Les vues `resonance`, `vigueur` et `forge` sont découpées en paquets (un module par onglet) ; le SQL et les calculs en sortent. Aucun changement visuel.
+- `python main.py sync` ignore les sources des piliers désactivés dans `[piliers] actifs`.
+- Seuil de couverture de la CI : 7 % → 60 %.
+- `core/projets.py` et `core/system_engine.py` deviennent `services/projets.py` et `services/semaines.py`.
+- Le timer systemd lance `main.py sync` (toutes les sources) via `scripts/sync_conteneur.sh`, qui ne fait pas échouer l'unité quand le conteneur est arrêté.
+- Les deux modes deviennent des codes configurables (migration 004 : levée des contraintes `CHECK`, conversion des anciennes valeurs vers les codes de la configuration).
+- Le critère propre à l'auteur devient le critère générique « engagement » : tag `FORGE_ENGAGEMENT`, colonnes `focus_engagement_min`, `jours_engagement_semaine`, `forge_drill_engagement`, `plan_drill_engagement`, `forge_jours_engagement_mois` (migration 004).
+- Les seuils du score ne sont plus codés dans les vues SQL : ils viennent de `score_config` / `modes_config`.
+- `docker-compose.yml` : le fichier de secrets est facultatif ; `./config` est monté en lecture seule.
+- `today_paris` / `now_paris` deviennent `today_local` / `now_local` (fuseau configurable).
+
+### Corrigé
+- `python main.py logos` (et la synchro) signale clairement l'échec d'ADB : message `[ÉCHEC ADB]` et code de retour 1, au lieu d'un « ok » qui réutilisait le cache sans le dire.
+- ADB : le téléphone jumelé est d'abord retrouvé par mDNS (indépendant du réseau), l'IP `SAMSUNG_ADB_HOST` n'est plus qu'un repli et devient facultative en local.
+- Petits graphiques 7 j de Vigueur : étiquettes « jj/mm » en axe catégoriel (elles s'affichaient « Mar 2010 »).
+
+### Supprimé
+- Widget audio externe de la barre latérale (réactivable via `[interface] widget_url`).
+
+## Avant la mise en public
+
+- Secrets hors dépôt (`secrets.env`), lockfile `pip-compile`, Dependabot, CI GitHub Actions, Python 3.12.
+- Contenu personnel déplacé en base (`profil_contenu`), historique git assaini.
+- Migrations numérotées (`PRAGMA user_version`), tests du scoring, du gel hebdomadaire, des habitudes et du focus, couverture dans la CI.
+- Onglet « Projets en cours » (projets, phases, tâches).

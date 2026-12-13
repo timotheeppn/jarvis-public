@@ -1,0 +1,10 @@
+[Unit]
+Description=Jarvis — sauvegarde de la base tous les soirs à 21 h
+
+[Timer]
+OnCalendar=*-*-* 21:00:00
+# PC éteint ou session fermée à 21 h : la sauvegarde est faite au prochain démarrage de session
+Persistent=true
+
+[Install]
+WantedBy=timers.target

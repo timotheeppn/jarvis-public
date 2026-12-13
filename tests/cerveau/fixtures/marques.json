@@ -1,0 +1,89 @@
+[
+  {
+    "nom": "préfixes : casse et accents indifférents",
+    "reference": "2026-12-04",
+    "note": "à faire: laver la voiture\nA FAIRE : ranger le bureau\nTODO: sauvegarde\nTâche: arroser\nDécision: je garde Dawn\ndecision : pas de pub\nIdée : un quiz\nIDEE: une carte\nAppris: le facteur de charge\nappris : la loi d'Ohm",
+    "attendu": [
+      {"type": "tache", "titre": "laver la voiture"},
+      {"type": "tache", "titre": "ranger le bureau"},
+      {"type": "tache", "titre": "sauvegarde"},
+      {"type": "tache", "titre": "arroser"},
+      {"type": "decision", "titre": "je garde Dawn"},
+      {"type": "decision", "titre": "pas de pub"},
+      {"type": "idee", "titre": "un quiz"},
+      {"type": "idee", "titre": "une carte"},
+      {"type": "appris", "titre": "le facteur de charge"},
+      {"type": "appris", "titre": "la loi d'Ohm"}
+    ]
+  },
+  {
+    "nom": "axes, avec ou sans accent",
+    "reference": "2026-12-04",
+    "note": "- [ ] TD 4 @etudes\n- [ ] TD 5 @études\n- [ ] météo @aviation\n- [ ] étirements @corps\n- [ ] appeler mamie @perso",
+    "attendu": [
+      {"type": "tache", "titre": "TD 4", "axe": "etudes"},
+      {"type": "tache", "titre": "TD 5", "axe": "etudes"},
+      {"type": "tache", "titre": "météo", "axe": "aviation"},
+      {"type": "tache", "titre": "étirements", "axe": "corps"},
+      {"type": "tache", "titre": "appeler mamie", "axe": "perso"}
+    ]
+  },
+  {
+    "nom": "axe inconnu laissé dans le texte",
+    "reference": "2026-12-04",
+    "note": "TODO: écrire à @marc",
+    "attendu": [
+      {"type": "tache", "titre": "écrire à @marc"}
+    ]
+  },
+  {
+    "nom": "projet en minuscules ; « + » isolé ou suivi d'un chiffre ignoré",
+    "reference": "2026-12-04",
+    "note": "TODO: fiches produit +NLH\nTODO: budget 3 + 4 +5",
+    "attendu": [
+      {"type": "tache", "titre": "fiches produit", "projet": "nlh"},
+      {"type": "tache", "titre": "budget 3 + 4 +5"}
+    ]
+  },
+  {
+    "nom": "durées : ~2h, 90m, 1h30, (45 min), 20 minutes",
+    "reference": "2026-12-04",
+    "note": "- [ ] révision ~2h\n- [ ] vélo 90m\n- [ ] rapport 1h30\n- [ ] lecture (45 min)\n- [ ] méditation 20 minutes\n- [ ] lessive ~1h15",
+    "attendu": [
+      {"type": "tache", "titre": "révision", "duree_min": 120},
+      {"type": "tache", "titre": "vélo", "duree_min": 90},
+      {"type": "tache", "titre": "rapport", "duree_min": 90},
+      {"type": "tache", "titre": "lecture", "duree_min": 45},
+      {"type": "tache", "titre": "méditation", "duree_min": 20},
+      {"type": "tache", "titre": "lessive", "duree_min": 75}
+    ]
+  },
+  {
+    "nom": "une heure de rendez-vous n'est pas une durée",
+    "reference": "2026-12-04",
+    "note": "TODO: rdv kiné à 14h30 demain",
+    "attendu": [
+      {"type": "tache", "titre": "rdv kiné à 14h30", "echeance": "2026-12-05"}
+    ]
+  },
+  {
+    "nom": "priorités !!!, !!, !3, !4 ; « !! » collé à un mot ignoré",
+    "reference": "2026-12-04",
+    "note": "- [ ] impôts !!!\n- [ ] garage !!\n- [ ] photos !3\n- [ ] rangement !4\n- [ ] trop bien!!",
+    "attendu": [
+      {"type": "tache", "titre": "impôts", "priorite": 1},
+      {"type": "tache", "titre": "garage", "priorite": 2},
+      {"type": "tache", "titre": "photos", "priorite": 3},
+      {"type": "tache", "titre": "rangement", "priorite": 4},
+      {"type": "tache", "titre": "trop bien!!"}
+    ]
+  },
+  {
+    "nom": "toutes les marques sur une ligne, dans le désordre",
+    "reference": "2026-12-04",
+    "note": "- [ ] !! +NLH @perso finir le quiz diagnostic avant lundi (2h)",
+    "attendu": [
+      {"type": "tache", "titre": "finir le quiz diagnostic", "axe": "perso", "projet": "nlh", "echeance": "2026-12-07", "duree_min": 120, "priorite": 2}
+    ]
+  }
+]

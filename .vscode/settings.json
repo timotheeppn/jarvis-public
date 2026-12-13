@@ -1,0 +1,8 @@
+{
+  // Interpréteur du projet (créé par : python3 -m venv env)
+  "python.defaultInterpreterPath": "${workspaceFolder}/env/bin/python",
+  // Le code importe « src.… » depuis la racine : Pylance doit la connaître
+  "python.analysis.extraPaths": ["${workspaceFolder}"],
+  "python.envFile": "${workspaceFolder}/.vscode/.env",
+  "terminal.integrated.env.linux": { "PYTHONPATH": "${workspaceFolder}" }
+}

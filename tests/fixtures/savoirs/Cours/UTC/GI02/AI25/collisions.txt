@@ -1,0 +1,2 @@
+Détection des collisions : boîtes englobantes, collider, rigidbody.
+Les collisions entre rigidbody se résolvent par impulsion.

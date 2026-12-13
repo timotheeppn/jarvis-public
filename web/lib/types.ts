@@ -1,0 +1,398 @@
+export type Niveau = "alerte" | "attention" | "info";
+
+export type MessageJarvis = {
+  code: string;
+  niveau: Niveau;
+  texte: string;
+  page: string;
+};
+
+export type Seance = { categorie: string; duree_min: number | null; notes: string | null };
+
+export type Journal = {
+  date_entry: string;
+  travail_redige: string | null;
+  notions: string | null;
+  focus_min: number | null;
+  poids_kg: number | null;
+  nlh_avancement: string | null;
+  nlh_pct: number | null;
+  coucher: string | null;
+  lever: string | null;
+  sommeil_min: number | null;
+  ecran_min?: number | null;
+  sans_sport?: number; // 1 : « pas de sport aujourd'hui » déclaré
+  seances: Seance[];
+};
+
+export type Aujourdhui = {
+  date: string;
+  journal: Journal | null;
+  progression: { fait: number; total: number };
+  champs: { cle: string; libelle: string; rempli: boolean }[];
+  messages: MessageJarvis[];
+};
+
+export type Config = { categories_sport: string[]; champs_attendus: Record<string, string> };
+
+export type EtatObjectif = "ok" | "retard" | "depasse";
+
+export type Objectif = {
+  id: number;
+  titre: string;
+  domaine: string;
+  statut: "actif" | "en_pause" | "termine" | "abandonne";
+  date_cible: string | null;
+  description: string | null;
+  nb_taches: number;
+  nb_faites: number;
+  avancement: number; // 0..1
+  temps_ecoule: number | null;
+  etat: EtatObjectif;
+  mesure: MesureObjectif | null;
+};
+
+export type MesureObjectif = {
+  code: "seances_semaine" | "sommeil_nuit" | "concentration_jour" | "ecran_jour";
+  libelle: string;
+  unite: string;
+  sens: "min" | "max";
+  cible: number;
+  valeur: number | null;
+  avancement: number;
+  serie: { date: string; valeur: number | null }[];
+};
+
+export type ListeObjectifs = { domaines: Record<string, string>; objectifs: Objectif[] };
+
+export type Tache = {
+  id: number;
+  titre: string;
+  statut: "todo" | "en_cours" | "fait" | "annule";
+  date_echeance: string | null;
+  priorite?: number; // 1 (urgent) à 3
+  genre?: "devoir" | "examen" | null; // école : devoir ou examen
+  cours?: string | null; // code de l'UV
+};
+
+export type SessionConcentration = {
+  id: number;
+  date: string;
+  debut: string;
+  heure_debut: string;
+  heure_fin: string | null;
+  duree_min: number | null;
+  domaine: string | null;
+  objectif_id: number | null;
+  ecoule_s?: number;
+};
+
+export type EtatConcentration = {
+  date: string;
+  active: SessionConcentration | null;
+  sessions: SessionConcentration[];
+  total_min: number;
+};
+
+/** Minutes de concentration par jour (journal), jours sans saisie = 0. */
+export type CourbeConcentration = {
+  points: { date: string; minutes: number }[];
+  total_min: number;
+  moyenne_min: number;
+  jours_actifs: number;
+};
+
+export type PhaseMinuteur = "inactif" | "travail" | "pause" | "pret" | "suspendu";
+
+export type EtatMinuteur = {
+  phase: PhaseMinuteur;
+  phase_suspendue: "travail" | "pause" | null;
+  duree_phase_s: number | null;
+  reste_s: number | null;
+  fin_phase: string | null;
+  travail_min: number;
+  pause_min: number;
+  pause_longue: boolean;
+  cycles: number;
+  domaine: string | null;
+  objectif_id: number | null;
+  evenements: ("fin-travail" | "fin-pause")[];
+};
+
+export type ReponseMinuteur = { minuteur: EtatMinuteur; concentration: EtatConcentration };
+
+export type Resume = {
+  jours_saisis: number;
+  sport_min: number;
+  seances: number;
+  kine: number;
+  par_categorie: Record<string, number>;
+  focus_min: number;
+  sommeil_moy_min: number | null;
+  poids_dernier: number | null;
+  poids_variation: number | null;
+  nlh_pct: number | null;
+  notions: number;
+};
+
+export type SeanceJour = { id: number; date_entry: string; categorie: string; duree_min: number | null; notes: string | null };
+
+export type TableauSport = {
+  date: string;
+  categories: string[];
+  kine: string;
+  semaine: Resume;
+  mois: Resume;
+  courbe: { date: string; poids_kg: number | null; sommeil_min: number | null }[];
+  pesees: { date: string; poids_kg: number }[];
+  seances: SeanceJour[];
+};
+
+export type LienProjet = { id: number; projet: string; titre: string; url: string; ordre: number };
+export type NoteProjet = { id: number; projet: string; date_note: string; texte: string };
+type TacheProjet = { id: number; libelle: string; fait: number };
+export type PhaseProjet = { id: number; titre: string; total: number; faites: number; taches: TacheProjet[] };
+export type ProjetPerso = {
+  id: number;
+  titre: string;
+  description: string | null;
+  statut: string;
+  objectif_id: number | null;
+  total: number;
+  faites: number;
+  phases: PhaseProjet[];
+  liens: LienProjet[];
+  notes: NoteProjet[];
+};
+export type TableauProjets = {
+  nlh: {
+    avancement_jour: string | null;
+    pct_jour: number | null;
+    pct_actuel: number | null;
+    historique: { date: string; pct: number | null; avancement: string | null }[];
+    liens: LienProjet[];
+    notes: NoteProjet[];
+    todo: TodoProjet[];
+  };
+  projets: ProjetPerso[];
+};
+
+export type EtapePilote = { id: number; programme_id: number | null; titre: string; fait: number; echeance: string | null };
+export type ProgrammePilote = {
+  id: number;
+  nom: string;
+  organisme: string | null;
+  pays: string | null;
+  url: string | null;
+  statut: string;
+  ouverture: string | null;
+  date_limite: string | null;
+  financement: string | null;
+  langue: string | null;
+  conditions: string | null;
+  notes: string | null;
+  nb_etapes: number;
+  nb_faites: number;
+  etapes: EtapePilote[];
+  jours_restants: number | null;
+  proche: boolean;
+};
+export type LienPilote = { id: number; titre: string; url: string | null; categorie: string; notes: string | null };
+export type TableauPilote = {
+  statuts: string[];
+  statuts_clos: string[];
+  categories_liens: string[];
+  proche_j: number;
+  programmes: ProgrammePilote[];
+  parcours: EtapePilote[];
+  liens: LienPilote[];
+  resume: { programmes: number; actifs: number; parcours_fait: number; parcours_total: number };
+};
+
+export type CoursEcole = { id: number; semestre: string; code: string; intitule: string; credits: number | null; note: string | null; en_cours: number };
+export type TravailEcole = {
+  id: number;
+  titre: string;
+  genre: "devoir" | "examen";
+  statut: string;
+  date_echeance: string;
+  note_obtenue: string | null;
+  cours_id: number | null;
+  cours_code: string | null;
+  cours_intitule: string | null;
+  jours_restants: number | null;
+};
+export type PlanRevisions = {
+  plan: string;
+  nom: string;
+  source: string | null; // lien vers le plan (artefact), https seulement
+  total: number;
+  faites: number;
+  fin: string | null;
+  aujourdhui: { titre: string; fait: boolean }[];
+};
+export type TableauEcole = {
+  cours: CoursEcole[];
+  devoirs: TravailEcole[];
+  examens: TravailEcole[];
+  notions: { date: string; notions: string }[];
+  revisions?: PlanRevisions[];
+};
+
+export type CategorieBudget = { id: number; nom: string; plafond_centimes: number; depense_centimes: number; reste_centimes: number };
+export type DepenseBudget = { id: number; date_depense: string; montant_centimes: number; categorie_id: number; categorie: string; libelle: string | null };
+export type TableauBudget = {
+  mois: string;
+  jours_restants: number;
+  categories: CategorieBudget[];
+  depenses: DepenseBudget[];
+  revenus_centimes: number;
+  objectif_epargne_centimes: number;
+  plafond_total_centimes: number;
+  depense_totale_centimes: number;
+  epargne_centimes: number;
+  epargne_placee_centimes: number;
+};
+
+export type PointBilan = { date: string; focus_min: number; sport_min: number; sommeil_min: number | null; poids_kg: number | null };
+export type TotauxBilan = { focus_min: number; sport_min: number; jours_sport: number; sommeil_moy_min: number | null; poids_debut: number | null; poids_fin: number | null };
+export type Bilan = {
+  periode: "semaine" | "mois";
+  jours: number;
+  debut: string;
+  fin: string;
+  serie: PointBilan[];
+  totaux: TotauxBilan;
+  precedent: TotauxBilan;
+  objectifs: { actifs: number; en_retard: number; depasses: number; avancement_moyen: number | null; liste: { id: number; titre: string; avancement: number; etat: string }[] };
+  budget: { mois: string; depense_totale_centimes: number; plafond_total_centimes: number; epargne_centimes: number; objectif_epargne_centimes: number; categories: { nom: string; depense_centimes: number }[] };
+};
+
+export type EtatSysteme = {
+  base: { fichier: string; taille_ko: number; version: number; version_attendue: number; integrite: string };
+  compteurs: { table: string; libelle: string; lignes: number }[];
+  sauvegardes: { dossier: string; liste: { nom: string; taille_ko: number }[] };
+  fuseau: string;
+  python: string;
+  sqlite: string;
+  /** Règles de Jarvis (src/cerveau/regles.py), appliquées par l'analyse des notes et le plan. */
+  regles: { code: string; nom: string; quand: string; alors: string }[];
+  nouvelle?: { nom: string; taille_ko: number };
+};
+
+export type TodoProjet = { id: number; section: string; ordre: number; libelle: string; fait: number };
+
+export type CartesAccueil = {
+  concentration: { aujourdhui_min: number; moyenne_7j_min: number; ecart_min: number; serie_14j: number[] };
+  sport: { phrases: string[]; seances_7j: number | null; courbe: { date: string; poids_kg: number | null; sommeil_min: number | null }[] };
+  devoirs: { id: number; titre: string; genre: string | null; date: string; cours: string | null; jours_restants: number }[];
+  nlh_todo: { faites: number; total: number; prochaines: TodoProjet[] };
+};
+
+/** Rendez-vous de l'agenda (Radicale) : heures locales `AAAA-MM-JJTHH:MM`, ou dates `AAAA-MM-JJ` pour
+ * un jour entier (fin exclue). */
+export type Evenement = { uid: string; titre: string; lieu: string | null; journee: boolean; debut: string; fin: string };
+export type AgendaEvenements = { actif: boolean; erreur: string | null; evenements: Evenement[] };
+
+/** Session de travail placée par le planificateur (GET/POST /plan). */
+export type Creneau = { id: number; tache_id: number; date: string; debut: string; fin: string; titre: string; statut_tache: string; priorite: number };
+export type PlanJour = { date: string; creneaux: Creneau[]; erreur: string | null; modifiable: boolean };
+
+/** Résumé de la semaine écrit par Claude (GET/POST /cerveau/resume). */
+export type ResumeHebdo = {
+  lundi: string;
+  dimanche: string;
+  etiquette: string; // « 2026-S50 »
+  resume: { lundi: string; texte: string; cree_le: string } | null;
+  semaines: string[];
+  ia: boolean;
+};
+
+// ─── Méthode de la semaine (GET /semaine, /pilotest) ─────────────────────────
+
+export type ModeSemaine = "nominal" | "plan_b" | "degrade" | "survie";
+export type CompteurSemaine = {
+  code: "sommeil" | "seances" | "pilotest" | "revision" | "projets";
+  libelle: string;
+  unite: "min" | "séances" | "sessions";
+  valeur: number | null;
+  cible: number | null;
+  cible_texte: string;
+  atteint: boolean;
+};
+export type Priorite = { texte: string; fait: boolean };
+export type EtatSemaine = {
+  semaine: string;
+  mode: ModeSemaine;
+  modes: { code: ModeSemaine; libelle: string; quand: string; cibles: CompteurSemaine[] }[];
+  priorites: Priorite[];
+  compteurs: CompteurSemaine[];
+  revue: { semaine: string; mode: ModeSemaine; priorites: Priorite[]; faite: boolean; due: boolean; longue: boolean; bilan: BilanSemaine };
+};
+export type SessionPilotest = { id: number; date: string; duree_min: number | null; score: number | null; notes: string | null };
+export type ListePilotest = { sessions: SessionPilotest[]; scores: { date: string; score: number }[] };
+export type BilanSemaine = { semaine: string; mode: ModeSemaine; priorites: Priorite[]; compteurs: CompteurSemaine[] };
+
+export type NiveauLog = "ERROR" | "WARNING" | "INFO";
+export type EntreeLog = { date: string; niveau: NiveauLog | "DEBUG" | "CRITICAL"; source: string; message: string; trace: string };
+/** Commande à copier depuis l'ordinateur de développement (page Logs). */
+export type CommandeUtile = { titre: string; commande: string };
+export type JournalLogs = { fichier: string; entrees: EntreeLog[]; commandes?: CommandeUtile[] };
+
+/** Sortie d'une commande lancée sur le PC de Jarvis (page Système, lecture seule). */
+export type SortieCommande = { commande: string; sortie: string; ok: boolean };
+export type EtatMachine = {
+  machine: string;
+  charge: number[];
+  memoire_mo: { total: number | null; libre: number | null };
+  disque_go: { total: number; libre: number };
+  services: SortieCommande;
+  ports: SortieCommande;
+  processus: SortieCommande;
+};
+
+// ─── Savoirs (fichiers de cours indexés, lecture seule) ──────────────
+export type GenreSavoir = "pdf" | "image" | "code" | "texte" | "document" | "presentation" | "tableur" | "autre";
+export type FichierSavoir = {
+  id: number;
+  racine: number; // numéro du dossier réglé (JARVIS_SAVOIRS_DOSSIERS)
+  chemin: string;
+  dossier: string;
+  nom: string;
+  extension: string;
+  genre: GenreSavoir;
+  periode: string | null;
+  matiere: string | null;
+  taille: number;
+  modifie_le: string;
+  extrait?: string; // recherche : mots trouvés entre \u0002 et \u0003
+};
+export type RacineSavoirs = { numero: number; nom: string; present: boolean; nb: number; parcouru_le: string | null };
+export type EtatSavoirs = {
+  racines: RacineSavoirs[];
+  total: number;
+  en_cours: boolean;
+  traites: number;
+  bilan: { ajoutes: number; modifies: number; supprimes: number; absentes: string[]; fin: string | null } | null;
+  lecture_pdf: boolean;
+};
+export type DossierSavoirs = { nom: string; racine: number; dossier: string; nb: number };
+export type TableauSavoirs = {
+  etat: EtatSavoirs;
+  racine: number | null;
+  dossier: string;
+  fil: { nom: string; dossier: string }[];
+  dossiers: DossierSavoirs[];
+  fichiers: FichierSavoir[];
+};
+export type FicheSavoir = FichierSavoir & {
+  apercu: string | null;
+  ouvrable: boolean;
+  relies: { dossier: FichierSavoir[]; matiere: FichierSavoir[]; sujet: FichierSavoir[]; mots_cles: string[] };
+};
+
+// Galaxie des cours : périodes, matières, notions et fichiers récents, et leurs liens.
+export type TypeNoeudGalaxie = "periode" | "matiere" | "notion" | "fichier";
+export type NoeudGalaxie = { id: string; nom: string; type: TypeNoeudGalaxie; resume?: string; nb?: number; fichier?: number };
+export type LienGalaxie = { s: string; t: string; rel: "arbre" | "matiere" | "notion" | "fichier"; pourquoi?: string };
+export type Galaxie = { noeuds: NoeudGalaxie[]; liens: LienGalaxie[] };

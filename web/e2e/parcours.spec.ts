@@ -1,0 +1,854 @@
+import { expect, test } from "./outils";
+
+test.describe.configure({ mode: "serial" });
+
+test("la page Aujourd'hui s'affiche avec la progression et les messages", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /champs sur 5 remplis/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Messages de Jarvis" }),
+  ).toBeHidden(); // discussion fermée
+  await page.getByRole("button", { name: "Parler à Jarvis" }).click();
+  await expect(
+    page.getByRole("list", { name: "Messages de Jarvis" }).first(),
+  ).toBeVisible();
+});
+
+// Jour fixe dans le passé : le chrono (qui écrit aujourd'hui) ne fausse pas la progression.
+const JOUR_TEST = "/journal?date=2020-01-15";
+const JOUR_TEST_2 = "/journal?date=2020-01-16"; // jour à part : ne fausse pas la progression du premier
+
+test("remplir sa journée met à jour la progression", async ({ page }) => {
+  await page.goto(JOUR_TEST);
+  await page.getByLabel("Notions apprises").fill("Les graphes orientés");
+  await page.getByRole("button", { name: "Ajouter une séance" }).click();
+  await page.getByLabel("Catégorie de la séance 1").selectOption("Kiné");
+  await page.getByLabel("Durée en minutes de la séance 1").fill("30");
+  await page.getByRole("button", { name: "Enregistrer ma journée" }).click();
+  await expect(page.getByRole("status")).toHaveText("Journée enregistrée.");
+  await page.reload();
+  await expect(page.getByLabel("Notions apprises")).toHaveValue(
+    "Les graphes orientés",
+  );
+  await expect(page.getByLabel("Catégorie de la séance 1")).toHaveValue("Kiné");
+  await expect(
+    page.getByRole("img", { name: /^1 champs sur 5/ }),
+  ).toBeVisible();
+});
+
+test("un nombre illisible est refusé sans effacer la valeur enregistrée", async ({
+  page,
+}) => {
+  await page.goto(JOUR_TEST_2);
+  await page.getByLabel("Concentration (min)").fill("45");
+  await page.getByRole("button", { name: "Enregistrer ma journée" }).click();
+  await expect(page.getByRole("status")).toHaveText("Journée enregistrée.");
+  await page.getByLabel("Concentration (min)").fill("45min");
+  await page.getByRole("button", { name: "Enregistrer ma journée" }).click();
+  await expect(
+    page.getByRole("form", { name: "Journal du jour" }).getByRole("alert"),
+  ).toContainText("Concentration : nombre attendu");
+  await page.reload();
+  await expect(page.getByLabel("Concentration (min)")).toHaveValue("45");
+});
+
+test("on choisit un autre jour en touchant le titre, puis on revient à aujourd'hui", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Choisir le jour").fill("2020-01-15");
+  await expect(page).toHaveURL(/\?date=\d{4}-\d{2}-\d{2}$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ma journée" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Revenir à aujourd'hui" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+  ).toBeVisible();
+});
+
+test("le journal d'un autre jour s'ouvre avec Veille, vide", async ({
+  page,
+}) => {
+  await page.goto("/journal");
+  await page.getByRole("link", { name: "← Veille" }).click();
+  await expect(page).toHaveURL(/\/journal\?date=\d{4}-\d{2}-\d{2}$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Journal de ce jour" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Notions apprises")).toHaveValue("");
+  await page.getByRole("link", { name: "Revenir à aujourd'hui" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Remplir ma journée" }),
+  ).toBeVisible();
+});
+
+test("la carte Remplir ma journée ouvre le journal, et on en revient", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Remplir ma journée :/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Remplir ma journée" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: /^Remplir ma journée :/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Remplir ma journée" }),
+  ).toBeVisible();
+  await page.locator("body").click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press("Control+z");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+  ).toBeVisible();
+});
+
+test("système : base en bonne santé et sauvegarde à la demande", async ({
+  page,
+}) => {
+  await page.goto("/systeme");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Système" }),
+  ).toBeVisible();
+  await expect(page.getByText("En bonne santé")).toBeVisible();
+  // Règles de Jarvis (système expert de l'analyse et du plan), toujours là après une sauvegarde
+  const regles = page.getByRole("list", { name: "Règles de Jarvis" });
+  await expect(regles).toContainText("Un créneau à heure fixe est un rendez-vous");
+  await page.getByRole("button", { name: "Sauvegarder maintenant" }).click();
+  await expect(regles.getByRole("listitem")).toHaveCount(7);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Sauvegarde créée et vérifiée" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Sauvegardes existantes" })
+      .getByRole("listitem")
+      .first(),
+  ).toBeVisible();
+});
+
+test("une heure invalide affiche une erreur compréhensible", async ({
+  page,
+}) => {
+  await page.goto(JOUR_TEST);
+  await page.getByLabel("Lever").fill("25h00");
+  await page.getByRole("button", { name: "Enregistrer ma journée" }).click();
+  await expect(
+    page.getByRole("form", { name: "Journal du jour" }).getByRole("alert"),
+  ).toContainText("Heure invalide");
+});
+
+test("le chat central répond et sait ouvrir une page", async ({ page }) => {
+  await page.goto("/");
+  const chat = page.getByRole("region", { name: "Discussion avec Jarvis" });
+  await expect(chat).toBeHidden();
+  await page.getByRole("button", { name: "Parler à Jarvis" }).click();
+  await expect(chat).toBeVisible();
+  await expect(page.getByLabel("Ta question")).toBeFocused();
+  await page.getByLabel("Ta question").fill("Où j'en suis ?");
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(chat.getByText(/sans IA/)).toBeVisible();
+  await page.getByLabel("Ta question").fill("ouvre sport");
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sport" }),
+  ).toBeVisible();
+});
+
+test("Ctrl+K ouvre la palette et Échap la ferme", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("heading", { level: 1, name: "Aujourd'hui" }).waitFor();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Menu" });
+  await expect(palette).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Aller à la page" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+});
+
+test("la palette mène aux pages à venir, et on revient à Aujourd'hui", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
+  await page.getByRole("combobox", { name: "Aller à la page" }).fill("spo");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sport" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+  ).toBeVisible();
+});
+
+test("le retour à Aujourd'hui ramène à l'accueil, pas à la page précédente", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [recherche, titre] of [
+    ["spo", "Sport"],
+    ["obj", "Objectifs"],
+  ]) {
+    await page.getByRole("button", { name: /ouvrir le menu/i }).click();
+    await page
+      .getByRole("combobox", { name: "Aller à la page" })
+      .fill(recherche);
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { level: 1, name: titre }),
+    ).toBeVisible();
+  }
+  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("une carte de colonne mène à sa page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Concentration :/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Concentration" }),
+  ).toBeVisible();
+});
+
+test("créer un objectif, ajouter et cocher des tâches fait avancer la barre", async ({
+  page,
+}) => {
+  const titre = `Passer le PPL (${test.info().project.name}, essai ${test.info().retry})`; // unique même si la CI relance
+  await page.goto("/objectifs");
+  await page.getByRole("button", { name: "Nouvel objectif" }).click();
+  const fenetre = page.getByRole("dialog", { name: "Nouvel objectif" });
+  await fenetre.getByRole("button", { name: "Créer l'objectif" }).click();
+  await expect(fenetre.getByRole("alert")).toContainText("Donne un titre");
+  await fenetre.getByLabel("Titre").fill(titre);
+  await fenetre.getByLabel("Domaine").selectOption({ label: "Pilote" });
+  await fenetre.getByRole("button", { name: "Créer l'objectif" }).click();
+  await expect(fenetre).toBeHidden();
+  const carte = page.getByRole("article", { name: titre });
+  await carte.getByRole("button", { name: titre }).click();
+  const champ = carte.getByLabel("Nouvelle tâche");
+  await champ.fill("Visite médicale");
+  await champ.press("Enter");
+  await expect(
+    carte.getByRole("checkbox", { name: "Visite médicale" }),
+  ).toBeVisible();
+  await champ.fill("Anglais");
+  await champ.press("Enter");
+  // Attendre l'ajout d'« Anglais » : sinon le rafraîchissement qui suit peut annuler la case cochée.
+  await expect(carte.getByRole("checkbox", { name: "Anglais" })).toBeVisible();
+  await carte.getByRole("checkbox", { name: "Visite médicale" }).check();
+  await expect(
+    carte.getByRole("img", { name: "Avancement : 50 % des tâches faites" }),
+  ).toBeVisible();
+  await carte.getByRole("button", { name: "Supprimer « Anglais »" }).click();
+  await expect(
+    carte.getByRole("img", { name: "Avancement : 100 % des tâches faites" }),
+  ).toBeVisible();
+  await carte.getByRole("button", { name: "Annuler" }).click();
+  await expect(carte.getByRole("checkbox", { name: "Anglais" })).toBeVisible();
+  await expect(
+    carte.getByRole("img", { name: "Avancement : 50 % des tâches faites" }),
+  ).toBeVisible();
+  // La carte Objectifs de l'accueil reflète les objectifs (elle affichait « — » en dur).
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: /^Objectifs : \d+ actifs?$/ }),
+  ).toBeVisible();
+});
+
+test("lancer puis arrêter le chrono enregistre une session", async ({
+  page,
+}) => {
+  await page.goto("/concentration");
+  await page.getByRole("radio", { name: "Chrono" }).click();
+  const sessions = page
+    .getByRole("list", { name: "Sessions de ce jour" })
+    .getByRole("listitem");
+  const avant = await sessions.count();
+  await page.getByRole("button", { name: "Commencer" }).click();
+  await expect(page.getByRole("button", { name: "Arrêter" })).toBeVisible();
+  await expect(page.getByRole("timer")).not.toHaveAttribute(
+    "aria-label",
+    "Temps écoulé : 00:00",
+  );
+  await page.reload(); // le chrono survit au rechargement
+  await expect(page.getByRole("button", { name: "Arrêter" })).toBeVisible();
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await expect(page.getByRole("button", { name: "Commencer" })).toBeVisible();
+  await expect(sessions).toHaveCount(avant + 1);
+  await expect(page.getByTestId("total-concentration")).toBeVisible();
+});
+
+test("concentration notée après coup pour un jour passé, avec la courbe", async ({
+  page,
+}) => {
+  await page.goto("/concentration");
+  await expect(
+    page.getByRole("img", { name: /^Concentration par jour sur 30 jours/ }),
+  ).toBeVisible();
+  const jour = page.getByLabel("Jour", { exact: true });
+  const aujourdhui = (await jour.getAttribute("max"))!;
+  const veille = new Date(`${aujourdhui}T00:00:00Z`);
+  veille.setUTCDate(veille.getUTCDate() - 1);
+  await jour.fill(veille.toISOString().slice(0, 10));
+  await page.getByLabel("Minutes", { exact: true }).fill("30");
+  await page.getByRole("button", { name: /^Ajouter au / }).click();
+  await expect(
+    page.getByRole("list", { name: "Sessions de ce jour" }).getByRole("listitem").last(),
+  ).toContainText(/23:\d\d → 23:59/);
+});
+
+test("minuteur Perso 1/1 : le temps restant diminue, puis la pause commence", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/concentration");
+  await page.getByRole("radio", { name: "Minuteur" }).click();
+  await expect(page.getByRole("radio", { name: "Minuteur" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("radiogroup", { name: "Durée" }).getByRole("radio", { name: "Perso" }).click();
+  await page.getByLabel("Travail (min)").fill("0");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "entre 1 et 180" }),
+  ).toBeVisible();
+  await page.getByLabel("Travail (min)").fill("1");
+  await page.getByLabel("Pause (min)").fill("1");
+  await page.getByRole("button", { name: "Commencer" }).click();
+  const minuteur = page.getByRole("timer");
+  await expect(minuteur).toHaveAttribute("aria-label", "Temps restant : 01:00");
+  await expect(page.getByText("Travail", { exact: true })).toBeVisible();
+  await page.clock.runFor(3000);
+  await expect(minuteur).toHaveAttribute(
+    "aria-label",
+    /Temps restant : 00:5\d/,
+  );
+  await expect(page).toHaveTitle(/00:5\d · Travail — Jarvis/);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reprendre" })).toBeVisible();
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await expect(page.getByRole("button", { name: "Commencer" })).toBeVisible();
+});
+
+test("concentration : barres domaine et durée, bruit blanc, plein écran", async ({ page }) => {
+  await page.goto("/concentration");
+  await page.getByRole("radio", { name: "Minuteur" }).click();
+  const domaines = page.getByRole("radiogroup", { name: "Domaine" });
+  await domaines.getByRole("radio", { name: "Pilote" }).click();
+  await expect(domaines.getByRole("radio", { name: "Pilote" })).toHaveAttribute("aria-checked", "true");
+  const durees = page.getByRole("radiogroup", { name: "Durée" });
+  await durees.getByRole("radio", { name: /^50 min/ }).click();
+  await expect(page.getByRole("timer")).toHaveAttribute("aria-label", "Temps restant : 50:00");
+  // Le chrono n'a pas de barre de durée.
+  await page.getByRole("radio", { name: "Chrono" }).click();
+  await expect(durees).toHaveCount(0);
+  await page.getByRole("radio", { name: "Minuteur" }).click();
+
+  const bruit = page.getByRole("button", { name: /Bruit blanc/ });
+  await bruit.click();
+  await expect(bruit).toHaveAttribute("aria-pressed", "true");
+  await bruit.click();
+  await expect(bruit).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Plein écran" }).click();
+  const plein = page.getByRole("dialog", { name: "Minuteur en plein écran" });
+  await expect(plein).toBeVisible();
+  await expect(plein).toContainText("50");
+  await plein.getByRole("button", { name: "Quitter le plein écran" }).click();
+  await expect(plein).toHaveCount(0);
+});
+
+test("sport : ajouter puis supprimer une séance", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Sport :/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sport" }),
+  ).toBeVisible();
+  const formulaire = page.getByRole("form", { name: "Ajouter une séance" });
+  await formulaire.getByLabel("Catégorie").selectOption("Plein air · piste");
+  await formulaire.getByLabel("Durée (min)").fill("40");
+  await formulaire
+    .getByLabel("Détail (facultatif)")
+    .fill(`fractionné ${test.info().project.name}`);
+  await formulaire.getByRole("button", { name: "Ajouter la séance" }).click();
+  await expect(formulaire.getByRole("status")).toHaveText(
+    "Séance ajoutée : Plein air · piste, 40 min.",
+  );
+  const liste = page.getByRole("list", { name: "Séances récentes" });
+  const ligne = liste
+    .getByRole("listitem")
+    .filter({ hasText: `fractionné ${test.info().project.name}` });
+  await expect(ligne).toBeVisible();
+  await ligne.getByRole("button", { name: /Supprimer la séance/ }).click();
+  await expect(ligne).toHaveCount(0);
+});
+
+test("sport : pesées datées (historique 2025) et nuit notée après coup", async ({
+  page,
+}) => {
+  await page.goto("/sport");
+  const pesee = page.getByRole("form", { name: "Ajouter une pesée" });
+  await pesee.getByLabel("Date").fill("2025-03-12");
+  await pesee.getByLabel("Poids (kg)").fill("74,2");
+  await pesee.getByRole("button", { name: "Ajouter la pesée" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Pesée du" }),
+  ).toContainText("74,2 kg");
+  await page.getByText("Coller plusieurs pesées").click();
+  await page
+    .getByLabel(/Une pesée par ligne/)
+    .fill("Date Poids\n01/06/2025 73,1\n2025-09-20;72.5");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "importée" }),
+  ).toContainText("2 pesées importées. 1 ligne non importée");
+  const tableau = page.getByRole("table");
+  await expect(tableau.getByRole("row")).toHaveCount(4); // en-tête + 3 pesées
+  await expect(
+    page.getByRole("img", {
+      name: /^Poids sur toute la période, depuis le 12 mars 2025 : dernier 72,5 kg/,
+    }),
+  ).toBeVisible();
+  await tableau
+    .getByRole("button", { name: "Supprimer la pesée du 2025-03-12" })
+    .click();
+  await expect(tableau.getByRole("row")).toHaveCount(3);
+
+  const nuit = page.getByRole("form", { name: "Noter une nuit passée" });
+  await nuit.getByLabel("Durée").fill("8h15");
+  await nuit.getByRole("button", { name: "Enregistrer la nuit" }).click();
+  await expect(nuit.getByRole("status")).toContainText("8 h 15");
+  await expect(
+    page.getByRole("img", { name: /^Sommeil sur 14 jours : dernier 8 h 15/ }),
+  ).toBeVisible();
+});
+
+test("projet perso : liens rapides NLH, avancée du jour et note", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Projet perso :/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Projet perso" }),
+  ).toBeVisible();
+  const nlh = page.getByRole("article", { name: "NLH" });
+  const boutique = nlh.getByRole("link", { name: /Boutique \(admin\)/ });
+  await expect(boutique).toHaveAttribute("href", "https://admin.example.com");
+  await expect(boutique).toHaveAttribute("target", "_blank");
+  await expect(boutique).toHaveAttribute("rel", "noopener noreferrer");
+  // Modifier une adresse sans toucher au code, avec validation https://
+  await nlh.getByRole("button", { name: "Modifier les liens" }).click();
+  const messagerie = nlh.getByRole("form", { name: "Lien Messagerie" });
+  await messagerie.getByLabel("Adresse de Messagerie").fill("mail.example.org");
+  await messagerie.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(messagerie.getByRole("alert")).toContainText("https://");
+  const adresse = `https://mail.example.org/?${test.info().project.name}-${test.info().retry}`;
+  await messagerie.getByLabel("Adresse de Messagerie").fill(adresse);
+  await messagerie.getByRole("button", { name: "Enregistrer" }).click();
+  await nlh.getByRole("button", { name: "Terminé" }).click();
+  await expect(nlh.getByRole("link", { name: /Messagerie/ })).toHaveAttribute(
+    "href",
+    adresse,
+  );
+  // Avancée du jour et note datée
+  const jour = nlh.getByRole("form", { name: "Avancée NLH du jour" });
+  await jour.getByLabel("Avancée du jour").fill("Fiches produit");
+  await jour.getByLabel("Avancement (%)").fill("35");
+  await jour.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(
+    nlh.getByRole("img", { name: "NLH : 35 % d'avancement" }),
+  ).toBeVisible();
+  await nlh
+    .getByLabel("Nouvelle note NLH")
+    .fill(`Appel fournisseur ${test.info().project.name}`);
+  await nlh.getByRole("button", { name: "Noter" }).click();
+  await expect(nlh.getByRole("list", { name: "Notes NLH" })).toContainText(
+    `Appel fournisseur ${test.info().project.name}`,
+  );
+});
+
+test("pilote : badge de date limite proche et statut en un clic", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
+  await page.getByRole("combobox", { name: "Aller à la page" }).fill("pilote");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Pilote" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /Pilotest/ })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
+  const nom = `Cadets e2e ${test.info().project.name} ${test.info().retry}`;
+  const dans10j = new Date(Date.now() + 10 * 86400000).toLocaleDateString(
+    "sv-SE",
+    { timeZone: "Europe/Paris" },
+  );
+  await page.getByText("Ajouter un programme").click();
+  const formulaire = page.getByRole("form", { name: "Ajouter un programme" });
+  await formulaire.getByLabel("Nom").fill(nom);
+  await formulaire.getByLabel("Date limite").fill(dans10j);
+  await formulaire.getByRole("button", { name: "Ajouter" }).click();
+  const carte = page.getByRole("article", { name: nom });
+  await expect(carte.getByText("Clôture dans 10 j")).toBeVisible();
+  await carte.getByRole("button", { name: "Candidature ouverte" }).click();
+  await expect(carte.getByLabel(`Statut de ${nom}`)).toHaveValue(
+    "Candidature ouverte",
+  );
+  await carte.getByLabel(`Statut de ${nom}`).selectOption("Fermé");
+  await expect(carte).toBeHidden(); // les programmes fermés sont masqués par défaut
+});
+
+test("école : un cours, un devoir pour aujourd'hui, coché", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^École :/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "École" }),
+  ).toBeVisible();
+  const code = test.info().project.name === "ordinateur" ? "IA01" : "IA02";
+  const cours = page.getByRole("form", { name: "Ajouter un cours" });
+  await cours.getByLabel("Code du cours").fill(code);
+  await cours.getByLabel("Intitulé du cours").fill("Intelligence artificielle");
+  await cours.getByLabel("Semestre").fill("A26");
+  await cours.getByRole("button", { name: "Ajouter le cours" }).click();
+  await expect(page.getByRole("list", { name: "Cours" })).toContainText(code);
+  const form = page.getByRole("form", {
+    name: "Ajouter un devoir ou un examen",
+  });
+  const titre = `TD ${test.info().project.name}`;
+  await form.getByLabel("Intitulé").fill(titre);
+  await form
+    .getByLabel("À rendre le")
+    .fill(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
+  await form
+    .getByLabel("Cours (facultatif)")
+    .selectOption({ label: `${code} — Intelligence artificielle` });
+  await form.getByRole("button", { name: "Ajouter le devoir" }).click();
+  const devoirs = page.getByRole("list", { name: "Devoirs à rendre" });
+  await expect(
+    devoirs.getByRole("listitem").filter({ hasText: titre }),
+  ).toContainText(`${code} · Aujourd'hui`);
+  await devoirs.getByRole("checkbox", { name: `${titre} fait` }).click(); // la ligne part dans « rendus »
+  await expect(
+    page.getByRole("list", { name: "Devoirs rendus" }),
+  ).toContainText(titre);
+});
+
+test("finances : dépense en centimes, reste par catégorie", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
+  await page.getByRole("combobox", { name: "Aller à la page" }).fill("finan");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Finances et budget" }),
+  ).toBeVisible();
+  const plafond = page.getByLabel("Plafond Sorties (€)");
+  await plafond.fill("100");
+  await plafond.press("Enter");
+  await expect(
+    page.getByRole("img", { name: /^Sorties : .* sur 100,00 €$/ }),
+  ).toBeVisible();
+  const avant = await page.getByLabel("Reste Sorties").textContent();
+  const form = page.getByRole("form", { name: "Ajouter une dépense" });
+  await form.getByLabel("Montant (€)").fill("12,3x");
+  await form.getByRole("button", { name: "Ajouter la dépense" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Montant" }),
+  ).toBeVisible();
+  await form.getByLabel("Montant (€)").fill("19,99");
+  await form.getByLabel("Catégorie").selectOption({ label: "Sorties" });
+  await form
+    .getByLabel("Libellé (facultatif)")
+    .fill(`Cinéma ${test.info().project.name}`);
+  await form.getByRole("button", { name: "Ajouter la dépense" }).click();
+  await expect(
+    page.getByRole("list", { name: "Dépenses du mois" }),
+  ).toContainText(`Cinéma ${test.info().project.name}`);
+  await expect(page.getByLabel("Reste Sorties")).not.toHaveText(avant ?? "");
+  await expect(page.getByLabel("Reste Sorties")).toContainText(
+    /reste \d+,\d{2} €/,
+  );
+});
+
+test("bilan : résumé texte, graphiques accessibles, 7 et 30 jours", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Parler à Jarvis" }).click();
+  await page.getByLabel("Ta question").fill("ouvre bilan");
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Bilan" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("resume-bilan")).toContainText(
+    /^Du .* au .* de concentration/,
+  );
+  await expect(
+    page.getByRole("img", { name: /^Concentration par jour : .* 7 jours/ }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "30 jours" }).click();
+  await expect(page.getByRole("radio", { name: "30 jours" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(
+    page.getByRole("img", {
+      name: /^Sport par jour \(hors kiné\) : .* 30 jours/,
+    }),
+  ).toBeVisible();
+});
+
+test("accueil : concentration ajoutée à la main, champs du jour et to-do NLH", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const lien = page.getByRole("link", { name: /^Concentration :/ });
+  const avant = await lien.getAttribute("aria-label");
+  const carte = lien.locator("xpath=ancestor::section[1]");
+  await carte.getByRole("button", { name: "Ajouter du temps" }).click();
+  await carte.getByLabel("Minutes de concentration").fill("25");
+  await carte.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(lien).not.toHaveAttribute("aria-label", avant ?? "");
+  await expect(
+    page.getByRole("list", { name: "Champs du jour" }).getByRole("listitem"),
+  ).toHaveCount(5);
+  await expect(
+    page
+      .getByRole("list", { name: "Prochaines tâches NLH" })
+      .getByRole("listitem")
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Projet perso : NLH \d+\/12$/ }),
+  ).toBeVisible();
+});
+
+test("objectif suivi automatiquement : sommeil mesuré depuis le journal, avec courbe", async ({
+  page,
+}) => {
+  const titre = `Dormir (${test.info().project.name}, ${test.info().retry})`;
+  await page.goto("/objectifs");
+  await page.getByRole("button", { name: "Nouvel objectif" }).click();
+  const fenetre = page.getByRole("dialog", { name: "Nouvel objectif" });
+  await fenetre.getByLabel("Titre").fill(titre);
+  await fenetre.getByLabel("Domaine").selectOption({ label: "Sport" });
+  await fenetre
+    .getByLabel("Suivi automatique (facultatif)")
+    .selectOption({ label: "Sommeil par nuit (au moins)" });
+  await fenetre.getByLabel("Cible", { exact: true }).fill("8");
+  await fenetre.getByRole("button", { name: "Créer l'objectif" }).click();
+  const carte = page.getByRole("article", { name: titre });
+  await expect(carte).toContainText(/cible ≥ 8 h 00|pas encore de donnée/);
+  await expect(carte.getByRole("img", { name: /de la cible$/ })).toBeVisible();
+});
+
+test("projet perso : la to-do NLH importée se coche", async ({ page }) => {
+  await page.goto("/projet-perso");
+  const nlh = page.getByRole("article", { name: "NLH" });
+  const premiere = nlh
+    .getByRole("list", { name: "To-do 1. Bases" })
+    .getByRole("checkbox")
+    .first();
+  await expect(premiere).toBeVisible();
+  const avant = await nlh.getByText(/\d+\/12 faites/).textContent();
+  await premiere.click();
+  await expect(nlh.getByText(/\d+\/12 faites/)).not.toHaveText(avant ?? "");
+});
+
+test("thème : passer en sauge depuis Ctrl+K, garder le choix, revenir à l'ambre depuis Personnalisation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("heading", { level: 1, name: "Aujourd'hui" }).waitFor();
+  await page.keyboard.press("Control+k");
+  await page
+    .getByRole("combobox", { name: "Aller à la page" })
+    .fill("theme sauge");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "sauge");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "sauge");
+  await page.goto("/personnalisation");
+  await page.getByRole("radio", { name: "Obsidienne et ambre" }).check();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "sauge");
+  // Mode clair ou sombre, indépendant des couleurs, gardé après rechargement
+  await page.getByRole("radio", { name: "Clair" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "clair");
+  await page.getByRole("radio", { name: "Graphite et lavande" }).check();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "clair");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "lavande");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Aller à la page" }).fill("theme sombre");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "sombre");
+});
+
+test("le relais refuse une route inconnue de l'API", async ({ request }) => {
+  const r = await request.get("/api/jarvis/workouts");
+  expect(r.status()).toBe(404);
+});
+
+test("le relais refuse les écritures d'un autre site et les hôtes inconnus", async ({
+  request,
+  baseURL,
+}) => {
+  const autreSite = await request.post("/api/jarvis/compagnon/discuter", {
+    headers: {
+      Origin: "https://site-malveillant.example",
+      "Content-Type": "text/plain",
+    },
+    data: JSON.stringify({ message: "test" }),
+  });
+  expect(autreSite.status()).toBe(403);
+  const sansOrigine = await request.post("/api/jarvis/compagnon/discuter", {
+    data: { message: "test" },
+  });
+  expect(sansOrigine.status()).toBe(403);
+  const rebinding = await request.get("/api/jarvis/finances", {
+    headers: { Host: `attaquant.example:${new URL(baseURL!).port}` },
+  });
+  expect(rebinding.status()).toBe(421);
+  const page = await request.get("/", {
+    headers: { Host: `attaquant.example:${new URL(baseURL!).port}` },
+  });
+  expect(page.status()).toBe(421);
+  const legitime = await request.post("/api/jarvis/compagnon/discuter", {
+    headers: { Origin: new URL(baseURL!).origin },
+    data: { message: "Où j'en suis ?" },
+  });
+  expect(legitime.status()).toBe(200);
+  expect((await request.get("/")).headers()["x-frame-options"]).toBe("DENY");
+});
+
+test("accueil : passer au tableau de bord depuis Personnalisation, sans nébuleuse, puis revenir à Jarvis", async ({ page }, info) => {
+  await page.goto("/personnalisation");
+  await page.getByRole("radio", { name: "Tableau de bord" }).check();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2, name: /Échéances/ })).toBeVisible();
+  // Barre latérale : les six domaines de l'accueil Jarvis
+  const domaines = page.getByRole("navigation", { name: "Domaines", exact: true });
+  await expect(domaines.getByRole("link")).toHaveCount(6);
+  await expect(page.locator("canvas")).toHaveCount(0); // plus de nébuleuse
+  await page.getByRole("button", { name: "Parler à Jarvis" }).click();
+  await expect(page.locator("#question-jarvis")).toBeFocused();
+  await page.getByRole("button", { name: "Fermer la discussion" }).click();
+  await expect(page.locator("#question-jarvis")).toHaveCount(0);
+  if (info.project.name === "ordinateur") {
+    // Vue du bas : toujours les 8 grandes cartes
+    await page.keyboard.press("PageDown");
+    await expect(page.locator(".deux-vues")).toHaveAttribute("data-vue", "2");
+    await expect(page.getByRole("navigation", { name: "Autres pages" }).getByRole("link")).toHaveCount(8);
+  }
+  await page.goto("/personnalisation");
+  await page.getByRole("radio", { name: "Jarvis (nébuleuse)" }).check();
+  await page.goto("/");
+  await expect(page.locator("canvas")).not.toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+});
+
+test("accueil Jarvis : deux vues distinctes, Jarvis puis le tableau de bord, au défilement", async ({ page }, info) => {
+  test.skip(info.project.name !== "ordinateur", "grand écran en paysage (Jarvis tient sur un écran)");
+  await page.goto("/");
+  const vues = page.locator(".deux-vues");
+  const titre = page.getByRole("navigation", { name: "Autres pages" });
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+  await expect(titre).not.toBeInViewport();
+  // Un geste vers le bas : bascule complète vers la vue 2, Jarvis devient inerte
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, 120);
+  await expect(vues).toHaveAttribute("data-vue", "2");
+  await expect(titre).toBeInViewport();
+  await expect(titre.getByRole("link")).toHaveCount(8);
+  await expect(page.getByRole("heading", { name: /Échéances/ })).toHaveCount(0); // seulement les 8 cartes
+  await expect(page.locator(".deux-vues-haut")).toHaveAttribute("inert"); // ni focus ni clic sur Jarvis
+  await expect(page.getByRole("navigation", { name: "Domaines", exact: true })).toHaveCount(0);
+  // Vers le haut : retour complet à Jarvis (après la pause qui absorbe l'inertie)
+  await page.waitForTimeout(1000);
+  await page.mouse.wheel(0, -120);
+  await expect(vues).toHaveAttribute("data-vue", "1");
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+  // Page suivante au clavier, puis une des 8 grandes cartes
+  await page.waitForTimeout(1000);
+  await page.keyboard.press("PageDown");
+  await expect(vues).toHaveAttribute("data-vue", "2");
+  await page.getByRole("navigation", { name: "Autres pages" }).getByRole("link", { name: /Personnalisation/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Personnalisation" })).toBeVisible();
+});
+
+test("accueil Jarvis : pas de tableau de bord en bas sur téléphone et iPad en portrait", async ({ page }, info) => {
+  test.skip(!["iphone", "ipad-portrait"].includes(info.project.name), "téléphone et iPad en portrait seulement");
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Autres pages" })).toBeHidden();
+});
+
+test("retour à Aujourd'hui depuis une carte du tableau de bord : on revient sur le tableau de bord", async ({ page }, info) => {
+  test.skip(info.project.name !== "ordinateur", "grand écran en paysage");
+  await page.goto("/");
+  await page.keyboard.press("PageDown");
+  const vues = page.locator(".deux-vues");
+  await expect(vues).toHaveAttribute("data-vue", "2");
+  const cartes = page.getByRole("navigation", { name: "Autres pages" });
+  // Aperçus : un chiffre clé dans les cartes (Système et Logs ont toujours des données)
+  await expect(cartes.getByRole("link", { name: /Système/ })).toContainText(/bonne santé|À vérifier/);
+  await expect(cartes.getByRole("link", { name: /Logs/ })).toContainText(/erreur/i);
+  await cartes.getByRole("link", { name: /Finances/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Finances et budget" })).toBeVisible();
+  // Ouverte depuis le bas : le retour pointe vers le haut
+  await expect(page.getByRole("link", { name: /^Retour à Aujourd'hui/ })).toHaveText("↑ Aujourd'hui");
+  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await expect(vues).toHaveAttribute("data-vue", "2");
+  await expect(page.getByRole("navigation", { name: "Autres pages" })).toBeInViewport();
+  // Depuis la vue 1 (carte de Jarvis), on revient sur Jarvis
+  await page.waitForTimeout(1000);
+  await page.keyboard.press("PageUp");
+  await expect(vues).toHaveAttribute("data-vue", "1");
+  await page.getByRole("link", { name: /^Concentration :/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Concentration" })).toBeVisible();
+  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await expect(vues).toHaveAttribute("data-vue", "1");
+});
+
+test("le retour à Aujourd'hui pointe vers l'accueil : à droite depuis la colonne de gauche", async ({ page }) => {
+  for (const [chemin, texte] of [
+    ["/sport", "Aujourd'hui →"],
+    ["/ecole", "Aujourd'hui →"],
+    ["/concentration", "Aujourd'hui →"],
+    ["/objectifs", "← Aujourd'hui"],
+    ["/bilan", "↑ Aujourd'hui"],
+  ]) {
+    await page.goto(chemin);
+    const retour = page.getByRole("link", { name: /^Retour à Aujourd'hui/ });
+    await expect(retour).toHaveText(texte);
+    if (texte.endsWith("→")) {
+      // Bouton aligné à droite : son bord droit est dans la moitié droite de l'écran
+      const b = (await retour.boundingBox())!;
+      expect(b.x + b.width).toBeGreaterThan(page.viewportSize()!.width / 2);
+    }
+  }
+});

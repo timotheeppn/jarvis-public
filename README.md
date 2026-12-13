@@ -1,0 +1,55 @@
+<p align="center"><img src="web/public/brand/jarvis-logo.png" alt="Logo de Jarvis : anneau ambre fin autour d'une galaxie" width="140"></p>
+
+<h1 align="center">Jarvis</h1>
+
+<p align="center"><b>Mon tableau de bord personnel et mon compagnon du quotidien.</b><br>
+Journal, sport, concentration, objectifs, agenda, école, projets, finances et note du jour, sur PC, iPhone et iPad.<br>
+<sub>Python (FastAPI, SQLite) · Next.js · Claude · tout reste sur ma machine</sub></p>
+
+> Né d'un fork de **[DynaStasis](https://github.com/Zapadmor/DynaStasis)**, créé par **Zapadmor** et distribué sous licence MIT (voir [LICENSE](LICENSE) et [NOTICE](NOTICE)). L'ancienne interface Streamlit et les synchronisations de DynaStasis ont été retirées en décembre 2026.
+
+> **Tu installes Jarvis pour toi ?** Lis [BIENVENUE.md](BIENVENUE.md), puis tape `/onboarding` dans Claude Code : il écrit avec toi tes 3 documents (Boussole, Unfair Advantage, PAO), règle Jarvis à partir d'eux et installe tout.
+
+## Ce que fait Jarvis
+
+| | |
+|---|---|
+| **Aujourd'hui** | Le cercle de Jarvis ; un toucher ouvre la discussion (Claude Haiku). Jarvis répond sur tes notes et ton journal, ajoute rendez-vous et tâches, refait le plan du jour. |
+| **Note du jour** | J'écris en vrac ; Claude propose tâches, devoirs, examens, décisions et idées, que je valide ([docs/cerveau.md](docs/cerveau.md)). |
+| **Objectifs** | La semaine (6 h – 22 h) avec rendez-vous et sessions planifiées, les tâches en trois colonnes, puis les objectifs par domaine. |
+| **Agenda** | Agenda local Radicale (CalDAV) synchronisé avec Rappels et Calendrier de l'iPhone, planificateur de la journée ([docs/agenda.md](docs/agenda.md)). |
+| **ScreenPad** | La bande `/ecran` sous l'écran principal : maintenant, minuteur, tâches à cocher, objectifs, échéances et raccourcis (`scripts/ecran.sh`). |
+| **Journal, Sport, Concentration** | Travail, notions, séances, poids, écran, sommeil ; minuteur Pomodoro ou chrono, avec domaine et durée en pastilles, bruit blanc et plein écran. |
+| **Cours** | Tes fichiers de cours (PDF, TD, code…) en lecture seule : dossiers rangés par matière, recherche dans le contenu, fichiers reliés (même matière d'une année à l'autre, même sujet), une **galaxie** de tes matières et notions, et « Demande à Jarvis » qui cite tes cours. |
+| **École, Pilote, Finances, Projets, Bilan, Système** | Cours, devoirs et révisions, programmes de pilote cadet, budget mensuel, projets, résumé de la semaine par Claude, sauvegardes. |
+
+Les échanges avec Jarvis et les résumés de semaine sont aussi écrits en Markdown dans le dossier Obsidian (`JARVIS_OBSIDIAN`, par défaut `~/Obsidian-prep/Jarvis`).
+
+## Lancer Jarvis
+
+Prérequis : Linux, Python 3.12, Node.js 22, et la CLI `claude` connectée pour l'IA (facultative).
+
+```bash
+scripts/mettre-a-jour.sh             # installe le vrai Jarvis dans ~/Jarvis (sur main) et le lance
+scripts/dev.sh                       # Jarvis de dev à côté : http://localhost:8530, base copiée
+```
+
+Le vrai Jarvis (API 8521, interface 8520, Radicale 5232) tourne depuis `~/Jarvis` avec ses données dans `~/.local/share/jarvis/` ; on développe dans le dépôt sans jamais le toucher. `scripts/jarvis-launch.sh serveur` le démarre sans ouvrir de fenêtre, `stop` l'arrête. Tout écoute sur 127.0.0.1 ; l'iPhone passe par `tailscale serve` (variable `JARVIS_HOTES`). Installation détaillée, secrets et sauvegardes : [docs/installation.md](docs/installation.md).
+
+## Tests
+
+```bash
+env/bin/python -m pytest -q                       # API, services, cerveau, migrations
+cd web && npm run typecheck && npm run test:unit
+PYTHON=env/bin/python npm run test:e2e         # parcours et écrans, ports 8540/8541 : Jarvis peut rester allumé
+```
+
+## Documentation
+
+- [Installation](docs/installation.md) : lancement, secrets, accès iPhone, sauvegarde
+- [Architecture](docs/architecture.md) : couches, base de données, migrations
+- [Note du jour et Claude](docs/cerveau.md) · [Agenda](docs/agenda.md) · [Design](docs/design.md) · [Widget iPhone](docs/widget.md) · [Minuteur iPhone](docs/minuteur.md)
+- [BIENVENUE.md](BIENVENUE.md) : installer Jarvis pour soi (onboarding guidé par Claude Code)
+- [La méthode des 3 documents](docs/methode/README.md) : Boussole, Unfair Advantage, PAO, et ce que Jarvis en fait
+- [CLAUDE.md](CLAUDE.md) : consignes pour une IA qui modifie Jarvis
+- [Journal des changements](CHANGELOG.md)

@@ -1,0 +1,29 @@
+env/
+.env
+tokens.json
+data/
+__pycache__/
+**/__pycache__/
+*.pyc
+db/*.db
+# Toute copie de la base, quel que soit son suffixe (jamais dans le dépôt)
+db/*.db*
+docs/private/
+
+db/*.bak*
+.env.local
+node_modules/
+
+# Fichiers SQLite annexes
+db/*.db-*
+
+# Mesure de couverture
+.coverage
+
+# Réglages locaux Claude Code (les compétences du projet, elles, sont partagées)
+.claude/*
+!.claude/skills/
+
+# Fichiers temporaires de Syncthing
+db/.syncthing.*.tmp
+

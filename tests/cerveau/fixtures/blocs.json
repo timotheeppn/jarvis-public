@@ -1,0 +1,118 @@
+[
+  {
+    "nom": "cases : ouverte, faite, annulée (ignorée)",
+    "reference": "2026-12-04",
+    "note": "- [ ] payer le loyer\n- [x] courses\n- [X] pressing\n- [-] cinéma",
+    "blocs": 1,
+    "attendu": [
+      {"type": "tache", "titre": "payer le loyer"},
+      {"type": "tache", "titre": "courses", "fait": true},
+      {"type": "tache", "titre": "pressing", "fait": true}
+    ]
+  },
+  {
+    "nom": "case sans tiret, et autres puces",
+    "reference": "2026-12-04",
+    "note": "[ ] arroser les plantes\n* [ ] sortir les poubelles\n1. [x] réserver le train",
+    "blocs": 1,
+    "attendu": [
+      {"type": "tache", "titre": "arroser les plantes"},
+      {"type": "tache", "titre": "sortir les poubelles"},
+      {"type": "tache", "titre": "réserver le train", "fait": true}
+    ]
+  },
+  {
+    "nom": "ligne finissant par « : » + sa liste = un bloc, le type et les marques sont hérités",
+    "reference": "2026-12-04",
+    "note": "À faire @perso :\n- appeler le garage demain\n- payer la cantine !!",
+    "blocs": 1,
+    "attendu": [
+      {"type": "tache", "titre": "appeler le garage", "axe": "perso", "echeance": "2026-12-05"},
+      {"type": "tache", "titre": "payer la cantine", "axe": "perso", "priorite": 2}
+    ]
+  },
+  {
+    "nom": "un élément peut remplacer une marque héritée",
+    "reference": "2026-12-04",
+    "note": "Idées +NLH @perso :\n- Idée: vidéo d'application\n- Idée: carte des salons @aviation",
+    "blocs": 1,
+    "attendu": [
+      {"type": "idee", "titre": "vidéo d'application", "axe": "perso", "projet": "nlh"},
+      {"type": "idee", "titre": "carte des salons", "axe": "aviation", "projet": "nlh"}
+    ]
+  },
+  {
+    "nom": "liste introduite sans type : le texte reste à qualifier, avec les marques héritées",
+    "reference": "2026-12-04",
+    "note": "Courses @perso :\n- lait\n- pain",
+    "blocs": 1,
+    "attendu": [
+      {"type": "inconnu", "titre": "lait\npain", "axe": "perso"}
+    ]
+  },
+  {
+    "nom": "paragraphes séparés par une ligne vide = deux blocs inconnus",
+    "reference": "2026-12-04",
+    "note": "Réveil difficile ce matin.\nPensé au projet.\n\nBonne séance de natation.",
+    "blocs": 2,
+    "attendu": [
+      {"type": "inconnu", "titre": "Réveil difficile ce matin.\nPensé au projet."},
+      {"type": "inconnu", "titre": "Bonne séance de natation."}
+    ]
+  },
+  {
+    "nom": "un paragraphe qui ne finit pas par « : » et la liste qui suit = deux blocs",
+    "reference": "2026-12-04",
+    "note": "Journée chargée.\n- [ ] répondre à Paul\n- [ ] TD 3\nFin de la liste.",
+    "blocs": 3,
+    "attendu": [
+      {"type": "inconnu", "titre": "Journée chargée."},
+      {"type": "tache", "titre": "répondre à Paul"},
+      {"type": "tache", "titre": "TD 3"},
+      {"type": "inconnu", "titre": "Fin de la liste."}
+    ]
+  },
+  {
+    "nom": "texte libre et ligne typée dans le même bloc",
+    "reference": "2026-12-04",
+    "note": "Discuté avec David demain du stock.\nDécision: commander 20 flacons +NLH",
+    "blocs": 1,
+    "attendu": [
+      {"type": "decision", "titre": "commander 20 flacons", "projet": "nlh"},
+      {"type": "inconnu", "titre": "Discuté avec David du stock.", "echeance": "2026-12-05"}
+    ]
+  },
+  {
+    "nom": "un titre Markdown est un bloc à part, sans proposition",
+    "reference": "2026-12-04",
+    "note": "# Vendredi\n- [ ] vol d'initiation samedi @aviation",
+    "blocs": 2,
+    "attendu": [
+      {"type": "tache", "titre": "vol d'initiation", "axe": "aviation", "echeance": "2026-12-05"}
+    ]
+  },
+  {
+    "nom": "suite indentée d'un élément et retours chariot Windows",
+    "reference": "2026-12-04",
+    "note": "- [ ] préparer l'oral\r\n  avec les slides\r\n- [ ] TD 2\r\n",
+    "blocs": 1,
+    "attendu": [
+      {"type": "tache", "titre": "préparer l'oral avec les slides"},
+      {"type": "tache", "titre": "TD 2"}
+    ]
+  },
+  {
+    "nom": "note vide ou seulement des blancs",
+    "reference": "2026-12-04",
+    "note": "\n   \n\n",
+    "blocs": 0,
+    "attendu": []
+  },
+  {
+    "nom": "préfixe sans contenu : rien à proposer",
+    "reference": "2026-12-04",
+    "note": "TODO:\nIdée :",
+    "blocs": 1,
+    "attendu": []
+  }
+]

@@ -1,0 +1,8 @@
+# Dépendances directes de l'API de Jarvis.
+# Régénérer le lockfile : pip-compile --strip-extras -o requirements.txt requirements.in
+fastapi
+uvicorn
+requests
+# Dictée vocale (Whisper sur le PC, gratuit, hors ligne). Modèle téléchargé au premier usage.
+faster-whisper
+av<19  # PyAV 19 retire `metadata_errors`, encore passé par faster-whisper 1.2.1

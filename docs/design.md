@@ -1,0 +1,51 @@
+# Design de Jarvis — mémoire
+
+Thème par défaut **Obsidienne & Ambre** (décembre 2026), inspiré de Linear, Raycast et Teenage Engineering : sombre, éditorial, mat. La structure ne change pas d'un thème à l'autre : grille 1 : 1,618 : 1, six domaines latéraux (du texte et de petits graphes, sans cartes ni icônes ; toute la zone est cliquable), Jarvis au centre, discussion en bas.
+
+## Jetons (web/app/globals.css)
+
+| Jeton | Ambre (défaut) | Sauge | Rôle |
+|---|---|---|---|
+| `--fond-1` | `#0E0E10` | `#0F1110` | fond de page, neutre |
+| `--verre` | `rgba(21,21,24,.85)` + flou 12 px | `rgba(22,25,23,.85)` | cartes |
+| `--bord-verre` / `--bord-survol` | `rgba(255,255,255,.07)` / `.15` | `.06` / `.15` | bordures 1 px ; le survol précise la bordure |
+| `--texte` | `#F4F4F5` | idem | texte principal |
+| `--texte-doux` | `#8B8B94` | `#8B8F8C` | labels (le `#71717A` proposé ne passait pas l'AA en petit texte : 3,8:1) |
+| `--accent` | `#D4A373` | `#84A98C` | **seul** accent : barres, bouton d'envoi, icônes actives, barres d'avancement |
+| `--nebuleuse-1..3` | ambre doré, cuivre pâle, gris chaud | sauge, vert forêt, blanc chaud | teintes de la nébuleuse (triplets r, g, b) |
+
+Contrastes mesurés sur les cartes : texte 16,6:1, labels 5,4:1, accent 8,1:1 (ambre), 7,0:1 (sauge). Le mode clair passe sur papier chaud `#F7F5F2` avec l'accent `#8A5A32` (5,5:1).
+
+## Règles
+
+- **Aucune lueur** : pas de `box-shadow` coloré, de `text-shadow` ni de `drop-shadow`. Des aplats mats et des contrastes nets.
+- **Typographie** : Geist pour le texte, Geist Mono à chasse fixe pour les chiffres, compteurs et dates (`.valeur`, `.tabular-nums`, horloge). Les polices sont auto-hébergées par le paquet `geist` (aucun appel réseau).
+- **Centre** : la nébuleuse (`Galaxie.tsx`, canvas) flotte sans cadre et déborde du cercle. Plus de cercle autour : `Reacteur.tsx` ne garde que le disque et la nébuleuse.
+- **Accueil au choix** (page Personnalisation ou Ctrl+K, cookie `jarvis_accueil` lu côté serveur) : la vue du haut est « Jarvis » (par défaut, ci-dessus) ou « Tableau de bord » (`TableauDeBord.tsx`, inspiré de Second Brain) ; la vue du bas (7 grandes cartes) est la même. Tableau de bord : barre latérale à gauche séparée d'un filet (six domaines, chiffre clé en chasse fixe et petit graphe, « Parler à Jarvis » en pied, qui ouvre la discussion dans un panneau opaque en bas à droite) ; à droite, titre du jour et pastilles de résumé, puis trois colonnes sans cadre (titres soulignés d'un filet ; tâches et plan du jour en lignes fines sans filet : 32 px à la souris, 44 px au doigt, échéance en petite étiquette colorée) qui défilent chacune : échéances groupées, à faire, mois + rendez-vous + plan du jour. Tient sur un écran en paysage ; sur téléphone, tout s'empile, les domaines en dernier.
+- **Accueil en deux vues** (`DeuxVues.tsx`, quand Jarvis tient sur un écran : condition `hud`) : vue 1 Jarvis, vue 2 les 7 pages sans carte sur l'accueil, en grandes cartes plein écran (`CartesPages.tsx`, 4 puis 3). Un geste (molette, pavé tactile, glissé de 60 px, Page suivante / précédente) bascule d'un coup, sans entre-deux : la vue 2, fixée sous l'écran, monte en 0,75 s pendant que Jarvis recule (échelle 0,9, assombri, **sans flou**). 0,9 s de pause absorbe l'inertie du pavé tactile ; un défilement possible à l'intérieur (discussion, liste) passe avant la bascule. La vue cachée est `inert`. Sur un écran plus petit, le tableau suit Jarvis dans la page ; rien sur téléphone et iPad en portrait.
+- **Grandes cartes de la vue 2** (`CartesPages.tsx`, `ApercuPage.tsx`) : titre, puis un aperçu poussé en bas (chiffre clé en chasse fixe, mini-courbe, barre ou courte liste) ; sans données, le résumé de la page. Elles ouvrent leur page en glissant depuis le bas (`cote: "bas"` dans `lib/pages.ts`) ; le retour ramène à la vue 2 (`sessionStorage` `jarvis:vue-accueil`).
+- **Bouton « Aujourd'hui »** (`RetourAujourdhui`) : la flèche pointe vers l'accueil, selon `cote` : « Aujourd'hui → » aligné à droite pour la colonne de gauche, « ↑ Aujourd'hui » pour les grandes cartes, « ← Aujourd'hui » sinon. Nom accessible constant : « Retour à Aujourd'hui ».
+- **Mouvement** : lent et rare (dérive de la brume, fondu des carrousels toutes les 5 s, transitions de page). Tout s'arrête avec « moins d'animations ».
+- **Thème** : deux réglages indépendants, choisis dans la page Personnalisation ou par Ctrl+K. Les **couleurs** : ambre, sauge ou lavande (« Thème lavande », reprise de Second Brain), posées dans `data-theme`. Le **mode** : automatique (comme l'appareil), clair ou sombre (« Thème clair »…), résolu en `data-mode="clair|sombre"`. Chaque couleur a sa version claire, à l'accent assombri pour rester AA : cuivre `#8A5A32`, sauge `#3F6B4A`, lavande `#4F5BC4`. Les deux choix sont gardés dans le navigateur (`localStorage`) et appliqués avant l'affichage par un petit script dans `<head>` (`lib/theme.ts`), qui recale aussi la couleur de la barre d'état de l'iPhone.
+
+## Écrans et toucher (décembre 2026)
+
+Appareils de référence : iPhone 17 (402 × 874 points) et iPad Air 13" 2025 (1024 × 1366 en portrait).
+
+| Mise en page de l'accueil | Condition | Disposition |
+|---|---|---|
+| Téléphone | moins de 640 px, **ou écran tactile en portrait** (iPad debout) | une colonne : en-tête, cercle, discussion, puis les 6 domaines ; barre d'onglets en bas (moins de 768 px, ou tactile en portrait) |
+| Tablette | de 640 px au HUD, en paysage ou à la souris | cercle et discussion côte à côte, domaines en 3 × 2 |
+| HUD | au moins 80rem de large **et** 43rem de haut (variante `hud:`) | grille au nombre d'or, un seul écran |
+
+Les paliers `sm:`, `md:`, `lg:` et `xl:` de Tailwind sont redéfinis en tête de `globals.css` : ils ne valent qu'en paysage ou avec une souris. Un iPad qu'on tourne en portrait passe donc tout seul en version téléphone, sur toutes les pages.
+
+Règles :
+
+- **Cibles de 44 × 44 px au doigt** (`pointer: coarse`). Une commande compacte prend la classe `compact`, qui ne la réduit qu'à la souris. Ne pas utiliser `!min-h-*` : l'`!important` de Tailwind empêche tout rattrapage au doigt. Une icône seule prend `pointer-coarse:size-11`.
+- **Champs à 16 px au doigt**, sinon Safari iOS zoome à chaque saisie (règle `.champ` en fin de `globals.css`).
+- **Survol réservé aux souris** : les `:hover` maison vont sous `@media (hover: hover)` (les `hover:` de Tailwind le font déjà). Rien d'important ne doit vivre seulement dans un `title`.
+- **Zones sûres** : tout élément collé à un bord ajoute `var(--zone-haut|bas|gauche|droite)`.
+- **Mode app** : `app/manifest.ts` et `appleWebApp` dans `layout.tsx` ; barre d'état en `default`, colorée par `themeColor`.
+- **Garde-fou** : `e2e/ecrans.spec.ts` vérifie chaque page sur ordinateur, iPhone et iPad (débordement, 16 px, 44 px, chevauchements de l'accueil) et dépose des captures dans `test-results/ecrans/`. En local, la capture pleine page de Chromium perd l'émulation tactile : seule la capture du premier écran (`<page>.png`) est fidèle.
+

@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0e0e10" />
+    <title>Jarvis est éteint</title>
+    <!--
+      Page servie par sw.js quand le serveur de Jarvis (le PC) ne répond pas. Autonome : aucune
+      ressource de Next, seulement notes-en-attente.js, seances-en-attente.js et l'icône, gardés
+      par le service worker. Deux parties : un minuteur de concentration et la note du jour ;
+      les deux partent vers Jarvis dès qu'il répond.
+    -->
+    <style>
+      :root {
+        --fond: #0e0e10;
+        --verre: rgba(31, 31, 35, 0.92);
+        --bord: rgba(255, 255, 255, 0.08);
+        --texte: #f4f4f5;
+        --doux: #8b8b94;
+        --accent: #d4a373;
+        --accent-doux: rgba(212, 163, 115, 0.16);
+        --sur-accent: #1a130c;
+        --piste: rgba(255, 255, 255, 0.08);
+        --repos: #7fb3a3;
+        --alerte: #e07a6d;
+        color-scheme: dark;
+      }
+      :root[data-mode="clair"] {
+        --fond: #f7f5f2;
+        --verre: rgba(255, 255, 255, 0.92);
+        --bord: rgba(0, 0, 0, 0.1);
+        --texte: #1c1b19;
+        --doux: #6b6862;
+        --accent: #a86f3d;
+        --accent-doux: rgba(168, 111, 61, 0.12);
+        --sur-accent: #fff8f0;
+        --piste: rgba(0, 0, 0, 0.08);
+        --repos: #3f7f6d;
+        --alerte: #b4483b;
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--fond);
+        color: var(--texte);
+        font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      }
+      main { max-width: 560px; margin: 0 auto; display: grid; gap: 16px; }
+      .tete { display: flex; align-items: center; gap: 12px; }
+      .tete img { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+      h1 { font-size: 20px; margin: 0; line-height: 1.25; }
+      h2 { font-size: 16px; margin: 0 0 8px; }
+      p { margin: 0; color: var(--doux); }
+      .carte { background: var(--verre); border: 1px solid var(--bord); border-radius: 16px; padding: 16px; min-width: 0; }
+      .deux { display: grid; gap: 16px; align-items: start; }
+      .colonne { display: grid; gap: 16px; min-width: 0; }
+      /* iPad en paysage et PC : minuteur et note côte à côte. */
+      @media (min-width: 900px) {
+        main { max-width: 1080px; }
+        .deux { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      }
+      textarea {
+        width: 100%; min-height: 140px; resize: vertical; font: inherit; font-size: 16px;
+        color: var(--texte); background: transparent; border: 1px solid var(--bord);
+        border-radius: 12px; padding: 12px;
+      }
+      textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      button {
+        min-height: 44px; padding: 0 16px; border-radius: 12px; font: inherit; font-weight: 600;
+        border: 1px solid var(--bord); background: transparent; color: var(--texte); cursor: pointer;
+        touch-action: manipulation;
+      }
+      button.principal { background: var(--accent); color: var(--sur-accent); border-color: transparent; }
+      button.alerte { color: var(--alerte); border-color: var(--alerte); }
+      button.discret { border-color: transparent; color: var(--doux); }
+      ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; border-top: 1px solid var(--bord); padding-top: 8px; }
+      li span { white-space: pre-wrap; overflow-wrap: anywhere; }
+      li small { display: block; color: var(--doux); }
+      #etat { font-size: 14px; }
+      .bandeau {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        border: 1px solid var(--accent); background: var(--accent-doux); border-radius: 12px; padding: 8px 12px;
+      }
+      .bandeau a { color: var(--accent); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+
+      /* --- Minuteur --- */
+      .titre-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+      .titre-ligne h2 { margin: 0; }
+      .icone { width: 44px; padding: 0; display: inline-grid; place-items: center; }
+      .icone svg { width: 20px; height: 20px; }
+      .reglages { display: grid; gap: 8px; }
+      /* Une ligne qui défile sur téléphone : la note reste visible sous le minuteur. */
+      .choix {
+        display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+        margin: 0 -16px; padding: 0 16px;
+      }
+      .choix::-webkit-scrollbar { display: none; }
+      .choix button { flex: none; }
+      @media (min-width: 900px) { .choix { flex-wrap: wrap; overflow: visible; } }
+      .choix button {
+        min-height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 500; font-size: 15px;
+      }
+      .choix button[aria-checked="true"] { background: var(--accent-doux); border-color: var(--accent); color: var(--texte); font-weight: 600; }
+      .cadran {
+        position: relative; width: min(64vw, 260px, 34dvh); aspect-ratio: 1; margin: 12px auto 8px;
+      }
+      @media (min-width: 900px) { .cadran { width: min(300px, 40vh); } }
+      .cadran svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+      .cadran circle { fill: none; stroke-width: 6; }
+      .cadran .piste { stroke: var(--piste); }
+      .cadran .progres { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+      .cadran[data-etat="repos"] .progres { stroke: var(--repos); }
+      .cadran[data-etat="pause"] .progres { opacity: 0.4; }
+      .centre { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
+      .temps {
+        font-size: clamp(40px, 14vw, 64px); font-weight: 200; letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums; line-height: 1;
+      }
+      .sous { font-size: 14px; color: var(--doux); }
+      .commandes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+      .commandes .principal { min-width: 160px; }
+      .fin-seance { text-align: center; margin-bottom: 8px; color: var(--texte); font-weight: 600; }
+      .options { display: flex; justify-content: center; margin-top: 8px; }
+      .options button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+
+      /* --- Plein écran : fond noir, minutes et secondes empilées --- */
+      .plein {
+        position: fixed; inset: 0; z-index: 10; background: #000; color: #e4e4e7;
+        display: grid; grid-template-rows: auto 1fr auto; justify-items: center;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      }
+      .plein button { color: #e4e4e7; border-color: rgba(255, 255, 255, 0.2); }
+      .plein .fermer { justify-self: start; width: 44px; padding: 0; border-radius: 999px; }
+      .plein .chiffres {
+        align-self: center; display: grid; justify-items: center; line-height: 0.92;
+        font-size: min(36dvh, 62vw); font-weight: 100; font-variant-numeric: tabular-nums; letter-spacing: -0.04em;
+      }
+      .plein .chiffres span:last-child { color: #8b8b94; }
+      .plein[data-etat="pause"] .chiffres { opacity: 0.45; }
+      .plein .basculer { width: 64px; height: 64px; border-radius: 999px; padding: 0; display: grid; place-items: center; }
+      .plein .basculer svg { width: 26px; height: 26px; }
+      @media (orientation: landscape) and (max-height: 500px) {
+        .plein .chiffres { grid-auto-flow: column; gap: 0.15em; font-size: min(60dvh, 30vw); }
+      }
+    </style>
+    <script>
+      try {
+        var o = localStorage.getItem("jarvis:mode");
+        var clair = o === "clair" || (o !== "sombre" && matchMedia("(prefers-color-scheme: light)").matches);
+        document.documentElement.dataset.mode = clair ? "clair" : "sombre";
+      } catch (e) {}
+    </script>
+    <script src="/notes-en-attente.js"></script>
+    <script src="/seances-en-attente.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="tete">
+        <img src="/icones/icone-192.png" alt="" />
+        <div>
+          <h1>Jarvis est éteint</h1>
+          <p>Le PC qui fait tourner Jarvis ne répond pas. Tout ce que tu fais ici part dès qu'il répond.</p>
+        </div>
+      </div>
+
+      <div class="bandeau" id="retour" hidden>
+        <span>Jarvis est de retour : ta séance sera envoyée à la fin.</span>
+        <a href="/">Ouvrir Jarvis</a>
+      </div>
+
+      <div class="deux">
+        <section class="carte" id="minuteur" aria-labelledby="titre-minuteur">
+          <div class="titre-ligne">
+            <h2 id="titre-minuteur">Concentration</h2>
+            <button type="button" class="icone discret" id="ouvrir-plein" aria-label="Plein écran">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+            </button>
+          </div>
+
+          <div class="reglages" id="reglages">
+            <div class="choix" role="radiogroup" aria-label="Domaine" id="domaines"></div>
+            <div class="choix modes" role="radiogroup" aria-label="Mode" id="modes"></div>
+          </div>
+
+          <div class="cadran" id="cadran" data-etat="libre">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="piste" cx="60" cy="60" r="54" />
+              <circle class="progres" id="progres" cx="60" cy="60" r="54" />
+            </svg>
+            <div class="centre">
+              <div class="temps" id="temps" role="timer" aria-label="Temps">25:00</div>
+              <div class="sous" id="sous">Pomodoro · École</div>
+            </div>
+          </div>
+
+          <p class="fin-seance" id="fin-seance" hidden></p>
+          <div class="commandes" id="commandes"></div>
+          <div class="options">
+            <button type="button" class="discret" id="bruit" aria-pressed="false">Bruit blanc</button>
+          </div>
+        </section>
+
+        <div class="colonne">
+          <form class="carte" id="formulaire">
+            <h2><label for="texte">Écris ta note du jour</label></h2>
+            <p>Elle reste sur cet appareil et part dans la note du jour dès que Jarvis répond, avec le jour et l'heure où tu l'as écrite.</p>
+            <textarea id="texte" placeholder="Levé à 7h15, faut que j'appelle le garage avant vendredi…"></textarea>
+            <div class="actions">
+              <button class="principal" type="submit">Garder la note</button>
+              <button type="button" id="reessayer">Réessayer maintenant</button>
+            </div>
+          </form>
+
+          <section class="carte" id="attente" hidden>
+            <h2 id="titre-attente">En attente</h2>
+            <ul id="liste"></ul>
+          </section>
+        </div>
+      </div>
+
+      <p id="etat" role="status" aria-live="polite">Nouvel essai toutes les 15 secondes.</p>
+    </main>
+
+    <div class="plein" id="plein" role="dialog" aria-label="Minuteur en plein écran" hidden>
+      <button type="button" class="fermer" id="fermer-plein" aria-label="Quitter le plein écran">✕</button>
+      <div class="chiffres" aria-hidden="true"><span id="plein-mm">25</span><span id="plein-ss">00</span></div>
+      <button type="button" class="basculer" id="plein-action" aria-label="Commencer"></button>
+    </div>
+
+    <script>
+      (function () {
+        var N = window.jarvisNotesEnAttente;
+        var S = window.jarvisSeancesEnAttente;
+        var etat = document.getElementById("etat");
+        var $ = function (id) { return document.getElementById(id); };
+
+        // ---------------------------------------------------------------- Minuteur
+        // État gardé dans localStorage : le temps se calcule depuis des horodatages, il survit à
+        // la fermeture de l'app et au verrouillage. `seance` : {debutMs, mode, minutes, domaine,
+        // cumulPauseMs, pauseDepuisMs} ; `repos` : {finMs} ; `fini` : {minutes, domaine, gardee,
+        // mode, finiMs} (écran de fin de séance).
+        var CLE = "jarvis:minuteur";
+        var DOMAINES = [["ecole", "École"], ["pilote", "Pilote"], ["projet-perso", "Projet perso"], ["sport", "Sport"], ["autre", "Autre"]];
+        var MODES = [["25", "25 min"], ["50", "50 min"], ["90", "90 min"], ["chrono", "Chrono libre"]];
+        var REPOS_MIN = 5;
+        var FIN_VISIBLE_MS = 2 * 60000;
+
+        function lireEtat() {
+          try {
+            var e = JSON.parse(localStorage.getItem(CLE) || "{}");
+            return {
+              domaine: e.domaine || "ecole",
+              reglage: e.reglage || "25",
+              seance: e.seance || null,
+              repos: e.repos || null,
+              fini: e.fini || null,
+            };
+          } catch (x) {
+            return { domaine: "ecole", reglage: "25", seance: null, repos: null, fini: null };
+          }
+        }
+        var m = lireEtat();
+        function sauver() { localStorage.setItem(CLE, JSON.stringify(m)); }
+
+        function nomDomaine(code) {
+          for (var i = 0; i < DOMAINES.length; i++) if (DOMAINES[i][0] === code) return DOMAINES[i][1];
+          return "Sans domaine";
+        }
+        function ecouleMs(s, t) {
+          var pause = s.pauseDepuisMs ? t - s.pauseDepuisMs : 0;
+          return Math.max(0, t - s.debutMs - (s.cumulPauseMs || 0) - pause);
+        }
+        function deux(n) { return (n < 10 ? "0" : "") + n; }
+        function mmss(ms) {
+          var sec = Math.max(0, Math.round(ms / 1000));
+          return [deux(Math.floor(sec / 60)), deux(sec % 60)];
+        }
+        /* Séance, pause courte ou écran de fin en cours : la page reste ouverte. */
+        function occupe(t) {
+          return !!(m.seance || (m.repos && m.repos.finMs > t) || (m.fini && t - m.fini.finiMs < FIN_VISIBLE_MS));
+        }
+
+        // Son de fin et bruit blanc : WebAudio, aucun fichier (la page doit marcher sans réseau).
+        var audio = null, bruit = null;
+        function contexte() {
+          var C = window.AudioContext || window.webkitAudioContext;
+          if (!C) return null;
+          if (!audio) audio = new C();
+          if (audio.state === "suspended") audio.resume();
+          return audio;
+        }
+        function carillon() {
+          var a = contexte();
+          if (!a) return;
+          [0, 0.35, 0.7].forEach(function (d, i) {
+            var o = a.createOscillator(), g = a.createGain();
+            o.type = "sine";
+            o.frequency.value = [660, 880, 990][i];
+            g.gain.setValueAtTime(0.0001, a.currentTime + d);
+            g.gain.exponentialRampToValueAtTime(0.25, a.currentTime + d + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + d + 0.6);
+            o.connect(g).connect(a.destination);
+            o.start(a.currentTime + d);
+            o.stop(a.currentTime + d + 0.65);
+          });
+        }
+        function basculerBruit() {
+          var b = $("bruit");
+          if (bruit) {
+            bruit.stop();
+            bruit = null;
+            b.setAttribute("aria-pressed", "false");
+            return;
+          }
+          var a = contexte();
+          if (!a) return;
+          // Bruit brun : bruit blanc filtré, plus doux à l'oreille sur la durée.
+          var tampon = a.createBuffer(1, a.sampleRate * 4, a.sampleRate), d = tampon.getChannelData(0), dernier = 0;
+          for (var i = 0; i < d.length; i++) {
+            dernier = (dernier + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+            d[i] = dernier * 3.5;
+          }
+          var src = a.createBufferSource(), g = a.createGain();
+          src.buffer = tampon;
+          src.loop = true;
+          g.gain.value = 0.5;
+          src.connect(g).connect(a.destination);
+          src.start();
+          bruit = src;
+          b.setAttribute("aria-pressed", "true");
+        }
+
+        // Écran allumé pendant une séance, si le navigateur le permet.
+        var verrou = null;
+        function garderEcran(oui) {
+          if (oui && !verrou && navigator.wakeLock && document.visibilityState === "visible") {
+            navigator.wakeLock.request("screen").then(function (v) {
+              verrou = v;
+              v.addEventListener("release", function () { verrou = null; });
+            }).catch(function () {});
+          } else if (!oui && verrou) {
+            verrou.release().catch(function () {});
+            verrou = null;
+          }
+        }
+
+        function commencer() {
+          contexte();
+          var t = Date.now();
+          var chrono = m.reglage === "chrono";
+          m.seance = {
+            debutMs: t, mode: chrono ? "chrono" : "pomodoro", minutes: chrono ? null : Number(m.reglage),
+            domaine: m.domaine, cumulPauseMs: 0, pauseDepuisMs: null,
+          };
+          m.repos = null;
+          m.fini = null;
+          sauver();
+          garderEcran(true);
+          rendre();
+        }
+        function mettreEnPause() {
+          if (!m.seance || m.seance.pauseDepuisMs) return;
+          m.seance.pauseDepuisMs = Date.now();
+          sauver();
+          garderEcran(false);
+          rendre();
+        }
+        function reprendre() {
+          var s = m.seance;
+          if (!s || !s.pauseDepuisMs) return;
+          s.cumulPauseMs = (s.cumulPauseMs || 0) + Date.now() - s.pauseDepuisMs;
+          s.pauseDepuisMs = null;
+          sauver();
+          garderEcran(true);
+          rendre();
+        }
+        /* Fin de séance : le temps réellement travaillé part dans la file d'attente. */
+        function terminer(sonnee) {
+          var s = m.seance;
+          if (!s) return;
+          var t = Date.now();
+          var ms = ecouleMs(s, t);
+          if (s.mode === "pomodoro") ms = Math.min(ms, s.minutes * 60000);
+          var minutes = Math.min(720, Math.floor(ms / 60000));
+          var gardee = S.ajouter(s.debutMs, minutes, s.domaine);
+          m.seance = null;
+          m.fini = { minutes: minutes, domaine: s.domaine, gardee: gardee, mode: s.mode, finiMs: t };
+          sauver();
+          garderEcran(false);
+          if (sonnee) carillon();
+          afficherAttente();
+          rendre();
+          if (gardee) essayer();
+        }
+        function annuler() {
+          m.seance = null;
+          sauver();
+          garderEcran(false);
+          rendre();
+        }
+        function commencerRepos() {
+          m.fini = null;
+          m.repos = { finMs: Date.now() + REPOS_MIN * 60000 };
+          sauver();
+          rendre();
+        }
+        function finirRepos(sonne) {
+          m.repos = null;
+          sauver();
+          if (sonne) carillon();
+          rendre();
+        }
+        function fermerFin() {
+          m.fini = null;
+          sauver();
+          rendre();
+        }
+
+        // Rendu : réglages (au repos seulement), cadran, boutons selon l'état.
+        var CIRC = 2 * Math.PI * 54;
+        $("progres").style.strokeDasharray = String(CIRC);
+        function bouton(texte, action, classe) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.textContent = texte;
+          if (classe) b.className = classe;
+          b.addEventListener("click", action);
+          return b;
+        }
+        /* Annuler en deux touches : la première demande confirmation pendant 4 secondes. */
+        function boutonAnnuler() {
+          var b = bouton("Annuler", function () {
+            if (b.dataset.confirmer) return annuler();
+            b.dataset.confirmer = "1";
+            b.textContent = "Confirmer l'annulation";
+            b.classList.add("alerte");
+            setTimeout(function () {
+              if (!b.isConnected) return;
+              delete b.dataset.confirmer;
+              b.textContent = "Annuler";
+              b.classList.remove("alerte");
+            }, 4000);
+          }, "discret");
+          return b;
+        }
+        function radio(conteneur, options, valeur, choisir) {
+          conteneur.replaceChildren();
+          options.forEach(function (o) {
+            var b = bouton(o[1], function () { choisir(o[0]); });
+            b.setAttribute("role", "radio");
+            b.setAttribute("aria-checked", String(o[0] === valeur));
+            conteneur.appendChild(b);
+          });
+        }
+        var cleCommandes = "";
+        function rendre() {
+          var t = Date.now();
+          var s = m.seance;
+          var enRepos = !s && m.repos && m.repos.finMs > t;
+          var fini = !s && !enRepos && m.fini && t - m.fini.finiMs < FIN_VISIBLE_MS ? m.fini : null;
+          var libre = !s && !enRepos;
+
+          $("reglages").hidden = !libre;
+          if (libre) {
+            radio($("domaines"), DOMAINES, m.domaine, function (v) { m.domaine = v; sauver(); rendre(); });
+            radio($("modes"), MODES, m.reglage, function (v) { m.reglage = v; sauver(); rendre(); });
+          }
+
+          // Cadran : reste (Pomodoro, pause courte) ou écoulé (chrono libre).
+          var affiche, fraction, sous, etatCadran;
+          if (s) {
+            var ec = ecouleMs(s, t);
+            if (s.mode === "pomodoro") {
+              affiche = s.minutes * 60000 - ec;
+              fraction = Math.min(1, ec / (s.minutes * 60000));
+            } else {
+              affiche = ec;
+              fraction = (ec % 3600000) / 3600000;
+            }
+            etatCadran = s.pauseDepuisMs ? "pause" : "marche";
+            sous = (s.pauseDepuisMs ? "En pause · " : s.mode === "pomodoro" ? "Pomodoro · " : "Chrono libre · ") + nomDomaine(s.domaine);
+          } else if (enRepos) {
+            affiche = m.repos.finMs - t;
+            fraction = 1 - affiche / (REPOS_MIN * 60000);
+            etatCadran = "repos";
+            sous = "Pause · respire";
+          } else {
+            affiche = m.reglage === "chrono" ? 0 : Number(m.reglage) * 60000;
+            fraction = 0;
+            etatCadran = "libre";
+            sous = (m.reglage === "chrono" ? "Chrono libre · " : "Pomodoro · ") + nomDomaine(m.domaine);
+          }
+          var c = mmss(affiche);
+          $("temps").textContent = c[0] + ":" + c[1];
+          $("sous").textContent = sous;
+          $("cadran").dataset.etat = etatCadran;
+          $("progres").style.strokeDashoffset = String(CIRC * (1 - Math.max(0, Math.min(1, fraction))));
+          $("plein-mm").textContent = c[0];
+          $("plein-ss").textContent = c[1];
+          $("plein").dataset.etat = etatCadran;
+
+          var finSeance = $("fin-seance");
+          finSeance.hidden = !fini;
+          if (fini) {
+            finSeance.textContent = fini.gardee
+              ? fini.minutes + " min gardées · " + nomDomaine(fini.domaine)
+              : "Moins d'une minute : rien de gardé";
+          }
+
+          // Boutons : reconstruits seulement quand l'état change (sinon le double appui
+          // d'Annuler serait perdu à chaque tic).
+          var cle = s ? (s.pauseDepuisMs ? "pause" : "marche") : enRepos ? "repos" : fini ? "fini-" + fini.mode : "libre";
+          if (cle !== cleCommandes) {
+            cleCommandes = cle;
+            var cmd = $("commandes");
+            cmd.replaceChildren();
+            if (cle === "marche") cmd.append(bouton("Pause", mettreEnPause, "principal"), bouton("Terminer", function () { terminer(false); }), boutonAnnuler());
+            else if (cle === "pause") cmd.append(bouton("Reprendre", reprendre, "principal"), bouton("Terminer", function () { terminer(false); }), boutonAnnuler());
+            else if (cle === "repos") cmd.append(bouton("Passer la pause", function () { finirRepos(false); }, "principal"));
+            else if (cle === "fini-pomodoro") cmd.append(bouton("Pause " + REPOS_MIN + " min", commencerRepos, "principal"), bouton("Nouvelle séance", commencer), bouton("Fermer", fermerFin, "discret"));
+            else if (cle.indexOf("fini") === 0) cmd.append(bouton("Nouvelle séance", commencer, "principal"), bouton("Fermer", fermerFin, "discret"));
+            else cmd.append(bouton("Commencer", commencer, "principal"));
+            var pa = $("plein-action");
+            var lecture = cle === "marche";
+            pa.setAttribute("aria-label", lecture ? "Pause" : cle === "pause" ? "Reprendre" : "Commencer");
+            pa.innerHTML = lecture
+              ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
+              : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+            pa.hidden = cle === "repos";
+          }
+          $("retour").hidden = !(serveurRevenu && occupe(t));
+        }
+
+        // Tic : fin du Pomodoro et de la pause courte détectées ici (y compris au retour dans
+        // l'app après un verrouillage : le temps vient des horodatages).
+        function tic() {
+          var t = Date.now();
+          var s = m.seance;
+          if (s && s.mode === "pomodoro" && !s.pauseDepuisMs && ecouleMs(s, t) >= s.minutes * 60000) terminer(true);
+          else if (s && s.mode === "chrono" && ecouleMs(s, t) >= 720 * 60000) terminer(true);
+          else if (!s && m.repos && m.repos.finMs <= t) finirRepos(true);
+          else rendre();
+        }
+
+        $("plein-action").addEventListener("click", function () {
+          if (m.seance && !m.seance.pauseDepuisMs) mettreEnPause();
+          else if (m.seance) reprendre();
+          else commencer();
+        });
+        $("ouvrir-plein").addEventListener("click", function () { $("plein").hidden = false; $("fermer-plein").focus(); });
+        $("fermer-plein").addEventListener("click", function () { $("plein").hidden = true; $("ouvrir-plein").focus(); });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && !$("plein").hidden) $("fermer-plein").click();
+        });
+        $("bruit").addEventListener("click", basculerBruit);
+
+        // ---------------------------------------------------------------- Note et file d'attente
+        var liste = $("liste");
+        function quand(iso) {
+          return "le " + iso.slice(8, 10) + "/" + iso.slice(5, 7) + " à " + iso.slice(11, 16).replace(":", " h ");
+        }
+        function ligne(texte, detail, retirer) {
+          var li = document.createElement("li");
+          var t = document.createElement("span");
+          t.textContent = texte;
+          var q = document.createElement("small");
+          q.textContent = detail;
+          t.appendChild(q);
+          var b = bouton("Supprimer", function () { retirer(); afficherAttente(); });
+          li.append(t, b);
+          return li;
+        }
+        function afficherAttente() {
+          var notes = N.lire(), seances = S.lire();
+          $("attente").hidden = notes.length + seances.length === 0;
+          var morceaux = [];
+          if (notes.length) morceaux.push(notes.length + (notes.length > 1 ? " notes" : " note"));
+          if (seances.length) morceaux.push(seances.length + (seances.length > 1 ? " séances" : " séance"));
+          $("titre-attente").textContent = morceaux.join(" et ") + " en attente";
+          liste.replaceChildren();
+          notes.forEach(function (n) {
+            liste.appendChild(ligne(n.texte, "écrite " + quand(n.ecrit_le), function () { N.retirer(n.id); }));
+          });
+          seances.forEach(function (s) {
+            liste.appendChild(ligne(s.minutes + " min de concentration · " + nomDomaine(s.domaine), "commencée " + quand(s.debut), function () { S.retirer(s.id); }));
+          });
+        }
+
+        // Jarvis répond de nouveau : envoi des notes et des séances, puis retour dans l'app,
+        // sauf pendant une séance (ou sa pause) : la page attend qu'elle soit finie.
+        var serveurRevenu = false;
+        function essayer() {
+          etat.textContent = "Je regarde si Jarvis répond…";
+          fetch("/manifest.webmanifest", { cache: "no-store" })
+            .then(function (r) {
+              if (!r.ok) throw new Error();
+              serveurRevenu = true;
+              etat.textContent = "Jarvis répond : envoi…";
+              return Promise.all([N.envoyer(), S.envoyer()]).then(function (n) {
+                afficherAttente();
+                if (occupe(Date.now())) {
+                  etat.textContent = "Jarvis répond. Ta séance continue ici.";
+                  rendre();
+                  return;
+                }
+                location.replace(n[0] > 0 ? "/note" : location.pathname === "/hors-ligne.html" ? "/" : location.href);
+              });
+            })
+            .catch(function () {
+              serveurRevenu = false;
+              rendre();
+              etat.textContent = "Toujours éteint. Nouvel essai toutes les 15 secondes.";
+            });
+        }
+
+        $("formulaire").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var champ = $("texte");
+          if (!N.ajouter(champ.value)) {
+            etat.textContent = "Écris quelque chose avant de garder la note.";
+            return;
+          }
+          champ.value = "";
+          afficherAttente();
+          etat.textContent = "Note gardée. Elle partira dès que Jarvis répond.";
+        });
+        $("reessayer").addEventListener("click", essayer);
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible") {
+            if (m.seance && !m.seance.pauseDepuisMs) garderEcran(true);
+            tic();
+            essayer();
+          }
+        });
+        setInterval(essayer, 15000);
+        setInterval(tic, 250);
+        afficherAttente();
+        tic();
+        if (m.seance && !m.seance.pauseDepuisMs) garderEcran(true);
+      })();
+    </script>
+  </body>
+</html>

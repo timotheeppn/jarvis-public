@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Jarvis
+GenericName=Tableau de bord personnel
+Comment=Journal, tâches, agenda, sport, école et projets
+Exec=@DIR@/scripts/jarvis-launch.sh
+Icon=@DIR@/scripts/jarvis.png
+StartupWMClass=brave-localhost__-Default
+Categories=Utility;
+Keywords=jarvis;journal;dashboard;agenda;
+Terminal=false
+Actions=stop;
+
+[Desktop Action stop]
+Name=Arrêter Jarvis
+Exec=@DIR@/scripts/jarvis-launch.sh stop
+

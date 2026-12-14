@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# =====================================================================
+# pre-push — RELIT CE QUI PART SUR LE DÉPÔT PUBLIC AVANT CHAQUE PUSH
+# ---------------------------------------------------------------------
+# Un commit poussé ici est visible par tout le monde, et le reste dans l'historique même après
+# suppression. Ce garde-fou bloque le push s'il trouve, dans les lignes ajoutées ou les fichiers :
+#   - un secret (clé d'API, jeton, clé privée, mot de passe en clair) ;
+#   - une donnée perso : e-mail, adresse Tailscale (100.x, *.ts.net), base, audio, .env ;
+#   - un mot de ta liste privée ~/.config/jarvis/mots-prives.txt (un par ligne, hors dépôt :
+#     nom, prénom complet, ville, école…), jamais versionnée.
+# Activation, une fois par clone :  git config core.hooksPath .githooks
+# Tout le dépôt d'un coup :          .githooks/pre-push --tout
+# Faux positif vérifié à la main :   git push --no-verify
+# =====================================================================
+set -uo pipefail
+
+SECRETS='sk-ant-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|xox[baprs]-[A-Za-z0-9-]{10,}|tskey-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}|(TOKEN|JETON|SECRET|PASSWORD|PASSWD|MOT_DE_PASSE|API_KEY|APIKEY)[A-Z_]*[[:space:]]*[=:][[:space:]]*["'"'"']?[A-Za-z0-9_./+-]{16,}'
+RESEAU='(^|[^0-9.])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}([^0-9]|$)|tail[0-9a-f]{4,}\.ts\.net'
+EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+EMAIL_OK='noreply@anthropic\.com|users\.noreply\.github\.com|@example\.(com|org|net)|@exemple\.(fr|com)|@localhost|@users\.noreply'
+FICHIERS='\.(db|sqlite|sqlite3|db-journal|db-wal|webm|m4a|wav|ogg|mp3|pem|key|p12)$|(^|/)secrets\.env$|(^|/)\.env(\.[a-z]+)?$|(^|/)id_(rsa|ed25519|ecdsa)|(^|/)dictees/'
+PRIVES="${JARVIS_MOTS_PRIVES:-$HOME/.config/jarvis/mots-prives.txt}"
+
+problemes=0
+signaler() { echo "  ✗ $1" >&2; problemes=$((problemes + 1)); }
+
+# $1 = texte à examiner (lignes ajoutées), $2 = liste des fichiers ajoutés ou modifiés
+examiner() {
+  local texte="$1" fichiers="$2" l
+  while IFS= read -r l; do [ -n "$l" ] && signaler "fichier à ne pas publier : $l"; done \
+    < <(grep -E "$FICHIERS" <<<"$fichiers" | grep -v '\.example$')
+  while IFS= read -r l; do signaler "secret probable : ${l:0:140}"; done \
+    < <(grep -Ein -- "$SECRETS" <<<"$texte" | grep -viE 'example|exemple|<[^>]+>|xxxx|\.\.\.|changeme|votre_|ton_')
+  while IFS= read -r l; do signaler "adresse Tailscale : ${l:0:140}"; done \
+    < <(grep -En -- "$RESEAU" <<<"$texte")
+  while IFS= read -r l; do signaler "e-mail : ${l:0:140}"; done \
+    < <(grep -En -- "$EMAIL" <<<"$texte" | grep -vE -- "$EMAIL_OK")
+  if [ -s "$PRIVES" ]; then
+    while IFS= read -r l; do signaler "mot privé : ${l:0:140}"; done \
+      < <(grep -Fin -f <(grep -v '^[[:space:]]*\(#\|$\)' "$PRIVES") <<<"$texte")
+  fi
+}
+
+conclure() {
+  if [ "$problemes" -gt 0 ]; then
+    echo "Push bloqué : $problemes point(s) à vérifier avant de publier (voir ci-dessus)." >&2
+    echo "Corrige le commit (git commit --amend / rebase), ou si c'est un faux positif : git push --no-verify" >&2
+    exit 1
+  fi
+  echo "Vérification du dépôt public : rien de perso ni de secret trouvé." >&2
+}
+
+if [ "${1:-}" = "--tout" ]; then
+  racine="$(git rev-parse --show-toplevel)"
+  examiner "$(git -C "$racine" grep -I -h -e '' -- . ':!.githooks' 2>/dev/null)" "$(git -C "$racine" ls-files)"
+  conclure
+  exit 0
+fi
+
+zero=0000000000000000000000000000000000000000
+while read -r _ sha_local _ sha_distant; do
+  [ "$sha_local" = "$zero" ] && continue  # suppression de branche : rien ne part
+  if [ "$sha_distant" = "$zero" ]; then plage="$sha_local --not --remotes"; else plage="$sha_distant..$sha_local"; fi
+  # shellcheck disable=SC2086
+  ajouts="$(git log -p --no-color --format= $plage -- . ':!.githooks' | grep '^+' | grep -v '^+++')"
+  # shellcheck disable=SC2086
+  fichiers="$(git log --name-only --diff-filter=AMR --format= $plage | sort -u)"
+  examiner "$ajouts" "$fichiers"
+done
+conclure

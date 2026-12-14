@@ -10,6 +10,19 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 
 > **Tu installes Jarvis pour toi ?** Lis [BIENVENUE.md](BIENVENUE.md), puis tape `/onboarding` dans Claude Code : il écrit avec toi tes 3 documents (Boussole, Unfair Advantage, PAO), règle Jarvis à partir d'eux et installe tout.
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/accueil-ordinateur-sombre-ambre.png" alt="Accueil de Jarvis sur ordinateur, thème sombre Obsidienne et ambre"><br><sub>Obsidienne et ambre (sombre)</sub></td>
+    <td align="center"><img src="docs/images/accueil-ordinateur-clair-lavande.png" alt="Accueil de Jarvis sur ordinateur, thème clair Graphite et lavande"><br><sub>Graphite et lavande (clair)</sub></td>
+  </tr>
+</table>
+<p align="center">
+  <img src="docs/images/accueil-iphone-sombre-ambre.png" alt="Accueil de Jarvis sur iPhone, thème sombre" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/images/accueil-iphone-clair-lavande.png" alt="Accueil de Jarvis sur iPhone, thème clair lavande" width="240">
+</p>
+<p align="center"><sub>Captures faites avec des données factices.</sub></p>
+
 ## Ce que fait Jarvis
 
 | | |

@@ -1,11 +1,13 @@
 [Unit]
-Description=Jarvis — sauvegarde de la base SQLite (copie vérifiée, 14 gardées)
+Description=Jarvis — sauvegarde de la base (copie vérifiée) et des fichiers, 14 gardées
 
 [Service]
 Type=oneshot
 WorkingDirectory=__WORKDIR__
-# ~/.local/share/jarvis/sauvegardes/ ; rotation : les 14 plus récentes sont gardées
-ExecStart=/usr/bin/python3 __WORKDIR__/scripts/backup_db.py --db __BASE__ --keep 14
+# ~/.local/share/jarvis/sauvegardes/ ; rotation : les 14 plus récentes sont gardées.
+# JARVIS_SAUVEGARDES_COPIE (dans secrets.env, facultatif) : 2e dossier sur un autre disque (SSD).
+EnvironmentFile=-%h/.config/jarvis/secrets.env
+ExecStart=/usr/bin/python3 __WORKDIR__/scripts/backup_db.py --db __BASE__ --keep 14 --fichiers
 SyslogIdentifier=jarvis-sauvegarde
 # Copies lisibles par toi seul (600)
 UMask=0077

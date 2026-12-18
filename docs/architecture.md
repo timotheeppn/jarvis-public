@@ -30,7 +30,7 @@
 | `src/config.py` | Secrets et réglages (`get_secret`) : environnement puis `~/.config/jarvis/secrets.env` |
 | `src/database/connection.py` | Connexion, `init_db()`, migrations |
 | `db/` | `schema.sql`, `donnees_initiales.sql`, `migrations/` ; la base `jarvis.db` (ignorée par git) |
-| `scripts/` | Lanceur, sauvegarde, timer systemd de sauvegarde, widget iPhone (Scriptable) |
+| `scripts/` | Lanceur, sauvegarde, timer systemd de sauvegarde |
 
 ## Cours (index des savoirs)
 
@@ -51,7 +51,7 @@ Le fichier est servi en flux par `GET /api/v1/savoirs/fichiers/{id}/contenu`, ap
 - Une route ne contient pas de SQL ; un service ne connaît pas HTTP ; un repository reçoit `conn` en premier argument et ne fait jamais `commit`.
 - Les calculs purs (dates, planificateur, normalisation) sont des fonctions séparées, testées sans base.
 - Les appels à Claude passent tous par `src/cerveau/ia.py` (`claude -p`, sortie JSON validée par un schéma) ; `JARVIS_IA=0` les coupe (tests, CI).
-- La dictée vocale (`src/services/dictee.py`, `POST /api/v1/dictee`) transcrit l'audio avec Whisper (`faster-whisper`, modèle `small`, réglage `DICTEE_MODELE`) **sur le PC** : gratuit, hors ligne. Le modèle (~500 Mo) est téléchargé au premier usage dans `~/.cache/huggingface`. `JARVIS_DICTEE=0` la coupe (tests, e2e) et cache le bouton micro.
+- La dictée vocale (`src/services/dictee.py`, `POST /api/v1/dictee`) transcrit l'audio avec Whisper (`faster-whisper`, modèle `base`, réglage `DICTEE_MODELE`) **sur le PC** : gratuit, hors ligne. Le modèle est téléchargé et chargé à la première dictée (jamais à l'ouverture de l'app), calcule sur un seul cœur (`DICTEE_COEURS`), une dictée à la fois, et quitte la mémoire après 5 minutes sans dictée (`DICTEE_LIBERER_APRES`, `0` = jamais). Avec `DICTEE_DISTANT`, l'audio part d'abord vers un PC plus puissant qui fait tourner `src/api/dictee_distante.py` (`POST /transcrire`, jeton `DICTEE_JETON`, voir `docs/installation.md`) ; s'il est éteint ou en erreur, la dictée se fait sur place. L'audio est gardé 30 jours dans `dictees/` à côté de la base, avec son texte. Avec `?note=AAAA-MM-JJ`, le texte est ajouté à la note du jour côté serveur, même si le navigateur a abandonné. `JARVIS_DICTEE=0` la coupe (tests, e2e) et cache le bouton micro.
 
 ## Base de données
 

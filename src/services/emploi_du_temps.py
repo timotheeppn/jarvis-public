@@ -6,6 +6,11 @@ hors dépôt : c'est personnel). Le planificateur évite ces cours comme des ren
 Répétitions comprises : `RRULE:FREQ=WEEKLY` avec `BYDAY`, `INTERVAL`, `UNTIL` ou `COUNT`, et les
 jours retirés par `EXDATE`. Une autre règle est ignorée (journalisée), l'événement compte alors une
 seule fois. Pas de serveur ici : un emploi du temps change peu, on relit les fichiers à chaque plan.
+
+Une séance déplacée, annulée ou changée de salle (par la discussion ou un mail) est notée dans la
+table `cours_modifies`, appliquée à la lecture quand l'appelant passe sa connexion : les fichiers
+ne sont jamais réécrits. Sans connexion, on lit les fichiers tels quels (les tests n'ouvrent
+jamais la vraie base).
 """
 
 from __future__ import annotations
@@ -13,9 +18,11 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import sqlite3
 from pathlib import Path
 
 from src.core.tz import tz
+from src.repositories import cours_modifies as depot
 from src.services.agenda import _deplier, _moment, _nom, _texte
 
 log = logging.getLogger(__name__)
@@ -87,8 +94,15 @@ def _a_lieu(c: dict, debut: dt.datetime, jour: dt.date, fuseau) -> bool:
     return True
 
 
-def evenements_du_jour(jour: dt.date) -> list[dict]:
-    """Cours du `jour`, au format des rendez-vous de l'agenda (`debut`/`fin` en `AAAA-MM-JJTHH:MM`)."""
+def evenements_du_jour(jour: dt.date, conn: sqlite3.Connection | None = None) -> list[dict]:
+    """Cours du `jour`, au format des rendez-vous de l'agenda (`debut`/`fin` en `AAAA-MM-JJTHH:MM`),
+    avec les séances modifiées si `conn` est donnée. Chaque cours garde son `origine`
+    (`AAAA-MM-JJ HH:MM` prévu par le fichier), qui sert à le retrouver pour le modifier."""
+    cours = _du_fichier(jour)
+    return appliquer(cours, jour, depot.du_jour(conn, jour.isoformat())) if conn else cours
+
+
+def _du_fichier(jour: dt.date) -> list[dict]:
     fuseau, sortie = tz(), []
     rep = dossier()
     for fichier in sorted(rep.glob("*.ics")) if rep.is_dir() else []:
@@ -109,6 +123,87 @@ def evenements_du_jour(jour: dt.date) -> list[dict]:
                     "journee": False,
                     "debut": d.isoformat(timespec="minutes"),
                     "fin": (d + duree).isoformat(timespec="minutes"),
+                    "origine": d.isoformat(sep=" ", timespec="minutes"),
                 }
             )
     return sorted(sortie, key=lambda e: e["debut"])
+
+
+def appliquer(cours: list[dict], jour: dt.date, modifs: list[dict]) -> list[dict]:
+    """Cours du fichier pour `jour`, moins les séances déplacées ou annulées, plus celles qui y sont
+    déplacées (`modifs` : lignes de `cours_modifies` qui touchent ce jour). Calcul pur."""
+    iso = jour.isoformat()
+    touchees = {(m["uid"], f"{m['date_origine']} {m['debut_origine']}") for m in modifs}
+    sortie = [c for c in cours if (c["uid"], c["origine"]) not in touchees]
+    for m in modifs:
+        if m["annule"] or m["date"] != iso:
+            continue
+        sortie.append(
+            {
+                "uid": m["uid"],
+                "titre": m["titre"],
+                "lieu": m["lieu"],
+                "journee": False,
+                "debut": f"{iso}T{m['debut']}",
+                "fin": f"{iso}T{m['fin']}",
+                "origine": f"{m['date_origine']} {m['debut_origine']}",
+                "modifie": True,
+            }
+        )
+    return sorted(sortie, key=lambda e: e["debut"])
+
+
+def trouver(conn: sqlite3.Connection, jour: dt.date, debut: str) -> dict | None:
+    """La séance qui a lieu `jour` à `debut` (HH:MM), modifications comprises."""
+    return next(
+        (c for c in evenements_du_jour(jour, conn) if c["debut"][11:16] == debut),
+        None,
+    )
+
+
+def annulees(conn: sqlite3.Connection, jour: dt.date) -> list[dict]:
+    """Séances prévues `jour` par le fichier et annulées (pour les montrer à Claude)."""
+    return [m for m in depot.du_jour(conn, jour.isoformat()) if m["annule"]]
+
+
+def modifier(
+    conn: sqlite3.Connection,
+    cours: dict,
+    *,
+    annule: bool = False,
+    date: dt.date | None = None,
+    debut: str | None = None,
+    fin: str | None = None,
+    lieu: str | None = None,
+    source: str = "discussion",
+) -> None:
+    """Annule ou déplace la séance `cours` (telle que rendue par `evenements_du_jour`)."""
+    date_origine, debut_origine = cours["origine"].split(" ")
+    depot.enregistrer(
+        conn,
+        {
+            "uid": cours["uid"],
+            "date_origine": date_origine,
+            "debut_origine": debut_origine,
+            "titre": cours["titre"],
+            "annule": int(annule),
+            "date": None if annule else (date.isoformat() if date else None),
+            "debut": None if annule else debut,
+            "fin": None if annule else fin,
+            "lieu": None if annule else lieu,
+            "source": source,
+        },
+    )
+
+
+def retablir_a(conn: sqlite3.Connection, jour: dt.date, debut: str) -> dict | None:
+    """Remet comme le prévoit le fichier la séance montrée `jour` à `debut` : déplacée vers ce
+    créneau, ou annulée à ce créneau. Renvoie la modification retirée, ou None."""
+    iso = jour.isoformat()
+    for m in depot.du_jour(conn, iso):
+        ici = (m["date"], m["debut"]) == (iso, debut)
+        annulee_ici = m["annule"] and (m["date_origine"], m["debut_origine"]) == (iso, debut)
+        if ici or annulee_ici:
+            depot.retirer(conn, m["uid"], m["date_origine"], m["debut_origine"])
+            return m
+    return None

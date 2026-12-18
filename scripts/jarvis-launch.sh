@@ -81,8 +81,12 @@ start_web() {
   listening "$WEB_PORT" && return 0
   [ -d "$WEB/node_modules" ] || { fail "Interface web : lance d'abord « cd $WEB && npm install »."; return 1; }
   cd "$WEB"
-  # (Re)construit si .next absent ou plus vieux que les sources.
-  if [ ! -f .next/BUILD_ID ] || [ -n "$(find app components lib public package.json next.config.ts postcss.config.mjs .env.local -newer .next/BUILD_ID 2>/dev/null | head -1)" ]; then
+  # Dossier de construction en service : `.next`, ou celui que scripts/mettre-a-jour.sh a préparé
+  # avant d'arrêter Jarvis (nom écrit dans .dist-actif). Next le lit dans NEXT_DIST_DIR.
+  local dist; dist="$(cat .dist-actif 2>/dev/null || echo .next)"
+  export NEXT_DIST_DIR="$dist"
+  # (Re)construit si la construction manque ou est plus vieille que les sources.
+  if [ ! -f "$dist/BUILD_ID" ] || [ -n "$(find app components lib public package.json next.config.ts postcss.config.mjs .env.local -newer "$dist/BUILD_ID" 2>/dev/null | head -1)" ]; then
     npm run build >>"$LOG_DIR/web.log" 2>&1 || { fail "Construction de l'interface web échouée. Voir $LOG_DIR/web.log"; return 1; }
   fi
   setsid nohup npm run start >>"$LOG_DIR/web.log" 2>&1 &

@@ -17,10 +17,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.cerveau import router as cerveau_router
 from src.api.jarvis import router as jarvis_router
+from src.api.notifications import router as notifications_router
 from src.cerveau import resume
 from src.core import logs
 from src.database.connection import db_session, latest_version
-from src.services import agenda, journee, savoirs
+from src.services import agenda, journee, mails, savoirs
 
 journal = logging.getLogger("jarvis.api")
 SEUIL_LENT_S = 1.0  # une requête plus longue est notée comme lente
@@ -59,7 +60,9 @@ async def lifespan(_: FastAPI):
     journee.demarrer(apres=agenda.signaler)  # révisions et plan du jour ; rien hors lanceur
     resume.demarrer()  # résumé de la semaine, le dimanche soir ; rien hors lanceur
     savoirs.demarrer()  # index des fichiers de cours, chaque nuit ; rien hors lanceur
+    mails.demarrer()  # Gmail toutes les 10 min ; rien hors lanceur ni sans MAILS_*
     yield
+    mails.arreter()
     savoirs.arreter()
     resume.arreter()
     journee.arreter()
@@ -122,6 +125,7 @@ async def noter_erreurs_et_lenteurs(request: Request, call_next):
 api_deps = [Depends(require_token)]
 app.include_router(jarvis_router, dependencies=api_deps)
 app.include_router(cerveau_router, dependencies=api_deps)
+app.include_router(notifications_router, dependencies=api_deps)
 
 
 @app.get("/api/health")

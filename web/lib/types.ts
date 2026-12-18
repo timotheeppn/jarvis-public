@@ -396,3 +396,8 @@ export type TypeNoeudGalaxie = "periode" | "matiere" | "notion" | "fichier";
 export type NoeudGalaxie = { id: string; nom: string; type: TypeNoeudGalaxie; resume?: string; nb?: number; fichier?: number };
 export type LienGalaxie = { s: string; t: string; rel: "arbre" | "matiere" | "notion" | "fichier"; pourquoi?: string };
 export type Galaxie = { noeuds: NoeudGalaxie[]; liens: LienGalaxie[] };
+
+// Pochettes de révision (vue de la Base de connaissance) rassemblées par Jarvis (src/services/pochettes.py).
+export type ElementPochette = { genre: "fichier" | "note" | "tache"; ref: string; titre: string; detail: string | null };
+export type Pochette = { id: number; titre: string; matiere_cle: string | null; cree_le: string; elements: ElementPochette[] };
+export type TableauEchanges = { coffre: string; pochettes: Pochette[] };

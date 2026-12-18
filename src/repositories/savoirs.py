@@ -197,3 +197,28 @@ def rechercher(
             params,
         )
     ]
+
+
+def de_la_matiere(conn: sqlite3.Connection, cle: str, limite: int) -> list[dict]:
+    """Fichiers d'une matière, toutes périodes : la plus récente d'abord, PDF en tête."""
+    return [
+        dict(r)
+        for r in conn.execute(
+            f"SELECT {_COURTES} FROM savoirs_fichiers f WHERE matiere_cle = ? "
+            "ORDER BY periode IS NULL, periode DESC, genre != 'pdf', dossier, nom COLLATE NOCASE "
+            "LIMIT ?",
+            (cle, limite),
+        )
+    ]
+
+
+def matieres(conn: sqlite3.Connection, limite: int = 80) -> list[tuple[str, str, int]]:
+    """(clé, nom affiché le plus courant, nombre de fichiers) des matières indexées."""
+    return [
+        (r[0], r[1], r[2])
+        for r in conn.execute(
+            "SELECT matiere_cle, max(matiere), count(*) FROM savoirs_fichiers "
+            "WHERE matiere_cle IS NOT NULL GROUP BY matiere_cle ORDER BY count(*) DESC LIMIT ?",
+            (limite,),
+        )
+    ]

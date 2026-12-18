@@ -158,7 +158,7 @@ def ajouter_manuel(
     23 h 59 (l'heure exacte n'est pas connue). Refus d'un jour futur. La session prend la
     première minute de début libre (même contrainte d'unicité que le chrono).
 
-    `debut_reel` : heure de début connue (séance chronométrée hors ligne, minuteur Scriptable).
+    `debut_reel` : heure de début connue (séance chronométrée hors ligne).
     La séance est alors datée de ce jour-là, et un renvoi de la même séance (même début, même
     durée) est ignoré : `deja` vaut True et rien n'est ajouté au journal.
     """

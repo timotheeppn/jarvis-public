@@ -69,6 +69,9 @@ tâches ouvertes dans les créneaux libres du jour (`src/services/planificateur.
   évités comme des rendez-vous (`src/services/emploi_du_temps.py`). Répétitions hebdomadaires
   comprises (`BYDAY`, `INTERVAL`, `UNTIL`, `COUNT`, `EXDATE`). Pour le mettre à jour : exporter le
   calendrier depuis l'iPhone et remplacer le fichier.
+  Une séance déplacée, annulée ou changée de salle (par la discussion ou un mail, voir
+  `docs/mails.md`) est notée dans la table `cours_modifies` et appliquée à la lecture ; le plan
+  des jours touchés est refait.
 
 ## Installation (une fois)
 

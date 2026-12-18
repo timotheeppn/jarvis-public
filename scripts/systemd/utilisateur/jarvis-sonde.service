@@ -1,0 +1,11 @@
+[Unit]
+Description=Jarvis — sonde : relance si besoin, place disque, ping healthchecks.io
+
+[Service]
+Type=oneshot
+WorkingDirectory=__WORKDIR__
+# Même PATH que jarvis.service : la relance a besoin de node et npm.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=__WORKDIR__/scripts/sonde.sh
+SyslogIdentifier=jarvis-sonde
+UMask=0077

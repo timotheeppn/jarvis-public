@@ -8,6 +8,13 @@ __pycache__/
 db/*.db
 # Toute copie de la base, quel que soit son suffixe (jamais dans le dépôt)
 db/*.db*
+# Secrets et bases, où qu'ils soient (un « cp secrets.env.example secrets.env » ne doit jamais
+# finir dans un commit, encore moins sur le dépôt public)
+secrets.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
 docs/private/
 
 db/*.bak*
@@ -23,7 +30,3 @@ db/*.db-*
 # Réglages locaux Claude Code (les compétences du projet, elles, sont partagées)
 .claude/*
 !.claude/skills/
-
-# Fichiers temporaires de Syncthing
-db/.syncthing.*.tmp
-

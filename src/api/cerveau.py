@@ -29,7 +29,7 @@ class NoteIn(BaseModel):
 
     texte: str = Field(max_length=service.TEXTE_MAX)
     source: Literal["pc", "telephone", "tablette"] = "pc"
-    date: str | None = None
+    date: str | None = Field(default=None, max_length=500)
     # Note écrite hors ligne sur le téléphone, envoyée plus tard : heure locale où elle a été
     # écrite (AAAA-MM-JJTHH:MM), pour la règle de la nuit.
     ecrit_le: dt.datetime | None = None
@@ -38,18 +38,18 @@ class NoteIn(BaseModel):
 class ValidationIn(BaseModel):
     """Corrections facultatives avant de valider : seuls les champs envoyés comptent."""
 
-    type: str | None = None
-    titre: str | None = None
-    axe: str | None = None
-    projet: str | None = None
-    echeance: str | None = None
+    type: str | None = Field(default=None, max_length=500)
+    titre: str | None = Field(default=None, max_length=500)
+    axe: str | None = Field(default=None, max_length=500)
+    projet: str | None = Field(default=None, max_length=500)
+    echeance: str | None = Field(default=None, max_length=500)
     duree_min: int | None = Field(default=None, ge=1, le=1440)
     priorite: int | None = None
     genre: Literal["devoir", "examen"] | None = None
     objectif_id: int | None = None
     heure: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     heure_fin: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
-    categorie: str | None = None  # séance
+    categorie: str | None = Field(default=None, max_length=500)  # séance
     exercices: str | None = Field(default=None, max_length=1000)  # séance
     valeur: str | None = Field(default=None, max_length=20)  # mesure (« 72,4 », « 7h30 »)
 

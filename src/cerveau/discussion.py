@@ -3,13 +3,22 @@
 Actions : Claude (src/cerveau/question.py) renvoie, en plus de sa réponse, ce que Tim lui demande
 de faire (« j'ai un rdv médical à 16 h, mets à jour le planning ») :
 - `rdv` → table `rendez_vous` (puis l'agenda, app Calendrier, à l'échange suivant) ;
-- `tache` → table `taches` (page Objectifs) ;
+- `tache` → table `taches` (page Objectifs) ; renvoyée avec une autre date, elle change d'échéance ;
+- `modifier_rdv` → déplace (date, heures) ou supprime un rendez-vous par son `id` ; le plan des
+  jours touchés est refait, et l'agenda suit à la synchronisation suivante ;
+- `modifier_cours` → une séance de l'emploi du temps (par son jour et son heure prévus) : annulée,
+  déplacée, changée de salle ou rétablie (`src/services/emploi_du_temps.py`) ; le plan suit ;
+- `modifier_tache` → une tâche ouverte (par son `id`, montré à Claude) : nouvelle échéance,
+  faite ou annulée ;
+- `regrouper` → une pochette de révision (src/services/pochettes.py) : fichiers de cours, notes
+  et échéances d'une matière, dans Base de connaissance › Pochettes ;
 - `replanifier` → le planificateur refait le plan de ce jour-là ;
 - `mesure` → une valeur du journal (lever, coucher, poids, sommeil, écran) du jour donné ; un
   lever ou un coucher recalcule le sommeil ;
 - `valider_note` → valide les propositions en attente de la note de ce jour-là (celles qui ont
   besoin d'une retouche restent à faire à la main).
-Un rendez-vous ajouté un jour qui a déjà un plan le fait refaire, sans qu'il faille le demander.
+Un rendez-vous ou un cours ajouté, déplacé ou annulé un jour qui a déjà un plan le fait refaire,
+sans qu'il faille le demander. Les mails passent par les mêmes actions (`src/services/mails.py`).
 Chaque action est vérifiée ici (date, heures, titre) ; une action déjà faite n'est pas refaite
 (Claude voit les derniers échanges et pourrait la renvoyer).
 
@@ -28,10 +37,22 @@ from pathlib import Path
 from src.cerveau import ia, resume
 from src.cerveau import service as note_svc
 from src.repositories import journal as journal_repo
+from src.repositories import objectifs as objectifs_repo
 from src.services import agenda as agenda_svc
-from src.services import planificateur
+from src.services import emploi_du_temps, planificateur, pochettes
 
-TYPES = ("rdv", "tache", "replanifier", "mesure", "valider_note")
+TYPES = (
+    "rdv",
+    "modifier_rdv",
+    "modifier_cours",
+    "tache",
+    "modifier_tache",
+    "replanifier",
+    "mesure",
+    "valider_note",
+    "regrouper",
+)
+JOURS_MODIFIABLES = 14  # cours et rendez-vous montrés à Claude pour qu'il les modifie
 _HEURE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 _MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
@@ -95,6 +116,22 @@ def executer(
                 comptes.append(compte)
                 change = True
             continue
+        if type_ == "regrouper":
+            comptes.append(_regrouper(conn, titre, str(a.get("valeur") or "")))
+            continue
+        if type_ in ("modifier_rdv", "modifier_cours"):
+            modifier = _modifier_rdv if type_ == "modifier_rdv" else _modifier_cours
+            compte, jours = modifier(conn, a, jour)
+            comptes.append(compte)
+            if jours:
+                change = True
+                a_replanifier |= {j for j in jours if j >= jour and _a_un_plan(conn, j)}
+            continue
+        if type_ == "modifier_tache":
+            compte = _modifier_tache(conn, a, jour)
+            comptes.append(compte)
+            change = change or compte.startswith("✓")
+            continue
         if not titre:
             continue
         if type_ == "rdv":
@@ -117,36 +154,87 @@ def executer(
                 comptes.append(
                     f"✓ Rendez-vous ajouté : {titre}, {jour_en_clair(d, jour)} {horaire}."
                 )
-            a_ajuster = conn.execute(
-                "SELECT 1 FROM plan_creneaux WHERE date = ? AND statut = 'prevu'", (d.isoformat(),)
-            ).fetchone()
-            if a_ajuster and d >= jour:
+            if d >= jour and _a_un_plan(conn, d):
                 a_replanifier.add(d)
         elif type_ == "tache":
             echeance = _date(a.get("date")) if a.get("date") else None
             deja = conn.execute(
-                "SELECT 1 FROM taches WHERE statut IN ('todo', 'en_cours') AND lower(titre) = lower(?)",
+                "SELECT id, date_echeance FROM taches WHERE statut IN ('todo', 'en_cours') "
+                "AND lower(titre) = lower(?)",
                 (titre,),
             ).fetchone()
-            if not deja:
+            if deja and echeance and (deja[1] or "")[:10] != echeance.isoformat():
+                # « fais-le pour demain » : Claude renvoie la même tâche avec la nouvelle date
+                objectifs_repo.maj_echeance_tache(conn, deja[0], echeance.isoformat())
+                change = True
+                comptes.append(f"✓ Tâche déplacée : {titre}, pour {jour_en_clair(echeance, jour)}.")
+            elif not deja:
                 conn.execute(
-                    "INSERT INTO taches (titre, priorite, date_echeance, statut) VALUES (?, 3, ?, 'todo')",
-                    (titre, echeance.isoformat() if echeance else None),
+                    "INSERT INTO taches (titre, description, priorite, date_echeance, statut) "
+                    "VALUES (?, ?, 3, ?, 'todo')",
+                    (titre, a.get("description"), echeance.isoformat() if echeance else None),
                 )
                 change = True
                 quand = f", pour {jour_en_clair(echeance, jour)}" if echeance else ""
                 comptes.append(f"✓ Tâche ajoutée : {titre}{quand}.")
-    for d in sorted(a_replanifier):
-        conn.commit()  # le planificateur voit le rendez-vous qu'on vient d'ajouter
+    if a_replanifier:
+        comptes += replanifier(conn, a_replanifier, jour, maintenant, evenements_du_jour)
+        change = True
+    if change:
+        agenda_svc.signaler()  # rendez-vous et sessions partent dans l'agenda sans attendre
+    return comptes
+
+
+def replanifier(
+    conn: sqlite3.Connection,
+    jours: set[dt.date],
+    jour: dt.date,
+    maintenant: dt.datetime,
+    evenements_du_jour: Callable[[dt.date], list[dict]],
+) -> list[str]:
+    """Refait le plan de chaque jour de `jours` ; une ligne de compte rendu par jour."""
+    comptes = []
+    for d in sorted(jours):
+        conn.commit()  # le planificateur voit le rendez-vous ou le cours qu'on vient de changer
         creneaux = planificateur.planifier(conn, d, maintenant, evenements_du_jour(d))
         n = len(creneaux)
         nom = "d'aujourd'hui" if d == jour else f"de {jour_en_clair(d, jour)}"
         detail = f"{n} session{'s' if n > 1 else ''} de travail" if n else "rien à placer"
         comptes.append(f"✓ Plan {nom} refait : {detail}.")
-        change = True
-    if change:
-        agenda_svc.signaler()  # rendez-vous et sessions partent dans l'agenda sans attendre
     return comptes
+
+
+def agenda_modifiable(conn: sqlite3.Connection, jour: dt.date) -> list[str]:
+    """Rendez-vous et cours à venir, avec ce qu'il faut à Claude pour les modifier (#id, [jour
+    heure]). Sert à la discussion et à la lecture des mails."""
+    lignes = []
+    rdv = conn.execute(
+        "SELECT id, date, heure_debut, heure_fin, titre FROM rendez_vous WHERE date >= ? "
+        "ORDER BY date, heure_debut LIMIT 30",
+        (jour.isoformat(),),
+    ).fetchall()
+    if rdv:
+        lignes.append("Rendez-vous à venir (#id pour les modifier) :")
+        lignes += [
+            f"- #{r[0]} {r[1]} {f'{r[2]}–{r[3]}' if r[2] else 'journée'} : {r[4]}" for r in rdv
+        ]
+    cours = []
+    for i in range(JOURS_MODIFIABLES):
+        d = jour + dt.timedelta(days=i)
+        for c in emploi_du_temps.evenements_du_jour(d, conn):
+            lieu = f", {c['lieu']}" if c["lieu"] else ""
+            deplace = f" (déplacé, prévu le {c['origine']})" if c.get("modifie") else ""
+            cours.append(f"- [{c['debut'][:10]} {c['debut'][11:]}] {c['titre']} jusqu'à "
+                         f"{c['fin'][11:]}{lieu}{deplace}")  # fmt: skip
+        for m in emploi_du_temps.annulees(conn, d):
+            cours.append(f"- [{m['date_origine']} {m['debut_origine']}] {m['titre']} : ANNULÉ")
+    if cours:
+        lignes.append(
+            f"Emploi du temps des {JOURS_MODIFIABLES} prochains jours "
+            "([jour heure] pour modifier un cours) :"
+        )
+        lignes += cours
+    return lignes
 
 
 def _mesure(conn: sqlite3.Connection, a: dict, d: dt.date, jour: dt.date) -> str | None:
@@ -165,6 +253,133 @@ def _mesure(conn: sqlite3.Connection, a: dict, d: dt.date, jour: dt.date) -> str
     avant = f" (avant : {ligne[champ]})" if ligne.get(champ) is not None else ""
     titre = ia.titre_mesure(champ, valeur)
     return f"✓ Journal de {jour_en_clair(d, jour)} : {titre}{avant}."
+
+
+def _regrouper(conn: sqlite3.Connection, sujet: str, matiere: str) -> str:
+    if not (sujet or matiere).strip():
+        return "✗ Pochette : je ne sais pas quelle matière regrouper."
+    p = pochettes.regrouper(conn, sujet, matiere)
+    if not (p["fichiers"] or p["notes"] or p["taches"]):
+        return f"✗ Pochette « {p['titre']} » : rien trouvé dans tes cours, tes notes ni tes tâches."
+    morceaux = [
+        f"{n} {nom}{'s' if n > 1 else ''}"
+        for n, nom in ((p["fichiers"], "fichier"), (p["notes"], "note"), (p["taches"], "échéance"))
+        if n
+    ]
+    return f"✓ Pochette « {p['titre']} » : {', '.join(morceaux)}, dans Base de connaissance › Pochettes."
+
+
+def _a_un_plan(conn: sqlite3.Connection, d: dt.date) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM plan_creneaux WHERE date = ? AND statut = 'prevu'", (d.isoformat(),)
+        ).fetchone()
+    )
+
+
+def _minutes(heure: str) -> int:
+    return int(heure[:2]) * 60 + int(heure[3:])
+
+
+def _modifier_rdv(conn: sqlite3.Connection, a: dict, jour: dt.date) -> tuple[str, set[dt.date]]:
+    """Déplace ou supprime un rendez-vous ; (compte rendu, jours dont le plan change)."""
+    try:
+        rdv = conn.execute(
+            "SELECT * FROM rendez_vous WHERE id = ?", (int(str(a.get("id") or "").lstrip("#")),)
+        ).fetchone()
+    except ValueError:
+        rdv = None
+    if rdv is None:
+        return "✗ Rendez-vous à modifier introuvable : rien n'a changé.", set()
+    titre, avant = rdv["titre"], dt.date.fromisoformat(rdv["date"])
+    if str(a.get("valeur") or "").strip() == "annule":
+        conn.execute("DELETE FROM rendez_vous WHERE id = ?", (rdv["id"],))
+        return f"✓ Rendez-vous supprimé : {titre}, {jour_en_clair(avant, jour)}.", {avant}
+    d = _date(a.get("date")) or avant
+    debut = _heure(a.get("heure_debut")) or rdv["heure_debut"]
+    fin = _heure(a.get("heure_fin"))
+    if debut and not fin:  # même durée qu'avant, une heure si elle était inconnue
+        duree = 60
+        if rdv["heure_debut"] and rdv["heure_fin"]:
+            duree = _minutes(rdv["heure_fin"]) - _minutes(rdv["heure_debut"])
+        fin = _plus(debut, max(duree, 15))
+    if debut and fin and fin <= debut:
+        fin = _plus(debut, 60)
+    if (d.isoformat(), debut, fin if debut else None) == (
+        rdv["date"],
+        rdv["heure_debut"],
+        rdv["heure_fin"] if rdv["heure_debut"] else None,
+    ):
+        return f"✗ Rendez-vous « {titre} » : rien à changer, il est déjà à cet horaire.", set()
+    conn.execute(
+        "UPDATE rendez_vous SET date = ?, heure_debut = ?, heure_fin = ? WHERE id = ?",
+        (d.isoformat(), debut, fin if debut else None, rdv["id"]),
+    )
+    horaire = f"{debut}–{fin}" if debut else "toute la journée"
+    return f"✓ Rendez-vous déplacé : {titre}, {jour_en_clair(d, jour)} {horaire}.", {avant, d}
+
+
+def _modifier_cours(conn: sqlite3.Connection, a: dict, jour: dt.date) -> tuple[str, set[dt.date]]:
+    """Annule, déplace, change de salle ou rétablit une séance de l'emploi du temps, trouvée par
+    son jour et son heure (`id` = « AAAA-MM-JJ HH:MM », comme montré à Claude)."""
+    ref = str(a.get("id") or "").strip("[] ")
+    d_ref, h_ref = _date(ref[:10]), _heure(ref[11:16])
+    valeur = str(a.get("valeur") or "").strip()
+    if d_ref and h_ref and valeur == "retablir":
+        m = emploi_du_temps.retablir_a(conn, d_ref, h_ref)
+        if m is None:
+            return "✗ Cours à rétablir introuvable : rien n'a changé.", set()
+        d = dt.date.fromisoformat(m["date_origine"])
+        compte = f"✓ Cours rétabli : {m['titre']}, {jour_en_clair(d, jour)} {m['debut_origine']}."
+        return compte, {d_ref, d}
+    cours = emploi_du_temps.trouver(conn, d_ref, h_ref) if d_ref and h_ref else None
+    if cours is None:
+        return "✗ Cours à modifier introuvable dans l'emploi du temps : rien n'a changé.", set()
+    titre, avant = cours["titre"], {d_ref, _date(cours["origine"])}
+    if valeur == "annule":
+        emploi_du_temps.modifier(conn, cours, annule=True, source=a.get("source") or "discussion")
+        return f"✓ Cours annulé : {titre}, {jour_en_clair(d_ref, jour)} {h_ref}.", avant
+    d = _date(a.get("date")) or d_ref
+    debut = _heure(a.get("heure_debut")) or h_ref
+    fin = _heure(a.get("heure_fin"))
+    if not fin or fin <= debut:  # même durée qu'avant
+        duree = _minutes(cours["fin"][11:16]) - _minutes(h_ref)
+        fin = _plus(debut, max(duree, 15))
+    lieu = " ".join(str(a.get("champ") or "").split())[:100] or cours["lieu"]
+    if (d, debut, fin, lieu) == (d_ref, h_ref, cours["fin"][11:16], cours["lieu"]):
+        return f"✗ Cours « {titre} » : rien à changer, il est déjà à cet horaire.", set()
+    emploi_du_temps.modifier(
+        conn, cours, date=d, debut=debut, fin=fin, lieu=lieu, source=a.get("source") or "discussion"
+    )
+    salle = f", salle {lieu}" if lieu and lieu != cours["lieu"] else ""
+    quoi = "changé de salle" if (d, debut) == (d_ref, h_ref) else "déplacé"
+    return f"✓ Cours {quoi} : {titre}, {jour_en_clair(d, jour)} {debut}–{fin}{salle}.", avant | {d}
+
+
+def _modifier_tache(conn: sqlite3.Connection, a: dict, jour: dt.date) -> str:
+    """Change l'échéance d'une tâche ouverte, la coche ou l'annule ; compte rendu, « ✗ » si rien
+    n'a pu être fait (Tim doit le savoir : Claude a déjà dit qu'il le faisait)."""
+    try:
+        tache = objectifs_repo.tache(conn, int(str(a.get("id") or "").lstrip("#")))
+    except ValueError:
+        tache = None
+    if tache is None or tache["statut"] not in ("todo", "en_cours"):
+        return "✗ Tâche à modifier introuvable : rien n'a changé."
+    titre, valeur = tache["titre"], str(a.get("valeur") or "").strip()
+    if valeur == "fait":
+        objectifs_repo.maj_statut_tache(conn, tache["id"], True)
+        return f"✓ Tâche cochée : {titre}."
+    if valeur == "annule":
+        objectifs_repo.annuler_tache(conn, tache["id"])
+        return f"✓ Tâche supprimée : {titre}."
+    if valeur == "sans_date":
+        objectifs_repo.maj_echeance_tache(conn, tache["id"], None)
+        return f"✓ Tâche sans échéance : {titre}."
+    echeance = _date(a.get("date"))
+    if echeance is None:
+        return f"✗ Nouvelle date illisible pour « {titre} » : rien n'a changé."
+    objectifs_repo.maj_echeance_tache(conn, tache["id"], echeance.isoformat())
+    return f"✓ Tâche déplacée : {titre}, pour {jour_en_clair(echeance, jour)}."
 
 
 def _valider_note(conn: sqlite3.Connection, d: dt.date, jour: dt.date) -> str | None:

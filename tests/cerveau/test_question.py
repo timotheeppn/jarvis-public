@@ -122,4 +122,6 @@ def test_api_discuter_niveau_2_puis_repli_niveau_1(db, conn, claude, monkeypatch
     assert "jarvis : Salut" in claude["recu"][0]
     claude["erreur"] = "délai dépassé"
     r = client.post("/api/v1/compagnon/discuter", headers=h, json=corps).json()
-    assert r["niveau"] == 1 and r["reponse"].startswith("Claude ne répond pas (délai dépassé).")
+    assert r["niveau"] == 1 and r["reponse"].startswith(
+        "Claude ne répond pas (délai dépassé). Ta demande n'a pas été faite"
+    )

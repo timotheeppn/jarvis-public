@@ -21,16 +21,17 @@ Conventions communes à toutes les routes (les respecter en ajoutant une route) 
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 import time
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from src.api.dictee_distante import lire_audio
 from src.cerveau import discussion, ia
 from src.cerveau import question as question_svc
 from src.cerveau import service as note_svc
@@ -52,6 +53,7 @@ from src.services import minuteur as minuteur_svc
 from src.services import objectifs as objectifs_svc
 from src.services import pilote as pilote_svc
 from src.services import planificateur
+from src.services import pochettes as pochettes_svc
 from src.services import projets as projets_svc
 from src.services import savoirs as savoirs_svc
 from src.services import semaine as semaine_svc
@@ -66,9 +68,9 @@ class SeanceIn(BaseModel):
     `journal.CATEGORIES_SPORT`), pas ici : une seule source de vérité pour l'API et le terminal.
     """
 
-    categorie: str
+    categorie: str = Field(max_length=500)
     duree_min: int | None = Field(default=None, ge=0, le=600)
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=20_000)
 
 
 class JournalIn(BaseModel):
@@ -79,15 +81,15 @@ class JournalIn(BaseModel):
     `seances: []` = les supprimer toutes.
     """
 
-    travail_redige: str | None = None
-    notions: str | None = None
+    travail_redige: str | None = Field(default=None, max_length=20_000)
+    notions: str | None = Field(default=None, max_length=20_000)
     focus_min: int | None = Field(default=None, ge=0, le=1440)
     ecran_min: int | None = Field(default=None, ge=0, le=1440)
     poids_kg: float | None = None
-    nlh_avancement: str | None = None
+    nlh_avancement: str | None = Field(default=None, max_length=20_000)
     nlh_pct: int | None = Field(default=None, ge=0, le=100)
-    coucher: str | None = None
-    lever: str | None = None
+    coucher: str | None = Field(default=None, max_length=500)
+    lever: str | None = Field(default=None, max_length=500)
     sans_sport: bool | None = None  # « pas de sport aujourd'hui » (jour de repos déclaré)
     seances: list[SeanceIn] | None = None  # None = garder les séances déjà saisies
 
@@ -98,11 +100,13 @@ class ObjectifIn(BaseModel):
     """
 
     titre: str = Field(min_length=1, max_length=200)
-    domaine: str
-    date_cible: str | None = None
+    domaine: str = Field(max_length=500)
+    date_cible: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=2000)
 
-    mesure: str | None = None  # objectif mesuré automatiquement (voir services.mesures)
+    mesure: str | None = Field(
+        default=None, max_length=500
+    )  # objectif mesuré automatiquement (voir services.mesures)
     cible: float | None = None
 
 
@@ -110,18 +114,20 @@ class ObjectifMaj(BaseModel):
     """Modification partielle : seuls les champs envoyés sont pris en compte (`exclude_unset`)."""
 
     titre: str | None = Field(default=None, min_length=1, max_length=200)
-    domaine: str | None = None
-    date_cible: str | None = None
+    domaine: str | None = Field(default=None, max_length=500)
+    date_cible: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=2000)
-    statut: str | None = None
+    statut: str | None = Field(default=None, max_length=500)
 
-    mesure: str | None = None  # objectif mesuré automatiquement (voir services.mesures)
+    mesure: str | None = Field(
+        default=None, max_length=500
+    )  # objectif mesuré automatiquement (voir services.mesures)
     cible: float | None = None
 
 
 class TacheIn(BaseModel):
     titre: str = Field(min_length=1, max_length=200)
-    date_echeance: str | None = None
+    date_echeance: str | None = Field(default=None, max_length=500)
 
 
 class TacheMaj(BaseModel):
@@ -129,13 +135,13 @@ class TacheMaj(BaseModel):
     et/ou change l'échéance (« Reporter » ; null l'enlève). Seuls les champs envoyés comptent."""
 
     fait: bool | None = None
-    date_echeance: str | None = None
+    date_echeance: str | None = Field(default=None, max_length=500)
 
 
 class DemarrageIn(BaseModel):
     """Démarrage du chrono : domaine et objectif liés sont facultatifs."""
 
-    domaine: str | None = None
+    domaine: str | None = Field(default=None, max_length=500)
     objectif_id: int | None = None
 
 
@@ -147,14 +153,14 @@ class MinuteurIn(BaseModel):
     travail_min: int = 25
     pause_min: int = 5
     pause_longue: bool = False
-    domaine: str | None = None
+    domaine: str | None = Field(default=None, max_length=500)
     objectif_id: int | None = None
 
 
 class SeanceAjout(SeanceIn):
     """Ajout rapide d'une séance ; `date` absente = aujourd'hui (fuseau configuré)."""
 
-    date: str | None = None
+    date: str | None = Field(default=None, max_length=500)
 
 
 class NlhJour(BaseModel):
@@ -171,7 +177,7 @@ class ProjetIn(BaseModel):
 
 
 class StatutProjet(BaseModel):
-    statut: str
+    statut: str = Field(max_length=500)
 
 
 class Libelle(BaseModel):
@@ -194,7 +200,7 @@ class LienMaj(BaseModel):
 
 class NoteIn(BaseModel):
     texte: str = Field(min_length=1, max_length=4000)
-    date: str | None = None
+    date: str | None = Field(default=None, max_length=500)
 
 
 class ProgrammeIn(BaseModel):
@@ -202,9 +208,9 @@ class ProgrammeIn(BaseModel):
     organisme: str | None = Field(default=None, max_length=200)
     pays: str | None = Field(default=None, max_length=100)
     url: str | None = Field(default=None, max_length=2000)
-    statut: str | None = None
-    ouverture: str | None = None
-    date_limite: str | None = None
+    statut: str | None = Field(default=None, max_length=500)
+    ouverture: str | None = Field(default=None, max_length=500)
+    date_limite: str | None = Field(default=None, max_length=500)
     financement: str | None = Field(default=None, max_length=500)
     langue: str | None = Field(default=None, max_length=100)
     conditions: str | None = Field(default=None, max_length=2000)
@@ -214,13 +220,13 @@ class ProgrammeIn(BaseModel):
 class EtapeIn(BaseModel):
     titre: str = Field(min_length=1, max_length=200)
     programme_id: int | None = None
-    echeance: str | None = None
+    echeance: str | None = Field(default=None, max_length=500)
 
 
 class LienPiloteIn(BaseModel):
     titre: str = Field(min_length=1, max_length=200)
     url: str | None = Field(default=None, max_length=2000)
-    categorie: str = "Autre"
+    categorie: str = Field(default="Autre", max_length=500)
     notes: str | None = Field(default=None, max_length=2000)
 
 
@@ -236,9 +242,9 @@ class CoursMaj(BaseModel):
 
 
 class TravailIn(BaseModel):
-    genre: str
+    genre: str = Field(max_length=500)
     titre: str = Field(min_length=1, max_length=200)
-    date_echeance: str
+    date_echeance: str = Field(max_length=500)
     cours_id: int | None = None
 
 
@@ -252,7 +258,7 @@ class DepenseIn(BaseModel):
     pour de l'argent, la conversion « 12,50 » → 1250 est faite côté interface.
     """
 
-    date: str | None = None
+    date: str | None = Field(default=None, max_length=500)
     montant_centimes: int
     categorie_id: int
     libelle: str | None = Field(default=None, max_length=200)
@@ -279,9 +285,9 @@ class AjoutConcentration(BaseModel):
     """Temps de concentration fait sans le chrono ; bornes vérifiées par le service."""
 
     minutes: int
-    domaine: str | None = None
-    date: str | None = None  # AAAA-MM-JJ ; aujourd'hui par défaut
-    # Heure de début réelle (séance hors ligne, minuteur Scriptable) : fixe le jour, et un renvoi
+    domaine: str | None = Field(default=None, max_length=500)
+    date: str | None = Field(default=None, max_length=500)  # AAAA-MM-JJ ; aujourd'hui par défaut
+    # Heure de début réelle (séance hors ligne) : fixe le jour, et un renvoi
     # de la même séance est ignoré.
     debut: dt.datetime | None = None
 
@@ -428,8 +434,10 @@ def discuter(question: QuestionIn, taches_de_fond: BackgroundTasks) -> dict:
                 msgs = _messages(jour)  # un rendez-vous ou une tâche change les relances
             resultat = {"niveau": 2, **r, "actions": comptes}
         except ia.IAIndisponible as exc:
+            # Pas de liste de relances ici : elle n'a rien à voir avec la demande (hors sujet).
             resultat["reponse"] = (
-                f"Claude ne répond pas ({exc}). {compagnon.repondre(question.message, msgs)}"
+                f"Claude ne répond pas ({exc}). Ta demande n'a pas été faite : réessaie dans un "
+                "moment, ou fais-la à la main."
             )
     else:
         resultat["reponse"] = compagnon.repondre(question.message, msgs)
@@ -652,7 +660,7 @@ def action_minuteur(action: str) -> dict:
 
 
 class EcranOuvrirIn(BaseModel):
-    page: str
+    page: str = Field(max_length=500)
 
 
 @router.post("/ecran/ouvrir")
@@ -671,16 +679,16 @@ def ecran_ouvrir(saisie: EcranOuvrirIn) -> dict:
 
 
 class SemaineIn(BaseModel):
-    mode: str | None = None
+    mode: str | None = Field(default=None, max_length=500)
     priorites: list[str | None] | None = None
     faits: list[bool] | None = None
 
 
 class PilotestIn(BaseModel):
-    date: str
+    date: str = Field(max_length=500)
     duree_min: int | None = None
     score: float | None = None
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=20_000)
 
 
 def _semaine(action, *args):
@@ -1052,6 +1060,21 @@ def _savoirs(action, *args):
         raise HTTPException(422, str(exc)) from exc
 
 
+# ─── Échanges : pochettes de révision ────────────────────────────────
+
+
+@router.get("/echanges")
+def echanges() -> dict:
+    """Pochettes rassemblées par Jarvis (src/services/pochettes.py), la plus récente d'abord."""
+    return pochettes_svc.liste()
+
+
+@router.delete("/echanges/pochettes/{pochette_id}")
+def supprimer_pochette(pochette_id: int) -> dict:
+    """Supprime une pochette : seulement la liste de liens, jamais les fichiers."""
+    return {"supprimee": _ou_404(pochettes_svc.supprimer(pochette_id) or None, "Pochette")}
+
+
 @router.get("/savoirs")
 def savoirs(
     racine: int | None = Query(default=None, ge=0),
@@ -1335,27 +1358,49 @@ def cocher_todo(todo_id: int, saisie: TacheMaj) -> dict:
 
 @router.get("/dictee")
 def etat_dictee() -> dict:
-    """Disponibilité de la dictée ; lance aussi le chargement du modèle en tâche de fond."""
-    dictee_svc.prechauffer()
+    """Disponibilité de la dictée. Ne charge pas le modèle : ouvrir l'app ne doit pas occuper le
+    PC ; il se charge à la première dictée."""
     return {"disponible": dictee_svc.disponible(), "pret": dictee_svc.pret()}
 
 
 @router.post("/dictee")
-async def dicter(request: Request) -> dict:
-    """Transcrit l'audio envoyé tel quel dans le corps (type `audio/*`).
+async def dicter(
+    request: Request,
+    note: str | None = Query(default=None, max_length=10),
+    source: Literal["pc", "telephone", "tablette"] = "pc",
+) -> dict:
+    """Transcrit l'audio envoyé tel quel dans le corps (type `audio/*`) : {"texte": …}.
+
+    Avec `note` (AAAA-MM-JJ ou `aujourdhui`), le texte est aussi ajouté à la note de ce jour, côté
+    serveur : la réponse est alors l'état du jour, comme POST /cerveau/notes, plus `dictee` (le
+    texte transcrit) ; rien entendu : {"texte": ""} et la note est inchangée. L'audio est gardé
+    sur le PC avant la transcription, et celle-ci va au bout même si le navigateur abandonne.
 
     503 si la dictée est coupée ou Whisper absent, 422 si l'audio est vide, trop gros ou illisible.
     """
-    if int(request.headers.get("content-length") or 0) > dictee_svc.TAILLE_MAX:
-        raise HTTPException(422, "Enregistrement trop long.")
-    audio = await request.body()
+    jour = None if note is None else _jour(None if note == "aujourdhui" else note).isoformat()
+    audio = await lire_audio(request)
+
+    def dans_la_note(texte: str) -> dict:
+        try:
+            with db_session() as conn:
+                note_svc.ajouter(conn, jour, texte, source)
+        except note_svc.NoteInvalide as exc:
+            raise dictee_svc.DicteeImpossible(str(exc)) from exc
+        tri = note_svc.trier(jour)
+        with db_session() as conn:
+            return {**note_svc.etat_jour(conn, jour), "tri": tri}
+
     try:
-        texte = await run_in_threadpool(dictee_svc.transcrire, audio)
+        travail = dictee_svc.lancer(
+            audio, request.headers.get("content-type", ""), dans_la_note if jour else None
+        )
+        # `shield` : si le navigateur coupe, la transcription et l'ajout à la note continuent.
+        return await asyncio.shield(asyncio.wrap_future(travail))
     except dictee_svc.DicteeIndisponible as exc:
         raise HTTPException(503, str(exc)) from exc
     except dictee_svc.DicteeImpossible as exc:
         raise HTTPException(422, str(exc)) from exc
-    return {"texte": texte}
 
 
 # ─── Journal des logs (lecture seule) et erreurs du navigateur ───────

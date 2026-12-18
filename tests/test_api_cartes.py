@@ -186,7 +186,7 @@ def test_todo_nlh_importee_et_cochable(client):
 
 
 def test_seance_avec_heure_de_debut_renvoyee_deux_fois(client):
-    """Minuteur Scriptable ou page hors ligne : la vraie heure compte, un renvoi est ignoré."""
+    """Page hors ligne : la vraie heure compte, un renvoi est ignoré."""
     seance = {"minutes": 25, "domaine": "ecole", "debut": "2026-12-10T15:01:37"}
     r = client.post("/api/v1/concentration/ajouter", headers=H, json=seance)
     assert r.status_code == 201 and r.json()["deja"] is False

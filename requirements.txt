@@ -4,11 +4,11 @@
 #
 #    pip-compile --output-file=requirements.txt --strip-extras requirements.in
 #
-annotated-doc==0.0.5
+annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
     # via pydantic
-anyio==4.15.1
+anyio==4.16.0
     # via
     #   fastapi
     #   httpx2
@@ -19,21 +19,21 @@ av==18.1.1
     #   faster-whisper
 certifi==2026.11.20
     # via requests
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via requests
-click==8.5.0
+click==8.5.1
     # via
     #   huggingface-hub
     #   uvicorn
-ctranslate2==4.9.2
+ctranslate2==4.9.3
     # via faster-whisper
-fastapi==0.165.2
+fastapi==0.168.1
     # via -r requirements.in
 faster-whisper==1.2.1
     # via -r requirements.in
-filelock==4.4.2
+filelock==4.6.1
     # via huggingface-hub
-flatbuffers==25.12.19
+flatbuffers==26.12.11
     # via onnxruntime
 fsspec==2026.9.0
     # via huggingface-hub
@@ -47,11 +47,11 @@ httpcore2==2.18.1
     # via httpx2
 httpx2==2.18.1
     # via huggingface-hub
-huggingface-hub==2.6.0
+huggingface-hub==2.7.0
     # via
     #   faster-whisper
     #   tokenizers
-idna==3.20
+idna==3.22
     # via
     #   anyio
     #   httpx2
@@ -62,7 +62,7 @@ numpy==2.5.5
     #   onnxruntime
 onnxruntime==1.32.0
     # via faster-whisper
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.1
     # via fastapi
 packaging==26.4
     # via
@@ -70,17 +70,17 @@ packaging==26.4
     #   onnxruntime
 protobuf==7.37.0
     # via onnxruntime
-pydantic==2.14.3
+pydantic==2.14.4
     # via fastapi
-pydantic-core==2.50.4
+pydantic-core==2.50.5
     # via pydantic
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   ctranslate2
     #   huggingface-hub
 requests==2.34.2
     # via -r requirements.in
-starlette==1.7.0
+starlette==1.10.0
     # via fastapi
 tokenizers==0.23.3
     # via faster-whisper
@@ -96,18 +96,16 @@ typing-extensions==4.16.0
     # via
     #   anyio
     #   fastapi
-    #   httpx2
     #   huggingface-hub
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core
-    #   starlette
     #   typing-inspection
 typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
-urllib3==2.8.0
+urllib3==2.8.1
     # via requests
-uvicorn==0.55.0
+uvicorn==0.57.0
     # via -r requirements.in

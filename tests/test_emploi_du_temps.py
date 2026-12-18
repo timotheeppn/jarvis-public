@@ -67,3 +67,23 @@ def test_le_planificateur_evite_les_cours(tmp_path, monkeypatch, conn):
     lundi = dt.date(2026, 12, 7)
     plan = pl.planifier(conn, lundi, dt.datetime(2026, 12, 7, 7, 0), edt.evenements_du_jour(lundi))
     assert [(c["debut"], c["fin"]) for c in plan] == [("10:10", "11:10")]
+
+
+def test_seances_modifiees_appliquees_a_la_lecture():
+    lundi = dt.date(2026, 12, 7)
+    cours = [{"uid": "a", "titre": "AI09", "lieu": "FA106", "journee": False,
+              "debut": "2026-12-07T08:00", "fin": "2026-12-07T10:00", "origine": "2026-12-07 08:00"}]  # fmt: skip
+    vers_mardi = {"uid": "a", "date_origine": "2026-12-07", "debut_origine": "08:00", "titre": "AI09",
+                  "annule": 0, "date": "2026-12-08", "debut": "10:00", "fin": "12:00", "lieu": "FA200"}  # fmt: skip
+    assert edt.appliquer(cours, lundi, [vers_mardi]) == []  # parti du lundi
+    (mardi,) = edt.appliquer([], lundi + dt.timedelta(days=1), [vers_mardi])  # arrivé le mardi
+    assert (mardi["debut"], mardi["fin"], mardi["lieu"]) == (
+        "2026-12-08T10:00",
+        "2026-12-08T12:00",
+        "FA200",
+    )
+    assert mardi["origine"] == "2026-12-07 08:00"
+    annule = {**vers_mardi, "annule": 1, "date": None}
+    assert edt.appliquer(cours, lundi, [annule]) == []
+    autre = {**vers_mardi, "uid": "b"}  # une autre séance : celle-ci reste
+    assert edt.appliquer(cours, lundi, [autre]) == cours

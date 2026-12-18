@@ -4,6 +4,58 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Ajouté (Échanges : pochettes de révision)
+- **« Regroupe-moi tout sur AI05, je veux réviser »** : Jarvis crée une pochette avec les fichiers de cours de la matière (toutes années confondues, et ceux qui parlent du sujet), les notes Obsidian de la matière et ses échéances ouvertes (action de discussion `regrouper`). Claude connaît la liste des matières de tes fichiers de cours. Une pochette du même titre refaite le même jour remplace l'ancienne, et rien n'est créé si rien n'est trouvé.
+- **Vue Pochettes de la Base de connaissance** (la page Cours s'appelle maintenant Base de connaissance) : les pochettes, de la plus récente à la plus ancienne. Chaque fichier ouvre sa fiche ou se télécharge (PC, iPhone, iPad), chaque note s'ouvre dans Obsidian. Supprimer une pochette ne touche jamais aux fichiers.
+
+### Ajouté (Mails → agenda, emploi du temps et tâches)
+- **Les mails mettent à jour l'agenda et l'emploi du temps** : un rendez-vous déplacé ou annulé, un cours déplacé, annulé, changé de salle ou finalement maintenu sont appliqués dans Jarvis, avec une notification. Le plan des jours touchés est refait tout seul, y compris quand un mail ajoute un rendez-vous.
+- **Les mails créent des tâches** : paiement refusé ou impayé (« Régulariser le paiement Free Mobile »), document demandé par la CAF ou la CPAM (« Fournir l'attestation de loyer à la CAF »), avec l'échéance du mail ; une relance ne fait pas de doublon. Ces relances sont lues même quand elles arrivent comme un envoi en nombre.
+- **Cours modifiables depuis la discussion** (« le TD d'AI05 passe en FB110 », « le cours de lundi est annulé », « remets-le ») : nouvelle action `modifier_cours`. Claude voit les rendez-vous et les cours des 14 prochains jours.
+
+### Corrigé (Discussion)
+- **Jarvis modifie les tâches qu'il vient de créer** : « fais-le pour demain », « reporte ça à lundi », « c'est fait », « supprime-la » changent l'échéance, cochent ou suppriment la tâche (nouvelle action `modifier_tache`, Claude voit le numéro de chaque tâche). Une suite courte compte comme la demande en cours, au lieu d'être ignorée. Ce qui n'a pas pu être fait s'affiche avec ✗ au lieu de rester silencieux.
+- **Déplacer ou annuler un rendez-vous depuis la discussion** (« décale mon rdv à 17 h ») : même durée qu'avant, plan des jours concernés refait, agenda de l'iPhone mis à jour à la synchronisation suivante.
+- **Jarvis se connaît** : il sait quelle version tourne, ses derniers changements, la version de sa base et le plan de son dernier audit (« quelle est ta version ? », « quel lot reste-t-il ? »).
+- **Demande perdue en route** : le chat dit qu'elle n'est pas arrivée et la remet dans la saisie, au lieu de « Je n'arrive pas à joindre l'API ».
+- **Réponse quand Claude ne répond pas** : Jarvis dit que la demande n'a pas été faite, au lieu d'ajouter la liste des relances, qui n'avait rien à voir. Demander « un résumé pour Claude Code » donne ce qui a été demandé, fait et raté, sans parler d'API ni de droits.
+
+### Ajouté (Mails)
+- **Gmail alimente Jarvis** (`docs/mails.md`) : les invitations et les mails qui fixent un rendez-vous l'ajoutent dans l'agenda (Claude lit les mails qui en parlent), avec une notification qui permet de l'annuler. Les convocations aux examens et les annonces d'examen des enseignants ajoutent les examens sur la page École (UV, heure, salle). Les mails de GitHub et de healthchecks.io deviennent aussi des notifications. Plusieurs boîtes Gmail possibles. Lecture seule : rien ne change dans Gmail.
+- **Notifications sur l'iPhone** : widget et script Scriptable (`scripts/scriptable/jarvis-notifications.js`).
+
+### Ajouté (Fiabilité, lot 2 de l'audit)
+- **Sonde toutes les 5 minutes** (`scripts/sonde.sh`, timer `jarvis-sonde`) : si Jarvis ne répond plus, elle le relance toute seule ; elle vérifie aussi que les disques sont montés et pas pleins, et prévient healthchecks.io (`JARVIS_HEALTHCHECKS_URL`), qui envoie le mail.
+- **Textes limités** : chaque texte envoyé à l'API a une longueur maximale (20 000 caractères pour les notes, 500 pour le reste), et l'audio de la dictée est lu par morceaux, coupé au-delà de 20 Mo même sans `Content-Length`.
+- **Python 3.14 partout** (`.python-version`, comme le serveur et le Zenbook) ; dépendances figées régénérées.
+
+### Ajouté (README)
+- **Captures d'écran** de l'accueil (ordinateur et iPhone, thèmes sombre ambre et clair lavande), refaites avec des données factices par `npx playwright test -c playwright.captures.config.ts`.
+
+### Retiré (ménage)
+- **Scripts Scriptable iOS** (widget des tâches du jour et minuteur Pomodoro) et leur doc : plus utilisés, la PWA fait les deux.
+- **Reprise des anciens noms DynaStasis** dans `mettre-a-jour.sh` : la migration est faite partout.
+- **Restes de Syncthing** (`db/.stignore`, ligne du `.gitignore`) : la base n'est plus synchronisée entre machines.
+
+### Ajouté (Fiabilité, audit du 14 décembre)
+- **Sauvegarde du soir plus complète** : en plus de la base, une archive des fichiers que la base ne contient pas (méthode, plans de révision, réglages et secrets, agendas Radicale), et une copie des deux sur un 2e disque (`JARVIS_SAUVEGARDES_COPIE`, par exemple le SSD).
+- **Mise à jour sans longue coupure et avec retour arrière** : l'interface se construit pendant que Jarvis tourne encore ; si quelque chose échoue après l'arrêt, ou si Jarvis ne répond pas à la relance, `mettre-a-jour.sh` revient tout seul à la version et à la base d'avant.
+- **`scripts/verifier.sh`** : les contrôles de la CI en local, lancés avant chaque push par `.githooks/pre-push`.
+- `.gitignore` : `secrets.env` et les fichiers de base, où qu'ils soient.
+- Audit cyber, dev et fiabilité : `docs/AUDIT-2026-12-14.md`.
+
+### Changé (CI)
+- **Les tests GitHub tournent sur le Zenbook** (runner auto-hébergé, label `jarvis-zenbook`) au lieu des serveurs de GitHub : gratuits et illimités, mais seulement quand le Zenbook est allumé. Voir « CI sur le Zenbook » dans `docs/installation.md`.
+
+### Ajouté (Dictée)
+- **Un PC plus puissant peut transcrire à la place du petit serveur** : avec `DICTEE_DISTANT` (adresse du service `src/api/dictee_distante.py`, lancé par exemple sur le Zenbook avec `large-v3-turbo`) et le même `DICTEE_JETON` des deux côtés, Jarvis lui envoie l'audio. S'il est éteint ou ne répond pas en 3 s, la dictée se fait sur place avec le modèle local, comme avant.
+- **Whisper quitte la mémoire après 5 minutes sans dictée** (réglage `DICTEE_LIBERER_APRES`, `0` pour le garder) : environ 300 Mo rendus au petit PC entre deux dictées ; la suivante recharge le modèle en quelques secondes. `DICTEE_COEURS` règle le nombre de cœurs de calcul (1 par défaut).
+
+### Corrigé (Dictée)
+- **Une dictée dans la note du jour est enregistrée par le PC lui-même** (`POST /api/v1/dictee?note=…`) : elle arrive dans la note même si l'app est fermée ou le téléphone en veille pendant la transcription. Avant, le texte revenait dans le champ et se perdait s'il n'était pas ajouté à la main.
+- **Rien ne se perd** : chaque enregistrement est gardé sur le PC avant d'être transcrit, avec son texte, pendant 30 jours (`dictees/` à côté de la base, réglage `JARVIS_DICTEES`).
+- **L'API reste disponible pendant une dictée** : ouvrir l'app ne charge plus Whisper (500 Mo, qui bloquaient l'API du petit PC au lancement, d'où « Jarvis démarre… ») ; il se charge à la première dictée, calcule sur un seul cœur, et le modèle par défaut devient `base` (plus léger ; `DICTEE_MODELE=small` pour revenir au précédent).
+
 ### Ajouté (Galaxie des cours)
 - **Cours : vue Galaxie** (`/cours?vue=galaxie`, bascule « Dossiers | Galaxie ») : tes périodes, matières et notions en graphe. Une notion commune relie les matières qui en parlent, et la même matière est reliée d'une année à l'autre (Maths en PT ↔ Mathématiques en PCSI). Zoom à la molette ou en pinçant, recherche, panneau de détail qui mène à la liste ou à la fiche du fichier ; les fichiers récents de chaque matière s'affichent d'une touche. Moteur repris du web-graph de second-brain (MIT, voir `NOTICE`).
 

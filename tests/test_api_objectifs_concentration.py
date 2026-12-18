@@ -453,3 +453,33 @@ def test_tache_reporter_et_enlever_echeance(client):
         ).status_code
         == 422
     )
+
+
+def test_minuteur_interroge_par_plusieurs_ecrans_a_la_fois(client, horloge, monkeypatch):
+    """Fin de séance vue au même instant par le PC, l'iPhone et l'iPad : comptée une seule fois."""
+    import threading
+    import time
+
+    from src.services import concentration as conc_svc
+    from src.services import minuteur as minuteur_svc
+
+    horloge["t"] = dt.datetime(2026, 12, 10, 9, 0, 0)
+    assert _m(client, "demarrer", travail_min=25, pause_min=5).status_code == 200
+    arreter = conc_svc.arreter
+
+    def arreter_lentement(maintenant):  # élargit la fenêtre où deux lectures se croisaient
+        time.sleep(0.05)
+        return arreter(maintenant)
+
+    monkeypatch.setattr(conc_svc, "arreter", arreter_lentement)
+    fin = dt.datetime(2026, 12, 10, 9, 26, 0)
+    fils = [threading.Thread(target=minuteur_svc.avancer, args=(fin,)) for _ in range(6)]
+    for f in fils:
+        f.start()
+    for f in fils:
+        f.join()
+
+    horloge["t"] = fin
+    m = _m(client).json()["minuteur"]
+    assert m["phase"] == "pause" and m["cycles"] == 1
+    assert journal_svc.lire("2026-12-10")["focus_min"] == 25

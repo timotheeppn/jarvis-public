@@ -151,3 +151,15 @@ def test_pesees_datees_y_compris_2025(client):
         client.put("/api/v1/sport/poids/2026-12-11", headers=H, json={"poids_kg": 70}).status_code
         == 422
     )
+
+
+def test_textes_trop_longs_refuses(client):
+    """Chaque texte de l'API a une longueur maximale : 422, rien n'est écrit."""
+    r = client.put("/api/v1/journal/2026-12-10", headers=H, json={"notions": "x" * 20_001})
+    assert r.status_code == 422
+    assert (
+        client.put(
+            "/api/v1/journal/2026-12-10", headers=H, json={"notions": "x" * 20_000}
+        ).status_code
+        == 200
+    )

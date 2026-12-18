@@ -3,6 +3,8 @@
 import { LoaderCircle, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { appareil } from "@/lib/appareil";
+import type { EtatNote } from "@/lib/cerveau";
 import { appel, ErreurApi } from "@/lib/client";
 
 type Etat = "inactif" | "ecoute" | "transcription";
@@ -15,11 +17,26 @@ const formatAudio = () =>
 
 /**
  * Bouton micro : un appui lance l'enregistrement, un second l'arrête ; l'audio part au PC, où
- * Whisper le transcrit (src/services/dictee.py), et le texte est remis au champ par `onTexte`
- * pour être relu avant envoi. Caché si la dictée est coupée côté serveur ou si le navigateur ne
- * sait pas enregistrer (le micro exige HTTPS, sauf sur localhost).
+ * Whisper le transcrit (src/services/dictee.py), et le texte est remis par `onTexte`.
+ *
+ * Avec `note`, le PC ajoute lui-même le texte à la note de ce jour : la dictée est enregistrée
+ * même si l'app est fermée ou le téléphone mis en veille pendant le calcul ; `note.onEtat`
+ * reçoit l'état du jour renvoyé par l'API (au lieu de `onTexte`).
+ *
+ * Caché si la dictée est coupée côté serveur ou si le navigateur ne sait pas enregistrer (le
+ * micro exige HTTPS, sauf sur localhost).
  */
-export default function BoutonDictee({ onTexte, onErreur }: { onTexte: (texte: string) => void; onErreur?: (message: string) => void }) {
+export type EtatDicte = EtatNote & { dictee: string; tri?: string };
+
+export default function BoutonDictee({
+  onTexte,
+  onErreur,
+  note,
+}: {
+  onTexte?: (texte: string) => void;
+  onErreur?: (message: string) => void;
+  note?: { date: string; onEtat: (etat: EtatDicte) => void };
+}) {
   const [disponible, setDisponible] = useState(false);
   const [etat, setEtat] = useState<Etat>("inactif");
   const enregistreur = useRef<MediaRecorder | null>(null);
@@ -27,7 +44,6 @@ export default function BoutonDictee({ onTexte, onErreur }: { onTexte: (texte: s
 
   useEffect(() => {
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
-    // Cette lecture lance aussi le chargement du modèle sur le PC, avant la première phrase.
     appel<{ disponible: boolean }>("dictee")
       .then((r) => setDisponible(r.disponible))
       .catch(() => setDisponible(false));
@@ -61,12 +77,14 @@ export default function BoutonDictee({ onTexte, onErreur }: { onTexte: (texte: s
       if (!audio.size) return setEtat("inactif");
       setEtat("transcription");
       try {
-        const { texte } = await appel<{ texte: string }>("dictee", {
+        const parametres = note ? `?${new URLSearchParams({ note: note.date, source: appareil() })}` : "";
+        const reponse = await appel<{ texte?: string } | EtatDicte>(`dictee${parametres}`, {
           method: "POST",
           body: audio,
           headers: { "Content-Type": audio.type.split(";")[0] },
         });
-        if (texte) onTexte(texte);
+        if ("dictee" in reponse) note?.onEtat(reponse);
+        else if (reponse.texte) onTexte?.(reponse.texte);
         else onErreur?.("Rien entendu. Réessaie en parlant plus près du micro.");
       } catch (e) {
         onErreur?.(e instanceof ErreurApi ? e.message : "Dictée impossible.");

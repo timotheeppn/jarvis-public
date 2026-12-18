@@ -553,9 +553,21 @@ export default function NoteDuJour({
             <Plus aria-hidden size={18} />{" "}
             {envoi ? (etat.ia ? "Claude trie ta note…" : "Ajout…") : "Ajouter"}
           </button>
-          {/* Dictée : le texte s'ajoute à la fin du brouillon, sur une nouvelle ligne. */}
+          {/* Dictée : le PC ajoute le texte directement à la note (rien ne se perd si l'app se
+              ferme pendant la transcription) ; le brouillon en cours n'est pas touché. */}
           <BoutonDictee
-            onTexte={(t) => setTexte((s) => (s.trim() ? `${s.trimEnd()}\n${t}` : t))}
+            note={{
+              date: etat.date,
+              onEtat: (suivant) => {
+                setErreur(null);
+                setEtat(suivant);
+                setInfo(
+                  suivant.tri === "echec"
+                    ? "Dictée ajoutée à la note. Claude n'a pas répondu : qualifie à la main ou redemande-lui."
+                    : "Dictée ajoutée à la note.",
+                );
+              },
+            }}
             onErreur={setErreur}
           />
         </div>

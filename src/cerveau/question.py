@@ -12,7 +12,7 @@ Ce que Claude reçoit (et rien d'autre : pas d'outil, pas d'accès au disque) :
   projets et cours en cours ;
 - les sections des notes Markdown du coffre Obsidian (dossier parent de `JARVIS_OBSIDIAN`) qui
   partagent le plus de mots avec la question, dans `BUDGET_COFFRE` ;
-- des extraits de ses fichiers de cours indexés (onglet Cours, `src/services/savoirs.py`) qui
+- des extraits de ses fichiers de cours indexés (page Base de connaissance, `src/services/savoirs.py`) qui
   contiennent les mots de la question, avec le nom du fichier.
 
 Claude (Haiku, rapide) répond en citant ses sources (« note du 8 déc. », « AI05 - Pile réseau »)
@@ -30,7 +30,8 @@ from pathlib import Path
 from src.cerveau import discussion, ia, resume
 from src.cerveau.analyse import sans_accents
 from src.core import methode
-from src.services import emploi_du_temps, savoirs
+from src.repositories import savoirs as savoirs_repo
+from src.services import savoirs, systeme
 
 MODELE = "haiku"
 DELAI_S = 60
@@ -60,7 +61,7 @@ Règles :
   (AI05 - Pile réseau). Mets aussi ces sources dans `sources`.
 - Le bloc <fichiers_de_cours> contient des extraits de ses fichiers de cours (PDF, TD, notes) :
   cite le nom du fichier (« TD3-integrales.pdf, PT/Maths ») pour qu'il le retrouve dans
-  l'onglet Cours.
+  la Base de connaissance.
 - Si le contexte ne contient pas la réponse, dis-le simplement (« Je ne vois rien là-dessus dans
   tes notes. ») et propose où l'écrire ; n'invente jamais un fait sur Tim.
 - Pour une question de cours générale, tu peux t'appuyer sur tes connaissances, en le signalant
@@ -74,6 +75,24 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
   connue, sinon "".
 - Tâche à faire (« rappelle-moi d'appeler le garage vendredi ») : type "tache", titre, date
   d'échéance AAAA-MM-JJ ou "", heures "".
+- Changer une tâche ouverte (« mets-la pour demain », « reporte ça à lundi », « c'est fait »,
+  « supprime-la ») : type "modifier_tache", id = son #id dans <etat> (sans le #), date = nouvelle
+  échéance AAAA-MM-JJ ; ou valeur "fait", "annule" ou "sans_date". Une action par tâche. Une
+  tâche que tu viens d'ajouter est dans <etat> : modifie-la, ne la recrée pas.
+- Déplacer ou annuler un rendez-vous (« décale mon rdv à 17h », « mon rdv de jeudi est
+  annulé ») : type "modifier_rdv", id = son #id dans <etat>, date AAAA-MM-JJ (la même s'il ne
+  change pas de jour), heure_debut et heure_fin HH:MM (heure_fin "" : même durée qu'avant) ;
+  ou valeur "annule" pour le supprimer. Le plan des jours concernés est refait tout seul.
+- Cours de l'emploi du temps déplacé, annulé ou changé de salle (« le cours d'AI09 de lundi est
+  annulé », « le TD passe à mardi 10 h en FA200 ») : type "modifier_cours", id = son [jour heure]
+  dans <etat> (sans les crochets), date et heures nouvelles (heure_fin "" : même durée), champ =
+  la nouvelle salle ou "" ; ou valeur "annule" ; ou valeur "retablir" pour remettre un cours
+  annulé ou déplacé comme prévu. Le plan des jours concernés est refait tout seul.
+- Rassembler une matière pour réviser (« regroupe-moi tout sur AI05 », « prépare-moi les maths
+  pour le partiel ») : type "regrouper", titre = le sujet tel qu'il le dit (« Révisions AI05 »,
+  « Intégrales »), valeur = la matière telle qu'elle s'écrit dans « Matières de ses fichiers de
+  cours » (<etat>). Jarvis crée une pochette (fichiers de cours de toutes les années, notes
+  Obsidian, échéances) dans Base de connaissance › Pochettes, d'où Tim télécharge tout.
 - Refaire le planning ou le plan d'un jour (« mets à jour le planning ») : type "replanifier",
   date AAAA-MM-JJ, titre "", heures "".
 - Valeur du journal (« note que je me suis levé à midi », « je pèse 72,4 ») : type "mesure",
@@ -84,12 +103,22 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
   "valider_note", date du jour de la note. Si Tim te demande de faire le travail de sa note,
   tu peux aussi lire la note du jour dans le contexte et créer toi-même les mesures, tâches et
   rendez-vous qu'elle contient, sans doublon avec ce qui est déjà dans le journal.
-- Champs inutiles : "" (titre, heures, champ, valeur).
+- Champs inutiles : "" (id, titre, heures, champ, valeur).
+- Ne dis jamais que tu ne peux pas faire une chose qu'une de ces actions fait. Si aucune action
+  ne le permet, dis-le en une phrase, précisément (« je ne peux pas déplacer un rendez-vous »).
 - Tu ne peux pas modifier le programme de Jarvis lui-même : si Tim signale un bug, corrige la
   donnée concernée par une action si c'est possible, et dis-lui de demander la correction du
-  programme à Claude Code.
-- Seulement pour la question actuelle : jamais pour une demande de la conversation précédente.
+  programme à Claude Code. S'il te demande un résumé ou un prompt pour Claude Code, écris-le à
+  partir de <conversation_precedente> : ce qu'il a demandé, ce que Jarvis a fait (lignes ✓/✗),
+  ce qui manque. Pas de suppositions sur une API, un accès ou des droits.
+- Actions seulement pour la question actuelle. Une suite courte qui complète la demande
+  précédente (« fais-le pour demain », « plutôt à 17 h », « les deux ») EST la question actuelle :
+  applique-la à ce qui vient d'être fait, sans refaire le reste.
 - Une simple question (« qu'est-ce que je fais demain ? ») ne déclenche aucune action.
+
+Toi-même : le bloc <jarvis> dit quelle version de Jarvis tourne (dernier commit), ses derniers
+changements, la version de sa base et le plan de son dernier audit (lots faits et restants).
+Sers-t'en pour « quelle est ta version ? », « qu'est-ce qui a changé ? », « quel lot reste-t-il ? ».
 
 Note du jour : dans `a_noter`, recopie ce que Tim te RACONTE de sa journée dans son message
 actuel (ce qu'il a fait, appris, décidé, ressenti, ses heures de lever ou de coucher, ce qu'il
@@ -110,6 +139,7 @@ SCHEMA = {
                 "type": "object",
                 "properties": {
                     "type": {"type": "string", "enum": list(discussion.TYPES)},
+                    "id": {"type": "string"},
                     "titre": {"type": "string"},
                     "date": {"type": "string"},
                     "heure_debut": {"type": "string"},
@@ -119,6 +149,7 @@ SCHEMA = {
                 },
                 "required": [
                     "type",
+                    "id",
                     "titre",
                     "date",
                     "heure_debut",
@@ -200,29 +231,19 @@ def etat_du_moment(conn: sqlite3.Connection, jour: dt.date) -> str:
     """Tâches ouvertes, rendez-vous à venir, plan du jour, objectifs, projets et cours."""
     lignes = [f"Aujourd'hui : {jour.isoformat()} ({_JOURS[jour.weekday()]})."]
     taches = conn.execute(
-        "SELECT titre, priorite, date_echeance, genre FROM taches WHERE statut IN ('todo', 'en_cours') "
+        "SELECT id, titre, priorite, date_echeance, genre FROM taches "
+        "WHERE statut IN ('todo', 'en_cours') "
         "ORDER BY date_echeance IS NULL, date_echeance, priorite LIMIT 60"
     ).fetchall()
     if taches:
-        lignes.append("Tâches ouvertes :")
+        lignes.append("Tâches ouvertes (#id pour les modifier) :")
         lignes += [
-            f"- P{t[1]} {t[0]}{f' (échéance {t[2][:10]})' if t[2] else ''}{f' [{t[3]}]' if t[3] else ''}"
+            f"- #{t[0]} P{t[2]} {t[1]}{f' (échéance {t[3][:10]})' if t[3] else ''}"
+            f"{f' [{t[4]}]' if t[4] else ''}"
             for t in taches
         ]
-    rdv = conn.execute(
-        "SELECT date, heure_debut, titre FROM rendez_vous WHERE date >= ? ORDER BY date, heure_debut LIMIT 20",
-        (jour.isoformat(),),
-    ).fetchall()
-    if rdv:
-        lignes.append("Rendez-vous à venir :")
-        lignes += [f"- {r[0]} {r[1] or 'journée'} : {r[2]}" for r in rdv]
+    lignes += discussion.agenda_modifiable(conn, jour)
     for j, nom in ((jour, "aujourd'hui"), (jour + dt.timedelta(days=1), "demain")):
-        cours = emploi_du_temps.evenements_du_jour(j)
-        if cours:
-            lignes.append(f"Emploi du temps {nom} ({j.isoformat()}) :")
-            for c in cours:
-                lieu = f" ({c['lieu']})" if c["lieu"] else ""
-                lignes.append(f"- {c['debut'][11:]}–{c['fin'][11:]} {c['titre']}{lieu}")
         plan = conn.execute(
             "SELECT debut, fin, titre FROM plan_creneaux WHERE date = ? AND statut = 'prevu' ORDER BY debut",
             (j.isoformat(),),
@@ -230,6 +251,11 @@ def etat_du_moment(conn: sqlite3.Connection, jour: dt.date) -> str:
         if plan:
             lignes.append(f"Plan {nom} (sessions placées par le planificateur) :")
             lignes += [f"- {p[0]}–{p[1]} {p[2]}" for p in plan]
+    if matieres := savoirs_repo.matieres(conn):
+        lignes.append(
+            "Matières de ses fichiers de cours (nombre de fichiers) : "
+            + ", ".join(f"{nom} ({n})" for _, nom, n in matieres)
+        )
     for titre, requete in (
         ("Objectifs", "SELECT titre FROM objectifs WHERE statut NOT IN ('abandonne', 'termine')"),
         ("Projets en cours", "SELECT titre FROM projets WHERE statut = 'en_cours'"),
@@ -300,7 +326,7 @@ def message(
     heure: str | None = None,
 ) -> str:
     etat = etat_du_moment(conn, jour) + (f"\nHeure actuelle : {heure}." if heure else "")
-    parties = ["<etat>", etat, "</etat>"]
+    parties = ["<etat>", etat, "</etat>", "<jarvis>", systeme.pour_claude(conn), "</jarvis>"]
     if methode_txt := methode.pour_claude():  # ses objectifs : la Boussole, ses atouts, son PAO
         parties.append(methode_txt)
     parties.append("<memoire_jarvis>")

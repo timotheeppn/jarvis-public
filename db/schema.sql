@@ -525,3 +525,58 @@ CREATE TRIGGER savoirs_fichiers_au AFTER UPDATE ON savoirs_fichiers BEGIN
     INSERT INTO savoirs_recherche(rowid, nom, chemin, texte)
     VALUES (new.id, new.nom, new.chemin, new.texte);
 END;
+
+-- Boîte Gmail (src/services/mails.py) : mails déjà traités, notifications de Jarvis (Scriptable).
+CREATE TABLE mails_traites (
+    message_id  TEXT PRIMARY KEY,                  -- en-tête Message-ID (ou empreinte du mail)
+    traite_le   TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE notifications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    source      TEXT NOT NULL,                     -- rdv, tache, ecole, github, healthchecks
+    titre       TEXT NOT NULL,
+    texte       TEXT,
+    lien        TEXT,
+    rdv_id      INTEGER REFERENCES rendez_vous(id) ON DELETE SET NULL,
+    lue         INTEGER NOT NULL DEFAULT 0,
+    cree_le     TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX idx_notifications_lue ON notifications(lue, id);
+
+-- Cours de l'emploi du temps déplacés, annulés ou changés de salle (src/services/emploi_du_temps.py).
+-- Les fichiers .ics ne sont jamais réécrits : une ligne par séance touchée, appliquée à la lecture.
+-- Une séance se reconnaît à l'UID de son événement, au jour et à l'heure prévus par le fichier.
+CREATE TABLE cours_modifies (
+    id             INTEGER PRIMARY KEY,
+    uid            TEXT NOT NULL,
+    date_origine   TEXT NOT NULL,                  -- AAAA-MM-JJ prévu par le fichier
+    debut_origine  TEXT NOT NULL,                  -- HH:MM prévu par le fichier
+    titre          TEXT NOT NULL,                  -- « AI09 (Cours) », pour les comptes rendus
+    annule         INTEGER NOT NULL DEFAULT 0,
+    date           TEXT,                           -- nouveau jour, heures et salle (déplacé)
+    debut          TEXT,
+    fin            TEXT,
+    lieu           TEXT,
+    source         TEXT,                           -- « discussion » ou « mail de … »
+    cree_le        TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (uid, date_origine, debut_origine)
+);
+
+-- Pochettes de révision (src/services/pochettes.py), page Échanges.
+CREATE TABLE pochettes (
+    id          INTEGER PRIMARY KEY,
+    titre       TEXT NOT NULL,
+    matiere_cle TEXT,                              -- clé de matière des Savoirs (ai05, math…)
+    cree_le     TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE pochette_elements (
+    id          INTEGER PRIMARY KEY,
+    pochette_id INTEGER NOT NULL REFERENCES pochettes(id) ON DELETE CASCADE,
+    genre       TEXT NOT NULL CHECK (genre IN ('fichier', 'note', 'tache')),
+    ref         TEXT NOT NULL,                     -- id du fichier ou de la tâche, chemin de la note
+    titre       TEXT NOT NULL,
+    detail      TEXT                               -- dossier, échéance…
+);
+CREATE INDEX idx_pochette_elements ON pochette_elements(pochette_id);

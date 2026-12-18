@@ -97,7 +97,9 @@ export default function ChatJarvis({ suggestions }: { suggestions: MessageJarvis
       if (corps.messages) setRelances(corps.messages);
       if (corps.actions?.length) router.refresh(); // rendez-vous, tâche ou plan : les cartes se mettent à jour
     } catch {
-      ajouter({ de: "jarvis", texte: "Je n'arrive pas à joindre l'API. Elle est lancée ?" });
+      // Requête perdue en route (réseau, Safari mis en arrière-plan) : rien n'a été fait côté Jarvis.
+      ajouter({ de: "jarvis", texte: "Ta demande n'est pas arrivée jusqu'à Jarvis (réseau coupé ?), rien n'a été fait. Je l'ai remise dans la saisie : renvoie-la." });
+      setSaisie((s) => s || texte);
     } finally {
       setEnvoi(false);
     }

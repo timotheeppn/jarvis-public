@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 // Même condition que la variante hud: (Jarvis tient sur un écran) : PC et grand iPad en paysage.
 const GRAND_ECRAN = "(min-width: 80rem) and (min-height: 43rem)";
 const PAUSE_MS = 900; // après une bascule : on ignore l'inertie du pavé tactile ou de la molette
-// Vue d'où l'on a quitté l'accueil (le temps de l'onglet) : on y revient au retour d'une page.
+// Dernière vue affichée (le temps de l'onglet) : on y revient au retour d'une page. Jamais
+// effacée à la lecture : l'accueil peut être recréé pendant une navigation.
 const CLE_VUE = "jarvis:vue-accueil";
 
 /** Un élément sous `cible` peut-il encore défiler dans ce sens ? (liste du chat, tableau long…) */
@@ -23,8 +24,8 @@ function defileDedans(cible: EventTarget | null, dy: number, borne: Element) {
  * de bord (vue 2). Un geste vers le bas (molette, pavé tactile, glissé, Page suivante) bascule
  * d'un coup : le tableau monte par-dessus pendant que Jarvis recule ; vers le haut, l'inverse.
  * Jamais d'entre-deux : l'animation (globals.css, .deux-vues) va toujours au bout. La vue
- * cachée est `inert` (ni focus ni clic). Partir d'un lien de la vue 2 puis revenir à l'accueil
- * ramène à la vue 2, sans animation. Ailleurs, le tableau suit simplement Jarvis.
+ * cachée est `inert` (ni focus ni clic). Revenir à l'accueil ramène à la dernière vue
+ * affichée, sans animation. Ailleurs, le tableau suit simplement Jarvis.
  */
 export default function DeuxVues({ haut, bas }: { haut: ReactNode; bas: ReactNode }) {
   const [vue, setVue] = useState<1 | 2>(1);
@@ -45,12 +46,13 @@ export default function DeuxVues({ haut, bas }: { haut: ReactNode; bas: ReactNod
       pause.current = Date.now() + PAUSE_MS;
       vueRef.current = v;
       setVue(v);
+      sessionStorage.setItem(CLE_VUE, String(v));
       if (v === 2) zoneBas.current?.scrollTo({ top: 0 });
     };
     // Vers le bas sur Jarvis → tableau ; vers le haut en haut du tableau → Jarvis. Sinon, le
     // défilement normal (dans la discussion, dans un tableau plus haut que l'écran).
     const geste = (dy: number, cible: EventTarget | null) => {
-      if (!mq.matches || Math.abs(dy) < 4 || !zoneBas.current) return false;
+      if (!mq.matches || Math.abs(dy) < 4 || !zoneBas.current || document.querySelector("dialog[open]")) return false; // menu ouvert : on ne bascule pas
       const zone = vueRef.current === 1 ? zoneBas.current.previousElementSibling! : zoneBas.current;
       if (defileDedans(cible, dy, zone)) return false;
       if (dy > 0 && vueRef.current === 1) aller(2);
@@ -81,7 +83,6 @@ export default function DeuxVues({ haut, bas }: { haut: ReactNode; bas: ReactNod
       pause.current = 0;
       reprise = window.setTimeout(() => setInstantane(false), 50);
     }
-    sessionStorage.removeItem(CLE_VUE);
     mq.addEventListener("change", suivre);
     addEventListener("wheel", roue, { passive: false });
     addEventListener("touchstart", toucher, { passive: true });
@@ -102,10 +103,6 @@ export default function DeuxVues({ haut, bas }: { haut: ReactNode; bas: ReactNod
       className="deux-vues"
       data-vue={vue}
       data-instantane={instantane || undefined}
-      // Un lien suivi depuis l'une des vues : on la retient pour le retour à l'accueil.
-      onClickCapture={(e) => {
-        if ((e.target as Element).closest("a[href]")) sessionStorage.setItem(CLE_VUE, String(vueRef.current));
-      }}
     >
       <div className="deux-vues-haut" inert={actif && vue === 2}>
         {haut}

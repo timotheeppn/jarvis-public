@@ -756,6 +756,26 @@ test("le relais refuse les écritures d'un autre site et les hôtes inconnus", a
   expect((await request.get("/")).headers()["x-frame-options"]).toBe("DENY");
 });
 
+test("menu ouvert : la page derrière ne défile plus, et revient où elle était", async ({ page, isMobile }) => {
+  await page.goto("/journal");
+  await page.evaluate(() => window.scrollTo(0, 200));
+  const avant = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("Control+k");
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe("hidden");
+  if (!isMobile) {
+    // Molette sur le fond, hors du menu (pas de molette sur un téléphone émulé)
+    await page.mouse.move(10, 10);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(300);
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(avant);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  expect(await page.evaluate(() => window.scrollY)).toBe(avant);
+});
+
 test("accueil : passer au tableau de bord depuis Personnalisation, sans nébuleuse, puis revenir à Jarvis", async ({ page }, info) => {
   await page.goto("/personnalisation");
   await page.getByRole("radio", { name: "Tableau de bord" }).check();

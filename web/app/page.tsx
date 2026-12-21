@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import ApiAbsente from "@/components/ApiAbsente";
 import CoeurJarvis from "@/components/CoeurJarvis";
@@ -19,7 +19,6 @@ import { dateChoisie, formatDate } from "@/lib/dates";
 import { instantDe } from "@/lib/ecran";
 import { PAGES } from "@/lib/pages";
 import type {
-  AgendaEvenements,
   Aujourdhui,
   Bilan,
   CartesAccueil,
@@ -141,6 +140,24 @@ function DiapoObjectif({ o }: { o: Objectif }) {
   );
 }
 
+const ou = <T,>(chemin: string) => apiJarvis<T>(chemin).catch(() => null);
+const SANS_APERCUS = { finances: null, bilan: null, logs: null, semaine: null, pilote: null, systeme: null, cours: null };
+
+/** Les 8 grandes cartes avec leurs aperçus, lus à part (Système prend ~0,5 s) : l'accueil
+ * s'affiche sans les attendre, les cartes montrent leur résumé puis leur aperçu. */
+async function CartesBas() {
+  const [finances, bilan, logs, semaine, pilote, systeme, cours] = await Promise.all([
+    ou<TableauBudget>("finances"),
+    ou<Bilan>("bilan?periode=semaine"),
+    ou<JournalLogs>("logs?n=300"),
+    ou<EtatSemaine>("semaine"),
+    ou<TableauPilote>("pilote"),
+    ou<EtatSysteme>("systeme"),
+    ou<{ etat: EtatSavoirs }>("savoirs").then((t) => t?.etat ?? null),
+  ]);
+  return <CartesPages apercus={{ finances, bilan, logs, semaine, pilote, systeme, cours }} />;
+}
+
 type Props = { searchParams: Promise<{ date?: string }> };
 
 /**
@@ -170,26 +187,21 @@ export default async function PageAujourdhui({ searchParams }: Props) {
     // en bas, les 8 grandes cartes avec leurs aperçus. Pour un autre jour, l'accueil Jarvis seul.
     if (!choisie) {
       const seul = (await cookies()).get(COOKIE_ACCUEIL)?.value === "tableau";
-      // Aperçus des grandes cartes (vue du bas) : une page en erreur garde son résumé.
-      const ou = <T,>(chemin: string) => apiJarvis<T>(chemin).catch(() => null);
-      const demain = new Date(Date.parse(`${jour.date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
-      const [finances, bilan, logs, semaine, pilote, systeme, cours, taches, agenda, plan, minuteur] = await Promise.all([
-        ou<TableauBudget>("finances"),
-        ou<Bilan>("bilan?periode=semaine"),
-        ou<JournalLogs>("logs?n=300"),
-        ou<EtatSemaine>("semaine"),
-        ou<TableauPilote>("pilote"),
-        ou<EtatSysteme>("systeme"),
-        ou<{ etat: EtatSavoirs }>("savoirs").then((t) => t?.etat ?? null),
-        // Seulement pour le tableau de bord ; ce qui ne répond pas y manque, sans le bloquer
-        seul ? ou<{ taches: Tache[] }>("taches") : null,
-        seul ? ou<AgendaEvenements>(`agenda/evenements?debut=${jour.date}&fin=${demain}`) : null,
-        seul ? ou<PlanJour>(`plan?date=${jour.date}`) : null,
-        seul ? ou<ReponseMinuteur>("minuteur") : null,
-      ]);
-      const cartesBas = <CartesPages apercus={{ finances, bilan, logs, semaine, pilote, systeme, cours }} />;
+      const cartesBas = (
+        <Suspense fallback={<CartesPages apercus={SANS_APERCUS} />}>
+          <CartesBas />
+        </Suspense>
+      );
       if (seul) {
-        const lus = { taches, agenda, plan, minuteur, semaine, objectifs: liste, accueil: cartes };
+        // Tableau de bord : ce qui est rapide est lu ici ; l'agenda (~0,7 s) arrive juste après,
+        // lu par le navigateur (useJournee), pour ne pas retarder l'affichage.
+        const [taches, plan, minuteur, semaine] = await Promise.all([
+          ou<{ taches: Tache[] }>("taches"),
+          ou<PlanJour>(`plan?date=${jour.date}`),
+          ou<ReponseMinuteur>("minuteur"),
+          ou<EtatSemaine>("semaine"),
+        ]);
+        const lus = { taches, plan, minuteur, semaine, objectifs: liste, accueil: cartes };
         const donnees = Object.fromEntries(Object.entries(lus).filter(([, v]) => v !== null)) as Donnees;
         return (
           <DeuxVues

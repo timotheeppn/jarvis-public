@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Corrigé (navigation)
+- **Menu ouvert** : faire défiler ne fait plus bouger la page derrière (ni basculer l'accueil vers les grandes cartes) ; seule la liste du menu défile.
+- **Clics plus réactifs** : l'animation de changement de page dure 0,3 s au lieu de 0,55 s. L'accueil, et donc le retour « ← Aujourd'hui », n'attend plus les aperçus des grandes cartes ni l'agenda : ils arrivent juste après.
+
 ### Changé (accueil « Tableau de bord »)
 - **Le tableau de bord de l'accueil est refait dans l'esprit de la bande du ScreenPad** (Personnalisation → Accueil → Tableau de bord) : ce qui est prévu maintenant et la suite, l'outil de concentration avec l'orbe, toute la journée en ruban, les tâches du jour ou en retard à cocher ou reporter (avec « Annuler »), les échéances ou la semaine, et les six domaines en chiffres clés. Il se met à jour tout seul chaque minute. Le calendrier du mois et la liste des tâches sans date n'y sont plus : ils restent dans l'Agenda.
 

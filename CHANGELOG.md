@@ -4,6 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Ajouté (banque)
+- **Comptes bancaires en lecture seule** (page Finances, section Banque) par Enable Banking, agrégateur agréé gratuit pour un usage personnel : soldes et opérations lus deux fois par jour (ou *Relever*), jamais de virement. Chaque débit se classe dans une catégorie du budget ; un marchand classé une fois l'est ensuite tout seul. Mise en place : `docs/banque.md`.
+
 ### Corrigé (audit)
 - **Rappels de l'iPhone** : si une liste revient vide du serveur d'agenda alors que Jarvis y connaît au moins 3 rappels (Radicale réinstallé ou restauré), l'échange de cette liste est suspendu et noté dans les logs, au lieu d'annuler toutes les tâches d'un coup.
 - **Mails** : une seule relève à la fois. Le bouton « Relever » pendant la relève automatique répond « déjà en cours » au lieu de traiter les mêmes mails deux fois (tâches et notifications en double).
@@ -14,6 +17,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 - **Lighthouse (Google) à chaque PR** : performance, accessibilité et bonnes pratiques de l'accueil, du journal, des finances et de l'agenda, sur ordinateur ; 100 partout aujourd'hui, seuils à 90 pour la performance et 100 pour le reste (`web/e2e/lighthouse.spec.ts`).
 
 ### Corrigé (accessibilité)
+- Badge « Examen » des tâches : texte foncé sur le rouge en mode sombre (contraste AA ; il était blanc, illisible).
 - Calendrier des tâches : jours hors du mois lisibles (contraste suffisant), structure annoncée correctement aux lecteurs d'écran (groupe de boutons au lieu d'une grille incomplète).
 - Points des carrousels : zones de clic de 24 px (44 px au doigt) sans chevauchement.
 - Liens des domaines de l'accueil : leur nom pour les lecteurs d'écran reprend tout le texte affiché.

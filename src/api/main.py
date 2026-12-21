@@ -21,7 +21,7 @@ from src.api.notifications import router as notifications_router
 from src.cerveau import resume
 from src.core import logs
 from src.database.connection import db_session, latest_version
-from src.services import agenda, journee, mails, savoirs
+from src.services import agenda, banque, journee, mails, savoirs
 
 journal = logging.getLogger("jarvis.api")
 SEUIL_LENT_S = 1.0  # une requête plus longue est notée comme lente
@@ -61,7 +61,9 @@ async def lifespan(_: FastAPI):
     resume.demarrer()  # résumé de la semaine, le dimanche soir ; rien hors lanceur
     savoirs.demarrer()  # index des fichiers de cours, chaque nuit ; rien hors lanceur
     mails.demarrer()  # Gmail toutes les 10 min ; rien hors lanceur ni sans MAILS_*
+    banque.demarrer()  # comptes bancaires deux fois par jour ; rien hors lanceur ni sans BANQUE_*
     yield
+    banque.arreter()
     mails.arreter()
     savoirs.arreter()
     resume.arreter()

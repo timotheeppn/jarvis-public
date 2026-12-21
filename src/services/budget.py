@@ -1,6 +1,7 @@
 """Budget mensuel de Jarvis, en centimes entiers : plafonds par catégorie, dépenses, épargne.
 
-Aucune connexion bancaire : tout est saisi à la main. Aucun calcul en nombres à virgule.
+Dépenses saisies à la main, ou débits bancaires classés (src/services/banque.py). Aucun calcul en
+nombres à virgule.
 """
 
 from __future__ import annotations
@@ -114,18 +115,25 @@ def ajouter_depense(
         jour = dt.date.fromisoformat(date_depense).isoformat()
     except (TypeError, ValueError) as exc:
         raise BudgetInvalide(f"Date invalide : {date_depense!r} (format AAAA-MM-JJ).") from exc
-    montant = _montant(montant_centimes, "Montant")
     with db_session() as conn:
-        if not conn.execute(
-            "SELECT 1 FROM budget_categories WHERE id = ? AND actif = 1", (categorie_id,)
-        ).fetchone():
-            raise BudgetInvalide("Catégorie inconnue.")
-        cur = conn.execute(
-            "INSERT INTO budget_depenses (date_depense, montant_centimes, categorie_id, libelle) "
-            "VALUES (?, ?, ?, ?)",
-            (jour, montant, categorie_id, (libelle or "").strip() or None),
-        )
-        return int(cur.lastrowid)
+        return inserer_depense(conn, jour, montant_centimes, categorie_id, libelle)
+
+
+def inserer_depense(
+    conn, jour: str, montant_centimes: int, categorie_id: int, libelle: str | None
+) -> int:
+    """Insère une dépense dans la transaction en cours (saisie, ou débit bancaire classé)."""
+    montant = _montant(montant_centimes, "Montant")
+    if not conn.execute(
+        "SELECT 1 FROM budget_categories WHERE id = ? AND actif = 1", (categorie_id,)
+    ).fetchone():
+        raise BudgetInvalide("Catégorie inconnue.")
+    cur = conn.execute(
+        "INSERT INTO budget_depenses (date_depense, montant_centimes, categorie_id, libelle) "
+        "VALUES (?, ?, ?, ?)",
+        (jour, montant, categorie_id, (libelle or "").strip() or None),
+    )
+    return int(cur.lastrowid)
 
 
 def supprimer_depense(depense_id: int) -> bool:

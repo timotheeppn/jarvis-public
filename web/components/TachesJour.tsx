@@ -513,12 +513,14 @@ function LigneTache({ t, retard, finissante, masquerDate, cocher, reporter, supp
 const JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 
 const COULEUR_GENRE = { examen: "var(--alerte)", devoir: "#3f78b8" } as const; // devoir en bleu : distinct de l'accent des tâches
+// Texte du badge : blanc sur le bleu, --sur-alerte sur --alerte (foncé en mode sombre : contraste AA).
+const TEXTE_GENRE = { examen: "var(--sur-alerte)", devoir: "#ffffff" } as const;
 
 /** « Examen · AI03 » devant le titre d'un devoir ou d'un examen. */
 function BadgeEcole({ t }: { t: Tache }) {
   if (!t.genre) return null;
   return (
-    <span className="mr-1.5 inline-block rounded-md px-1.5 py-px align-[1px] text-[11px] font-bold text-white" style={{ background: COULEUR_GENRE[t.genre] }}>
+    <span className="mr-1.5 inline-block rounded-md px-1.5 py-px align-[1px] text-[11px] font-bold" style={{ background: COULEUR_GENRE[t.genre], color: TEXTE_GENRE[t.genre] }}>
       {t.genre === "examen" ? "Examen" : "Devoir"}
       {t.cours ? ` · ${t.cours}` : ""}
     </span>

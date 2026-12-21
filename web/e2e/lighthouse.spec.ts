@@ -37,9 +37,16 @@ test("Lighthouse : performance, accessibilité et bonnes pratiques", async ({ ba
       const notes = Object.entries(SEUILS).map(([cat, seuil]) => {
         const c = lhr.categories[cat];
         if ((c.score ?? 0) < seuil) {
+          // Audits ratés, avec les éléments en cause (sélecteurs) pour corriger sans relancer.
           const rates = c.auditRefs
             .filter((a) => a.weight > 0 && (lhr.audits[a.id].score ?? 1) < 0.9)
-            .map((a) => a.id)
+            .map((a) => {
+              const items = ((lhr.audits[a.id].details as { items?: { node?: { selector?: string } }[] } | undefined)?.items ?? [])
+                .map((i) => i.node?.selector)
+                .filter(Boolean)
+                .slice(0, 3);
+              return items.length ? `${a.id} : ${items.join(" | ")}` : a.id;
+            })
             .join(", ");
           defauts.push(`${chemin} · ${cat} ${Math.round((c.score ?? 0) * 100)} < ${seuil * 100} (${rates})`);
         }

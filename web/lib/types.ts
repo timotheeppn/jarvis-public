@@ -254,6 +254,13 @@ export type TableauBudget = {
   epargne_placee_centimes: number;
 };
 
+export type EtatBanque = {
+  configuree: boolean;
+  connexions: { id: number; banque: string; pays: string; valide_jusqua: string | null; releve_le: string | null; erreur: string | null }[];
+  comptes: { id: number; nom: string; iban_fin: string | null; devise: string; solde_centimes: number | null; solde_le: string | null; banque: string | null }[];
+  a_classer: { id: number; date_operation: string; montant_centimes: number; libelle: string; compte: string }[];
+};
+
 export type PointBilan = { date: string; focus_min: number; sport_min: number; sommeil_min: number | null; poids_kg: number | null };
 export type TotauxBilan = { focus_min: number; sport_min: number; jours_sport: number; sommeil_moy_min: number | null; poids_debut: number | null; poids_fin: number | null };
 export type Bilan = {

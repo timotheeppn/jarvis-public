@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from src.api.routes import commun
 from src.api.routes.commun import _jour
+from src.services import banque as banque_svc
 from src.services import budget as budget_svc
 
 router = APIRouter()
@@ -110,3 +111,86 @@ def regler_mois(mois: str, saisie: MoisIn) -> dict:
     """Enregistre les revenus et l'objectif d'épargne d'un mois (création ou mise à jour)."""
     _budget(budget_svc.regler_mois, mois, saisie.revenus_centimes, saisie.objectif_epargne_centimes)
     return _tableau_budget(mois)
+
+
+# ── Banque (Enable Banking, lecture seule) ────────────────────────────────────
+
+
+class ConnexionIn(BaseModel):
+    banque: str = Field(min_length=1, max_length=120)
+    pays: str = Field(default="FR", pattern=r"^[A-Z]{2}$")
+
+
+class RetourIn(BaseModel):
+    code: str = Field(min_length=1, max_length=2000)
+    etat: str = Field(min_length=1, max_length=200)
+
+
+class ClasserIn(BaseModel):
+    categorie_id: int
+
+
+def _banque(action, *args):
+    """Traduit les erreurs de la banque : 409 non configurée ou relève en cours, 502 refus de la
+    banque ou d'Enable Banking, 404 introuvable, 422 saisie."""
+    try:
+        return action(*args)
+    except banque_svc.BanqueNonConfiguree as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except banque_svc.ReleveEnCours as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except banque_svc.BanqueErreur as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except budget_svc.BudgetInvalide as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, "Introuvable") from exc
+
+
+@router.get("/finances/banque")
+def banque() -> dict:
+    """Comptes reliés, soldes, débits à classer (ou `configuree: false`)."""
+    return banque_svc.etat_banque()
+
+
+@router.get("/finances/banque/banques")
+def banques(pays: str = Query(default="FR", pattern=r"^[A-Z]{2}$")) -> dict:
+    """Banques disponibles chez Enable Banking pour ce pays."""
+    return {"banques": _banque(banque_svc.banques, pays)}
+
+
+@router.post("/finances/banque/connexions")
+def connecter(saisie: ConnexionIn) -> dict:
+    """Adresse de la banque où donner son accord (la page y envoie le navigateur)."""
+    return {"url": _banque(banque_svc.connecter, saisie.banque, saisie.pays)}
+
+
+@router.post("/finances/banque/retour")
+def retour(saisie: RetourIn) -> dict:
+    """Retour de la banque (code et état reçus par la page Finances) : comptes reliés."""
+    return _banque(banque_svc.finir_connexion, saisie.code, saisie.etat)
+
+
+@router.post("/finances/banque/relever")
+def relever() -> dict:
+    """Lit tout de suite soldes et transactions (sinon deux fois par jour)."""
+    bilan = _banque(banque_svc.relever)
+    return {**banque_svc.etat_banque(), "bilan": dict(bilan)}
+
+
+@router.delete("/finances/banque/connexions/{connexion_id}")
+def deconnecter(connexion_id: int) -> dict:
+    """Retire l'accès à cette banque ; les opérations déjà lues restent."""
+    return _banque(banque_svc.deconnecter, connexion_id)
+
+
+@router.post("/finances/banque/transactions/{transaction_id}/classer")
+def classer(transaction_id: int, saisie: ClasserIn) -> dict:
+    """Le débit devient une dépense de la catégorie ; ce marchand y ira tout seul ensuite."""
+    return _banque(banque_svc.classer, transaction_id, saisie.categorie_id)
+
+
+@router.post("/finances/banque/transactions/{transaction_id}/ignorer")
+def ignorer(transaction_id: int) -> dict:
+    """Ce débit n'est pas une dépense du budget (virement entre ses comptes…)."""
+    return _banque(banque_svc.ignorer, transaction_id)

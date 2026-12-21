@@ -61,3 +61,114 @@ def test_un_plan_existant_n_est_jamais_refait(taches):
     assert journee.planifier_si_besoin(MATIN.replace(hour=9)) is None
     statuts = {p["titre"]: p["statut"] for p in _plan()}
     assert statuts == {"DM MT90 ~2h": "prevu", "Appeler le garage": "retire"}
+
+
+# --- Agenda en panne et boucle de fond (tâche sans interface : ses pannes ne se voient pas) ---
+
+
+class _DepotEnPanne:
+    pass
+
+
+def test_agenda_injoignable_les_cours_seuls_et_l_erreur(db, monkeypatch):
+    from src.services import agenda as agenda_svc
+    from src.services import emploi_du_temps
+
+    cours = [{"titre": "MT90", "debut": "2026-12-10T08:00", "fin": "2026-12-10T10:00"}]
+    monkeypatch.setattr(emploi_du_temps, "evenements_du_jour", lambda jour, conn: list(cours))
+    monkeypatch.setattr(agenda_svc, "depot_agenda", lambda: _DepotEnPanne())
+
+    def panne(depot, debut, fin):
+        raise ConnectionError("Radicale éteint")
+
+    monkeypatch.setattr(agenda_svc, "evenements_entre", panne)
+    evenements, erreur = journee.evenements_du_jour(dt.date(2026, 12, 10))
+    assert evenements == cours
+    assert "Radicale éteint" in erreur
+
+
+def test_sans_agenda_configure_les_cours_seuls_sans_erreur(db, monkeypatch):
+    from src.services import agenda as agenda_svc
+    from src.services import emploi_du_temps
+
+    monkeypatch.setattr(emploi_du_temps, "evenements_du_jour", lambda jour, conn: [])
+    monkeypatch.setattr(agenda_svc, "depot_agenda", lambda: None)
+    assert journee.evenements_du_jour(dt.date(2026, 12, 10)) == ([], None)
+
+
+def test_plan_fait_meme_si_l_agenda_est_en_panne(taches, monkeypatch):
+    monkeypatch.setattr(journee, "evenements_du_jour", lambda jour: ([], "Radicale éteint"))
+    assert journee.planifier_si_besoin(MATIN) == len(_plan()) > 0
+
+
+def _lancer_boucle(monkeypatch, heures, *, revisions_en_panne=False):
+    """Fait tourner la boucle sur une suite d'instants, un par tour, puis l'arrête.
+
+    Renvoie les appels faits à chaque étape et le nombre d'appels à `apres`."""
+    import threading
+
+    from src.services import revisions
+
+    instants = iter(heures)
+    appels = {"revisions": [], "plan": [], "conflit": [], "apres": 0}
+    fini = threading.Event()
+
+    def maintenant():
+        try:
+            return next(instants)
+        except StopIteration:
+            journee.arreter()
+            fini.set()
+            return heures[-1]
+
+    def creer(conn, jour):
+        appels["revisions"].append(jour)
+        if revisions_en_panne and len(appels["revisions"]) == 1:
+            raise RuntimeError("base occupée")
+        return 1
+
+    def planifier(m):
+        appels["plan"].append(m)
+        return 2
+
+    def conflit(jour, m):
+        appels["conflit"].append(jour)
+
+    def apres():
+        appels["apres"] += 1
+
+    monkeypatch.setenv("JARVIS_QUOTIDIEN", "1")
+    monkeypatch.setattr(journee, "now_local", maintenant)
+    monkeypatch.setattr(revisions, "creer_taches_du_jour", creer)
+    monkeypatch.setattr(journee, "planifier_si_besoin", planifier)
+    monkeypatch.setattr(journee, "replanifier_si_conflit", conflit)
+    try:
+        assert journee.demarrer(apres=apres, intervalle=0.001)
+        assert fini.wait(5)
+    finally:
+        journee.arreter()
+    return appels
+
+
+def test_boucle_une_fois_par_jour_et_reprend_au_changement_de_date(db, monkeypatch):
+    j1, j2 = dt.date(2026, 12, 10), dt.date(2026, 12, 11)
+    heures = [
+        dt.datetime(2026, 12, 10, 5, 0),  # trop tôt : révisions oui, plan non
+        dt.datetime(2026, 12, 10, 6, 0),  # plan du jour
+        dt.datetime(2026, 12, 10, 6, 10),  # déjà fait : rien de nouveau
+        dt.datetime(2026, 12, 11, 7, 0),  # nouveau jour : tout recommence
+    ]
+    appels = _lancer_boucle(monkeypatch, heures)
+    assert appels["revisions"] == [j1, j2]
+    assert [m.date() for m in appels["plan"]] == [j1, j2]
+    assert appels["plan"][0].hour == 6
+    assert appels["conflit"][:4] == [j1, j1, j1, j2]  # R-CONFLIT vérifié à chaque tour
+    assert appels["apres"] == 3  # l'agenda est prévenu quand quelque chose change
+
+
+def test_boucle_reessaie_au_tour_suivant_apres_une_erreur(db, monkeypatch):
+    heures = [dt.datetime(2026, 12, 10, 7, 0), dt.datetime(2026, 12, 10, 7, 10)]
+    appels = _lancer_boucle(monkeypatch, heures, revisions_en_panne=True)
+    jour = dt.date(2026, 12, 10)
+    assert appels["revisions"][:2] == [jour, jour]  # la panne n'a pas marqué le jour comme fait
+    assert len(appels["plan"]) == 1

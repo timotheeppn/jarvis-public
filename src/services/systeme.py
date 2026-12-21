@@ -7,6 +7,7 @@ chemin n'est fourni par l'utilisateur : le dossier de sauvegarde vient de la con
 
 from __future__ import annotations
 
+import functools
 import getpass
 import importlib.util
 import os
@@ -176,3 +177,50 @@ def commandes() -> list[dict]:
             "commande": f"ssh -t {ssh} htop",
         },
     ]
+
+
+RACINE = Path(__file__).resolve().parents[2]
+
+
+@functools.cache  # le code ne change qu'à la relance (mettre-a-jour.sh)
+def _historique_git() -> list[str]:
+    """Derniers commits du code qui tourne : « 9c70128 2026-12-15 fix(mails): … ». Vide sans git."""
+    try:
+        sortie = subprocess.run(
+            ["git", "-C", str(RACINE), "log", "-8", "--format=%h %cs %s"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [ligne for ligne in sortie.splitlines() if ligne.strip()]
+
+
+def _plan_audit() -> str:
+    """Section « Plan d'action » du dernier audit (docs/AUDIT-*.md) : lots faits ([x]) et restants."""
+    audits = sorted((RACINE / "docs").glob("AUDIT-*.md"))
+    if not audits:
+        return ""
+    texte = audits[-1].read_text(encoding="utf-8")
+    debut = texte.find("Plan d'action")
+    if debut < 0:
+        return ""
+    return f"{audits[-1].name} :\n" + texte[texte.find("\n", debut) + 1 :].strip()[:4000]
+
+
+def pour_claude(conn: sqlite3.Connection) -> str:
+    """Ce que Jarvis sait de lui-même, pour la discussion : version, nouveautés, base, audit."""
+    lignes = []
+    commits = _historique_git()
+    if commits:
+        lignes.append(f"Version qui tourne : commit {commits[0]}")
+        lignes.append("Derniers changements (du plus récent) :")
+        lignes += [f"- {c}" for c in commits]
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    lignes.append(f"Base : schéma {version} (attendu {connection.latest_version()}).")
+    if plan := _plan_audit():
+        lignes.append("Plan de l'audit ([x] = fait, sans case ou [ ] = reste à faire) :")
+        lignes.append(plan)
+    return "\n".join(lignes)

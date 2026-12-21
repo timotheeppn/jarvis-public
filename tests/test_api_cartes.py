@@ -7,8 +7,8 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import jarvis as api_jarvis
 from src.api.main import app
+from src.api.routes import commun
 from src.services import journal as journal_svc
 from src.services import mesures
 
@@ -19,8 +19,8 @@ JOUR = dt.date(2026, 12, 10)
 @pytest.fixture
 def client(db, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr(api_jarvis, "today_local", lambda: JOUR)
-    monkeypatch.setattr(api_jarvis, "now_local", lambda: dt.datetime(2026, 12, 10, 18, 0))
+    monkeypatch.setattr(commun, "today_local", lambda: JOUR)
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 10, 18, 0))
     return TestClient(app)
 
 
@@ -186,7 +186,7 @@ def test_todo_nlh_importee_et_cochable(client):
 
 
 def test_seance_avec_heure_de_debut_renvoyee_deux_fois(client):
-    """Minuteur Scriptable ou page hors ligne : la vraie heure compte, un renvoi est ignoré."""
+    """Page hors ligne : la vraie heure compte, un renvoi est ignoré."""
     seance = {"minutes": 25, "domaine": "ecole", "debut": "2026-12-10T15:01:37"}
     r = client.post("/api/v1/concentration/ajouter", headers=H, json=seance)
     assert r.status_code == 201 and r.json()["deja"] is False

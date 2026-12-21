@@ -33,6 +33,7 @@
     "**/*.tsx",
     ".next-dev/types/**/*.ts",
     ".next/types/**/*.ts",
+    ".next-b/types/**/*.ts",
     "next-env.d.ts",
     ".next-e2e/types/**/*.ts"
   ],

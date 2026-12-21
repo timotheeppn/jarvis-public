@@ -1,4 +1,4 @@
-// Lecture des saisies libres de la page Sport (durée d'une nuit, pesées collées).
+// Lecture des saisies libres de la page Santé (durée d'une nuit, pesées collées).
 
 /** « 7h30 », « 7:30 », « 7 h », « 7,5 » (heures) → minutes ; null si illisible. */
 export function lireDuree(texte: string): number | null {

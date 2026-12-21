@@ -56,7 +56,6 @@ export JARVIS_SAUVEGARDES="$DEV/sauvegardes"
 export JARVIS_OBSIDIAN="$DEV/obsidian"
 export JARVIS_REVISIONS="$DEV/revisions"
 export JARVIS_ENV=dev
-export JARVIS_WEB_URL="http://localhost:$WEB_PORT"   # raccourcis de /ecran (src/services/ecran.py)
 unset JARVIS_AGENDA JARVIS_QUOTIDIEN
 "$PY" "$DIR/main.py" init-db
 

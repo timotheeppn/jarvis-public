@@ -46,7 +46,10 @@ export function Compteurs({ compteurs }: { compteurs: CompteurSemaine[] }) {
 
 export function Priorites({ semaine, priorites, apres }: { semaine: string; priorites: Priorite[]; apres: (e: EtatSemaine) => void }) {
   const [textes, setTextes] = useState(priorites.map((p) => p.texte));
-  useEffect(() => setTextes(priorites.map((p) => p.texte)), [priorites]);
+  // Recopie le serveur seulement si ses textes changent : une autre réponse (mode, case cochée)
+  // ne doit pas effacer une priorité en cours de saisie.
+  const serveur = JSON.stringify(priorites.map((p) => p.texte));
+  useEffect(() => setTextes(JSON.parse(serveur)), [serveur]);
   const enregistrer = async (corps: object) => apres(await envoyer<EtatSemaine>(`semaine/${semaine}`, "PUT", corps));
   return (
     <ol className="flex flex-col gap-2" aria-label="Les 3 priorités de la semaine">

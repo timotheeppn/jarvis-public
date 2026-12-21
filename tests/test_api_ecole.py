@@ -7,8 +7,8 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import jarvis as api_jarvis
 from src.api.main import app
+from src.api.routes import commun
 from src.jarvis import compagnon, donnees
 from src.services import journal as journal_svc
 
@@ -19,7 +19,7 @@ JOUR = dt.date(2026, 12, 10)
 @pytest.fixture
 def client(db, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr(api_jarvis, "today_local", lambda: JOUR)
+    monkeypatch.setattr(commun, "today_local", lambda: JOUR)
     return TestClient(app)
 
 

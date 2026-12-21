@@ -37,7 +37,8 @@ _arret = threading.Event()
 def evenements_du_jour(jour: dt.date) -> tuple[list[dict], str | None]:
     """Cours de l'emploi du temps et rendez-vous de l'agenda ce jour-là ; agenda absent ou
     injoignable : les cours seuls (et l'erreur)."""
-    cours = emploi_du_temps.evenements_du_jour(jour)
+    with db_session() as conn:
+        cours = emploi_du_temps.evenements_du_jour(jour, conn)
     depot = agenda_svc.depot_agenda()
     if depot is None:
         return cours, None

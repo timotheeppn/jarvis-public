@@ -158,7 +158,7 @@ export default function Palette() {
             aria-controls="palette-liste"
             aria-activedescendant={liste[actif] ? idOption(liste[actif]) : undefined}
             aria-label="Aller à la page"
-            placeholder="Aller à… (Sport, Pilote, Bilan…)"
+            placeholder="Aller à… (Santé, Pilote, Bilan…)"
             autoFocus
             value={filtre}
             onChange={(e) => {

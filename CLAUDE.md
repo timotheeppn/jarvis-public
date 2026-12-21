@@ -9,7 +9,7 @@ Jarvis sert à atteindre les objectifs décrits dans les **3 documents de la mé
 ## Carte
 
 - `web/` : interface Next.js (App Router, React, Tailwind). Une page = `web/app/<page>/page.tsx` + une vue `web/components/<Page>Vue.tsx`. Types partagés : `web/lib/types.ts`. Appels serveur : `web/lib/api.ts` ; côté navigateur : `web/lib/client.ts` qui passe par le relais `web/app/api/jarvis/[...chemin]`.
-- `src/api/` : FastAPI. `jarvis.py` (`/api/v1/*`), `cerveau.py` (`/api/v1/cerveau/*`), `main.py` (jeton, tâches de fond).
+- `src/api/` : FastAPI. `jarvis.py` (`/api/v1/*`, conventions en tête, assemble `routes/<domaine>.py` ; horloge et aides : `routes/commun.py`), `cerveau.py` (`/api/v1/cerveau/*`), `main.py` (jeton, tâches de fond).
 - `src/services/` : règles métier par domaine. `src/repositories/` : SQL pur (journal, objectifs, pilote, projets).
 - `src/cerveau/` : tout appel à Claude (`ia.py` lance `claude -p` avec un schéma JSON). `discussion.py` exécute les actions du chat (rdv, tâche, replanifier) et écrit l'historique Markdown dans Obsidian.
 - `src/jarvis/compagnon.py` : réponses sans IA (navigation, relances).
@@ -18,6 +18,7 @@ Jarvis sert à atteindre les objectifs décrits dans les **3 documents de la mé
 ## Commandes
 
 ```bash
+scripts/verifier.sh                                  # tout ce que fait la CI (hook pre-push : git config core.hooksPath .githooks)
 env/bin/python -m pytest -q                          # tests Python (base temporaire, JARVIS_IA=0)
 env/bin/ruff check src scripts main.py tests && env/bin/ruff format src scripts main.py tests
 env/bin/vulture src main.py --min-confidence 80      # code mort (bloquant en CI)
@@ -51,8 +52,8 @@ Projets Playwright : `ordinateur`, `iphone`, `ipad-portrait`, `ipad-paysage`. Su
 - **Interface** : mobile d'abord (cibles 44 px, champs 16 px, zones sûres), thèmes clair et sombre, jetons de `web/app/globals.css` (`docs/design.md`). Toute page doit passer `web/e2e/ecrans.spec.ts`.
 - **Langue** : noms du domaine, textes, commentaires et commits en français. Commits `type(portée): message` (feat, fix, refactor, docs, test, chore, ci).
 - **Simplicité** : pas de nouvelle dépendance sans nécessité ; supprimer le code mort plutôt que le garder « au cas où » ; mettre à jour `CHANGELOG.md` (« Non publié ») et la doc quand le comportement visible change.
-- **Flux** : une branche par sujet, PR vers `main`, fusion *squash* quand la CI (`ci.yml`, `web.yml`) est verte.
+- **Flux** : une branche par sujet, PR vers `main`, fusion *squash* quand la CI (`ci.yml`, `web.yml`) est verte. Si la CI ne tourne pas, `scripts/verifier.sh` vert (dit dans la PR) la remplace.
 
 ## Héritage
 
-Jarvis vient d'un fork de DynaStasis (licence MIT, voir `NOTICE`) : le crédit reste dans `README.md`, `LICENSE` et `NOTICE`. Les anciens noms (`DYNASTASIS_*`, `dynastasie.db`, `~/.config/jarvis/`) ont été renommés en `JARVIS_*`, `jarvis.db` et `~/.config/jarvis/` ; `scripts/mettre-a-jour.sh` déplace une ancienne installation. Les tables `semaines_audit`, `score_config`, `modes_config`, `logos_gpa` ne sont plus lues ; elles restent parce qu'elles contiennent des lignes.
+Jarvis vient d'un fork de DynaStasis (licence MIT, voir `NOTICE`) : le crédit reste dans `README.md`, `LICENSE` et `NOTICE`. Les tables `semaines_audit`, `score_config`, `modes_config`, `logos_gpa` ne sont plus lues ; elles restent parce qu'elles contiennent des lignes.

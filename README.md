@@ -1,4 +1,4 @@
-<p align="center"><img src="web/public/brand/jarvis-logo.png" alt="Logo de Jarvis : anneau ambre fin autour d'une galaxie" width="140"></p>
+<p align="center"><img src="web/public/brand/jarvis-logo.png" alt="Logo de Jarvis : orbe violette sur fond violet sombre" width="140"></p>
 
 <h1 align="center">Jarvis</h1>
 
@@ -21,19 +21,24 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
   &nbsp;&nbsp;
   <img src="docs/images/accueil-iphone-clair-lavande.png" alt="Accueil de Jarvis sur iPhone, thème clair lavande" width="240">
 </p>
-<p align="center"><sub>Captures faites avec des données factices.</sub></p>
+<p align="center"><img src="docs/images/tableau-ordinateur-sombre-ambre.png" alt="Accueil « Tableau de bord » : maintenant, minuteur, journée en ruban, tâches, échéances et domaines" width="820"><br><sub>L'autre accueil au choix : le tableau de bord</sub></p>
+
+<p align="center"><img src="docs/images/screenpad-ordinateur-clair-lavande.png" alt="Bande du ScreenPad : maintenant, minuteur, tâches, échéances et journée en ruban" width="820"><br><sub>La bande du ScreenPad, le tableau de bord du deuxième écran</sub></p>
+
+<p align="center"><sub>Captures faites avec des données factices (<code>web/playwright.captures.config.ts</code>).</sub></p>
 
 ## Ce que fait Jarvis
 
 | | |
 |---|---|
-| **Aujourd'hui** | Le cercle de Jarvis ; un toucher ouvre la discussion (Claude Haiku). Jarvis répond sur tes notes et ton journal, ajoute rendez-vous et tâches, refait le plan du jour. |
+| **Aujourd'hui** | Le cercle de Jarvis ; un toucher ouvre la discussion (Claude Haiku). Jarvis répond sur tes notes et ton journal, ajoute, déplace ou annule rendez-vous, tâches et cours, refait le plan du jour et prépare des pochettes de révision. Au choix dans Personnalisation : un **tableau de bord** à la place du cercle (maintenant, minuteur, journée en ruban, tâches, échéances). |
 | **Note du jour** | J'écris en vrac ; Claude propose tâches, devoirs, examens, décisions et idées, que je valide ([docs/cerveau.md](docs/cerveau.md)). |
 | **Objectifs** | La semaine (6 h – 22 h) avec rendez-vous et sessions planifiées, les tâches en trois colonnes, puis les objectifs par domaine. |
 | **Agenda** | Agenda local Radicale (CalDAV) synchronisé avec Rappels et Calendrier de l'iPhone, planificateur de la journée ([docs/agenda.md](docs/agenda.md)). |
-| **ScreenPad** | La bande `/ecran` sous l'écran principal : maintenant, minuteur, tâches à cocher, objectifs, échéances et raccourcis (`scripts/ecran.sh`). |
+| **Mails** | Gmail lu en lecture seule : rendez-vous ajoutés, déplacés ou annulés, cours de l'emploi du temps modifiés, tâches créées (paiement à régulariser, document à fournir), plan du jour recalé, notifications sur l'iPhone ([docs/mails.md](docs/mails.md)). |
+| **ScreenPad** | La bande `/ecran` sous l'écran principal : maintenant, chrono et Pomodoro, tâches à cocher, échéances, journée en ruban et raccourcis (appli `scripts/screenpad.py`). |
 | **Journal, Sport, Concentration** | Travail, notions, séances, poids, écran, sommeil ; minuteur Pomodoro ou chrono, avec domaine et durée en pastilles, bruit blanc et plein écran. |
-| **Cours** | Tes fichiers de cours (PDF, TD, code…) en lecture seule : dossiers rangés par matière, recherche dans le contenu, fichiers reliés (même matière d'une année à l'autre, même sujet), une **galaxie** de tes matières et notions, et « Demande à Jarvis » qui cite tes cours. |
+| **Base de connaissance** | Tes fichiers de cours (PDF, TD, code…) en lecture seule : dossiers rangés par matière, recherche dans le contenu, fichiers reliés (même matière d'une année à l'autre, même sujet), une **galaxie** de tes matières et notions, « Demande à Jarvis » qui cite tes cours, et des **pochettes de révision** (« regroupe-moi tout sur AI05 ») avec cours, notes et échéances à télécharger depuis le téléphone. |
 | **École, Pilote, Finances, Projets, Bilan, Système** | Cours, devoirs et révisions, programmes de pilote cadet, budget mensuel, projets, résumé de la semaine par Claude, sauvegardes. |
 
 Les échanges avec Jarvis et les résumés de semaine sont aussi écrits en Markdown dans le dossier Obsidian (`JARVIS_OBSIDIAN`, par défaut `~/Obsidian-prep/Jarvis`).
@@ -61,7 +66,7 @@ PYTHON=env/bin/python npm run test:e2e         # parcours et écrans, ports 8540
 
 - [Installation](docs/installation.md) : lancement, secrets, accès iPhone, sauvegarde
 - [Architecture](docs/architecture.md) : couches, base de données, migrations
-- [Note du jour et Claude](docs/cerveau.md) · [Agenda](docs/agenda.md) · [Design](docs/design.md) · [Widget iPhone](docs/widget.md) · [Minuteur iPhone](docs/minuteur.md)
+- [Note du jour et Claude](docs/cerveau.md) · [Agenda](docs/agenda.md) · [Mails](docs/mails.md) · [Design](docs/design.md)
 - [BIENVENUE.md](BIENVENUE.md) : installer Jarvis pour soi (onboarding guidé par Claude Code)
 - [La méthode des 3 documents](docs/methode/README.md) : Boussole, Unfair Advantage, PAO, et ce que Jarvis en fait
 - [CLAUDE.md](CLAUDE.md) : consignes pour une IA qui modifie Jarvis

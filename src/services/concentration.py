@@ -115,10 +115,14 @@ def arreter(maintenant: dt.datetime) -> dict:
             raise ConcentrationImpossible("Aucune session en cours.")
         secondes = _secondes(maintenant, s)
         duree_min = round(secondes / 60, 1)
-        conn.execute(
-            "UPDATE focus_sessions SET heure_fin = ?, duree_min = ? WHERE id = ?",
+        # Ne clore que si elle est encore ouverte : deux écrans qui arrêtent au même instant ont
+        # pu lire tous deux la session ouverte (la lecture précède la transaction). Un seul
+        # l'arrête et ajoute sa durée au journal ; l'autre la voit déjà arrêtée.
+        if not conn.execute(
+            "UPDATE focus_sessions SET heure_fin = ?, duree_min = ? WHERE id = ? AND heure_fin IS NULL",
             (maintenant.strftime("%H:%M"), duree_min, s["id"]),
-        )
+        ).rowcount:
+            raise ConcentrationImpossible("Aucune session en cours.")
         s = dict(conn.execute("SELECT * FROM focus_sessions WHERE id = ?", (s["id"],)).fetchone())
     ajouter_au_journal(s["date_session"], duree_min)
     return _public(s)
@@ -158,7 +162,7 @@ def ajouter_manuel(
     23 h 59 (l'heure exacte n'est pas connue). Refus d'un jour futur. La session prend la
     première minute de début libre (même contrainte d'unicité que le chrono).
 
-    `debut_reel` : heure de début connue (séance chronométrée hors ligne, minuteur Scriptable).
+    `debut_reel` : heure de début connue (séance chronométrée hors ligne).
     La séance est alors datée de ce jour-là, et un renvoi de la même séance (même début, même
     durée) est ignoré : `deja` vaut True et rien n'est ajouté au journal.
     """

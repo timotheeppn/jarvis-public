@@ -163,7 +163,7 @@ test("le chat central répond et sait ouvrir une page", async ({ page }) => {
   await page.getByLabel("Ta question").fill("ouvre sport");
   await page.getByRole("button", { name: "Envoyer" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sport" }),
+    page.getByRole("heading", { level: 1, name: "Santé" }),
   ).toBeVisible();
 });
 
@@ -188,7 +188,7 @@ test("la palette mène aux pages à venir, et on revient à Aujourd'hui", async 
   await page.getByRole("combobox", { name: "Aller à la page" }).fill("spo");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sport" }),
+    page.getByRole("heading", { level: 1, name: "Santé" }),
   ).toBeVisible();
   await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
   await expect(
@@ -201,7 +201,7 @@ test("le retour à Aujourd'hui ramène à l'accueil, pas à la page précédente
 }) => {
   await page.goto("/");
   for (const [recherche, titre] of [
-    ["spo", "Sport"],
+    ["spo", "Santé"],
     ["obj", "Objectifs"],
   ]) {
     await page.getByRole("button", { name: /ouvrir le menu/i }).click();
@@ -378,9 +378,9 @@ test("concentration : barres domaine et durée, bruit blanc, plein écran", asyn
 
 test("sport : ajouter puis supprimer une séance", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^Sport :/ }).click();
+  await page.getByRole("link", { name: /^Santé :/ }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sport" }),
+    page.getByRole("heading", { level: 1, name: "Santé" }),
   ).toBeVisible();
   const formulaire = page.getByRole("form", { name: "Ajouter une séance" });
   await formulaire.getByLabel("Catégorie").selectOption("Plein air · piste");
@@ -489,13 +489,24 @@ test("pilote : badge de date limite proche et statut en un clic", async ({
   page,
 }) => {
   await page.goto("/");
+  // Une base neuve n'a aucun lien Pilote : le test crée le sien.
+  const titreLien = `Pilotest ${test.info().project.name} ${test.info().retry}`;
+  const lien = await page.request.post("/api/jarvis/pilote/liens", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: {
+      titre: titreLien,
+      url: "https://www.pilotest.com/fr",
+      categorie: "Préparation",
+    },
+  });
+  expect(lien.ok()).toBeTruthy();
   await page.getByRole("button", { name: /ouvrir le menu/i }).click();
   await page.getByRole("combobox", { name: "Aller à la page" }).fill("pilote");
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("heading", { level: 1, name: "Pilote" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: /Pilotest/ })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: titreLien })).toHaveAttribute(
     "target",
     "_blank",
   );
@@ -749,11 +760,13 @@ test("accueil : passer au tableau de bord depuis Personnalisation, sans nébuleu
   await page.goto("/personnalisation");
   await page.getByRole("radio", { name: "Tableau de bord" }).check();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 2, name: /Échéances/ })).toBeVisible();
-  // Barre latérale : les six domaines de l'accueil Jarvis
+  for (const nom of ["Maintenant", "Concentration", "Ma journée", "Tâches", "Suivi", "Mes domaines"]) {
+    await expect(page.getByRole("region", { name: nom, exact: true })).toBeVisible();
+  }
+  // Les six domaines de l'accueil Jarvis
   const domaines = page.getByRole("navigation", { name: "Domaines", exact: true });
   await expect(domaines.getByRole("link")).toHaveCount(6);
-  await expect(page.locator("canvas")).toHaveCount(0); // plus de nébuleuse
+  await expect(page.locator("canvas:not(.orbe canvas)")).toHaveCount(0); // plus de nébuleuse, seulement l'orbe du cadran
   await page.getByRole("button", { name: "Parler à Jarvis" }).click();
   await expect(page.locator("#question-jarvis")).toBeFocused();
   await page.getByRole("button", { name: "Fermer la discussion" }).click();
@@ -784,7 +797,7 @@ test("accueil Jarvis : deux vues distinctes, Jarvis puis le tableau de bord, au 
   await expect(vues).toHaveAttribute("data-vue", "2");
   await expect(titre).toBeInViewport();
   await expect(titre.getByRole("link")).toHaveCount(8);
-  await expect(page.getByRole("heading", { name: /Échéances/ })).toHaveCount(0); // seulement les 8 cartes
+  await expect(page.getByRole("region", { name: "Ma journée" })).toHaveCount(0); // seulement les 8 cartes
   await expect(page.locator(".deux-vues-haut")).toHaveAttribute("inert"); // ni focus ni clic sur Jarvis
   await expect(page.getByRole("navigation", { name: "Domaines", exact: true })).toHaveCount(0);
   // Vers le haut : retour complet à Jarvis (après la pause qui absorbe l'inertie)

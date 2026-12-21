@@ -17,9 +17,9 @@ const duree = (debut: string, fin: string) => {
  * Plan du jour : le planificateur place les tâches ouvertes dans les créneaux libres (hors
  * rendez-vous et repas), les plus urgentes d'abord. Les sessions partent dans l'app Calendrier.
  * `compact` : pastilles sur une ligne (page Aujourd'hui) ; sinon liste avec les durées et le
- * bouton pour retirer une session. `epure` : cette liste en lignes fines, sans carte (tableau de bord).
+ * bouton pour retirer une session.
  */
-export default function PlanDuJour({ jour, compact = false, epure = false }: { jour?: string; compact?: boolean; epure?: boolean }) {
+export default function PlanDuJour({ jour, compact = false }: { jour?: string; compact?: boolean }) {
   const chemin = jour ? `plan?date=${jour}` : "plan"; // sans date : aujourd'hui, pour l'API
   const [creneaux, setCreneaux] = useState<Creneau[] | null>(null);
   const [modifiable, setModifiable] = useState(false); // jour passé : plan en lecture seule
@@ -58,7 +58,7 @@ export default function PlanDuJour({ jour, compact = false, epure = false }: { j
   return (
     <div className="flex w-full flex-col gap-2" role="region" aria-label="Plan du jour">
       <div className="flex flex-wrap items-center gap-2">
-        {!compact && <h2 className={epure ? "text-sm font-bold" : "text-lg font-extrabold"}>Plan du jour</h2>}
+        {!compact && <h2 className="text-lg font-extrabold">Plan du jour</h2>}
         {modifiable && (
           <button type="button" className="bouton pilule compact !px-3 flex w-fit items-center gap-1 text-xs pointer-coarse:!min-h-11" onClick={planifier} disabled={occupe} aria-busy={occupe}>
             <WandSparkles aria-hidden size={14} />
@@ -72,17 +72,13 @@ export default function PlanDuJour({ jour, compact = false, epure = false }: { j
         </p>
       )}
       {creneaux && creneaux.length > 0 && (
-        <ul className={`flex ${compact ? "flex-wrap gap-2" : epure ? "flex-col gap-0.5" : "flex-col gap-1"}`} aria-label="Sessions de travail">
+        <ul className={`flex ${compact ? "flex-wrap gap-2" : "flex-col gap-1"}`} aria-label="Sessions de travail">
           {creneaux.map((c) => (
             <li
               key={c.id}
-              className={
-                epure
-                  ? "flex min-h-8 min-w-0 items-center gap-2 border-l-2 border-[var(--accent)] pl-2.5 text-[0.8125rem] pointer-coarse:min-h-11"
-                  : `flex min-w-0 items-center gap-2 rounded-xl border-l-4 border-[var(--accent)] bg-[var(--verre)] px-3 py-1.5 text-sm ${compact ? "max-w-full" : ""}`
-              }
+              className={`flex min-w-0 items-center gap-2 rounded-xl border-l-4 border-[var(--accent)] bg-[var(--verre)] px-3 py-1.5 text-sm ${compact ? "max-w-full" : ""}`}
             >
-              <span className={epure ? "valeur texte-doux shrink-0 text-[0.7rem] tabular-nums" : "shrink-0 font-bold tabular-nums"}>
+              <span className="shrink-0 font-bold tabular-nums">
                 {c.debut}
                 {!compact && `–${c.fin}`}
               </span>

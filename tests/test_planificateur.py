@@ -217,11 +217,11 @@ def test_synchroniser_plan_envoie_remplace_et_retire(conn):
 def test_api_plan(db, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from src.api import jarvis as api_jarvis
     from src.api.main import app
+    from src.api.routes import commun
 
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr(api_jarvis, "now_local", lambda: dt.datetime(2026, 12, 9, 7, 0))
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 9, 7, 0))
     monkeypatch.delenv("JARVIS_AGENDA", raising=False)
     client, H = TestClient(app), {"Authorization": "Bearer secret"}
     from src.database.connection import db_session
@@ -229,7 +229,7 @@ def test_api_plan(db, monkeypatch):
     with db_session() as c:
         tache(c, "DM ~1h")
     demain = "2026-12-10"
-    monkeypatch.setattr(api_jarvis, "today_local", lambda: dt.date(2026, 12, 9))
+    monkeypatch.setattr(commun, "today_local", lambda: dt.date(2026, 12, 9))
     vide = client.get(f"/api/v1/plan?date={demain}", headers=H).json()
     assert vide["creneaux"] == [] and vide["modifiable"] is True
     assert client.get("/api/v1/plan?date=2026-12-08", headers=H).json()["modifiable"] is False

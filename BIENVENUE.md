@@ -24,7 +24,7 @@ Ils sont **personnels** : ils restent sur ta machine (`~/.local/share/jarvis/met
 
 ## Les pages, à partir de ta Boussole
 
-Toutes les pages ne te serviront pas : **Pilote** suit le projet aviation de Tim, **École** est faite pour des études. Celles qui ne servent pas ta feuille de route sont cachées du menu, des onglets et de l'accueil (`JARVIS_PAGES_MASQUEES` dans `~/.config/jarvis/secrets.env`) ; elles restent joignables par leur adresse. L'onboarding le règle pour toi, avec ton prénom et ton profil (`JARVIS_PRENOM`, `JARVIS_PROFIL`).
+Toutes les pages ne te serviront pas : **Pilote** suit un projet aviation, **École** est faite pour des études. Celles qui ne servent pas ta feuille de route sont cachées du menu, des onglets et de l'accueil (`JARVIS_PAGES_MASQUEES` dans `~/.config/jarvis/secrets.env`) ; elles restent joignables par leur adresse. L'onboarding le règle pour toi, avec ton prénom et ton profil (`JARVIS_PRENOM`, `JARVIS_PROFIL`).
 
 ## Ce qu'il te faut
 

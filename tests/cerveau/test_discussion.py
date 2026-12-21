@@ -100,11 +100,11 @@ def test_historique_markdown_du_jour():
 
 
 def test_api_discuter_execute_et_note(db, conn, monkeypatch):
-    from src.api import jarvis as route
     from src.api.main import app
+    from src.api.routes import commun
 
     monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
-    monkeypatch.setattr(route, "now_local", lambda: dt.datetime(2026, 12, 9, 9, 30))
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 9, 9, 30))
     monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
     monkeypatch.setattr(
         ia,
@@ -200,12 +200,12 @@ def test_valider_note_valide_ce_qui_peut_l_etre(conn, monkeypatch):
 def test_api_discuter_remplit_la_note_du_jour_sans_doublon(db, conn, monkeypatch):
     """« Je me suis levé à midi et j'ai compris les graphes » : le lever va dans le journal
     (action), la phrase dans la note du jour ; le tri de la note ne repropose pas le lever."""
-    from src.api import jarvis as route
     from src.api.main import app
+    from src.api.routes import commun
     from src.cerveau import service
 
     monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
-    monkeypatch.setattr(route, "now_local", lambda: dt.datetime(2026, 12, 9, 13, 0))
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 9, 13, 0))
     monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
     monkeypatch.setattr(
         ia,
@@ -293,3 +293,151 @@ def test_une_question_ne_va_pas_dans_la_note(db, conn, monkeypatch):
         json={"message": "qu'est-ce que j'ai demain ?"},
     )
     assert conn.execute("SELECT count(*) FROM notes_jour").fetchone()[0] == 0
+
+
+def test_tache_renvoyee_avec_une_date_change_son_echeance(conn, monkeypatch):
+    """« ajoute 2 tâches » puis « fais-le pour demain » : Claude renvoie les mêmes tâches datées."""
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    sans_date = [_action("tache", titre="appeler le garage"), _action("tache", titre="payer EDF")]
+    discussion.executer(conn, sans_date, JOUR, MAINTENANT, lambda d: [])
+    datees = [{**a, "date": "2026-12-10"} for a in sans_date]
+    comptes = discussion.executer(conn, datees, JOUR, MAINTENANT, lambda d: [])
+    assert comptes == [
+        "✓ Tâche déplacée : appeler le garage, pour demain.",
+        "✓ Tâche déplacée : payer EDF, pour demain.",
+    ]
+    assert conn.execute("SELECT count(*) FROM taches").fetchone()[0] == 2
+    assert discussion.executer(conn, datees, JOUR, MAINTENANT, lambda d: []) == []
+
+
+def test_modifier_tache_par_son_id(conn, monkeypatch):
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    _tache(conn, "réviser AI05")
+    _tache(conn, "ranger")
+    a, b = (r[0] for r in conn.execute("SELECT id FROM taches ORDER BY id"))
+    comptes = discussion.executer(
+        conn,
+        [
+            _action("modifier_tache", id=f"#{a}", date="2026-12-14"),
+            _action("modifier_tache", id=str(b), valeur="fait"),
+            _action("modifier_tache", id="999", date="2026-12-14"),
+            _action("modifier_tache", id=str(a), date="lundi"),
+        ],
+        JOUR,
+        MAINTENANT,
+        lambda d: [],
+    )
+    assert comptes == [
+        "✓ Tâche déplacée : réviser AI05, pour lundi 14 décembre.",
+        "✓ Tâche cochée : ranger.",
+        "✗ Tâche à modifier introuvable : rien n'a changé.",
+        "✗ Nouvelle date illisible pour « réviser AI05 » : rien n'a changé.",
+    ]
+    assert conn.execute("SELECT date_echeance FROM taches WHERE id = ?", (a,)).fetchone()[0] == (
+        "2026-12-14"
+    )
+
+
+def test_claude_voit_l_id_des_taches(conn):
+    from src.cerveau import question
+
+    _tache(conn, "réviser AI05")
+    tid = conn.execute("SELECT id FROM taches").fetchone()[0]
+    assert f"- #{tid} P1 réviser AI05" in question.etat_du_moment(conn, JOUR)
+
+
+def _rdv(conn, titre: str, date: str, debut: str | None, fin: str | None) -> int:
+    return conn.execute(
+        "INSERT INTO rendez_vous (titre, date, heure_debut, heure_fin) VALUES (?, ?, ?, ?)",
+        (titre, date, debut, fin),
+    ).lastrowid
+
+
+def test_modifier_rdv_garde_la_duree_et_refait_les_plans(conn, monkeypatch):
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    rid = _rdv(conn, "Dentiste", "2026-12-10", "10:00", "10:30")
+    conn.execute(
+        "INSERT INTO plan_creneaux (tache_id, date, debut, fin, titre, statut) "
+        "VALUES (0, '2026-12-10', '14:00', '15:00', 'x', 'prevu')"
+    )
+    comptes = discussion.executer(
+        conn,
+        [_action("modifier_rdv", id=str(rid), date="2026-12-10", heure_debut="17:00")],
+        JOUR,
+        MAINTENANT,
+        lambda d: [],
+    )
+    assert comptes[0] == "✓ Rendez-vous déplacé : Dentiste, demain 17:00–17:30."
+    assert comptes[1].startswith("✓ Plan de demain refait")
+    assert tuple(conn.execute("SELECT heure_debut, heure_fin FROM rendez_vous").fetchone()) == (
+        "17:00",
+        "17:30",
+    )
+
+
+def test_modifier_rdv_annule_introuvable_et_inchange(conn, monkeypatch):
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    rid = _rdv(conn, "Kiné", "2026-12-11", "09:00", "10:00")
+    comptes = discussion.executer(
+        conn,
+        [
+            _action("modifier_rdv", id=str(rid), date="2026-12-11", heure_debut="09:00"),
+            _action("modifier_rdv", id="999", date="2026-12-11"),
+            _action("modifier_rdv", id=str(rid), valeur="annule"),
+        ],
+        JOUR,
+        MAINTENANT,
+        lambda d: [],
+    )
+    assert comptes == [
+        "✗ Rendez-vous « Kiné » : rien à changer, il est déjà à cet horaire.",
+        "✗ Rendez-vous à modifier introuvable : rien n'a changé.",
+        "✓ Rendez-vous supprimé : Kiné, vendredi 11 décembre.",
+    ]
+    assert conn.execute("SELECT count(*) FROM rendez_vous").fetchone()[0] == 0
+
+
+def test_jarvis_se_connait(conn, monkeypatch, tmp_path):
+    from src.services import systeme
+
+    # Un audit fictif : le vrai (docs/AUDIT-*.md) n'est pas dans toutes les copies du dépôt
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/AUDIT-2026-01-01.md").write_text(
+        "# Audit\n\n## 7. Plan d'action\n\n**Lot 3**\n1. [ ] Sauvegarde hors machine\n"
+    )
+    monkeypatch.setattr(systeme, "RACINE", tmp_path)
+    monkeypatch.setattr(systeme, "_historique_git", lambda: ["abc1234 2026-12-17 fix: truc"])
+    fiche = systeme.pour_claude(conn)
+    assert "Version qui tourne : commit abc1234 2026-12-17 fix: truc" in fiche
+    assert "Base : schéma" in fiche and "Plan de l'audit" in fiche and "Lot 3" in fiche
+    (tmp_path / "docs/AUDIT-2026-01-01.md").unlink()  # sans audit : pas de plan, le reste oui
+    fiche = systeme.pour_claude(conn)
+    assert "Plan de l'audit" not in fiche and "Base : schéma" in fiche
+
+
+def test_changer_un_cours_de_salle_puis_le_retablir(conn, monkeypatch, tmp_path):
+    from src.services import emploi_du_temps as edt
+
+    monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
+    monkeypatch.setenv("JARVIS_EDT", str(tmp_path))
+    (tmp_path / "edt.ics").write_text(
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:td\nSUMMARY:AI05 (TD/TP)\nLOCATION:FA106\n"
+        "DTSTART;TZID=Europe/Paris:20261210T140000\nDTEND;TZID=Europe/Paris:20261210T160000\n"
+        "END:VEVENT\nEND:VCALENDAR\n"
+    )
+    salle = {"type": "modifier_cours", "id": "[2026-12-10 14:00]", "champ": "FB110"}
+    assert discussion.executer(conn, [salle], JOUR, MAINTENANT, lambda d: []) == [
+        "✓ Cours changé de salle : AI05 (TD/TP), demain 14:00–16:00, salle FB110."
+    ]
+    (c,) = edt.evenements_du_jour(dt.date(2026, 12, 10), conn)
+    assert (c["lieu"], c["modifie"]) == ("FB110", True)
+    assert "[2026-12-10 14:00] AI05 (TD/TP) jusqu'à 16:00, FB110 (déplacé, prévu le " in "\n".join(
+        discussion.agenda_modifiable(conn, JOUR)
+    )
+    retablir = {"type": "modifier_cours", "id": "2026-12-10 14:00", "valeur": "retablir"}
+    assert discussion.executer(conn, [retablir], JOUR, MAINTENANT, lambda d: []) == [
+        "✓ Cours rétabli : AI05 (TD/TP), demain 14:00."
+    ]
+    assert edt.evenements_du_jour(dt.date(2026, 12, 10), conn)[0]["lieu"] == "FA106"
+    absent = {"type": "modifier_cours", "id": "2026-12-11 08:00", "valeur": "annule"}
+    assert discussion.executer(conn, [absent], JOUR, MAINTENANT, lambda d: [])[0].startswith("✗")

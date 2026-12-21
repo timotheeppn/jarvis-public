@@ -759,7 +759,7 @@ export default function GalaxieVue({ galaxie }: { galaxie: Galaxie }) {
             href={hrefNoeud(choisi)}
             className="bouton bouton-principal self-start"
           >
-            {choisi.type === "fichier" ? "Ouvrir la fiche" : "Voir dans Cours"}
+            {choisi.type === "fichier" ? "Ouvrir la fiche" : "Voir dans la base"}
           </Link>
           {voisins.length > 0 && (
             <div className="flex flex-col gap-1">

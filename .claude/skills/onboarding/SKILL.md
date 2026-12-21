@@ -50,7 +50,7 @@ V1 suffit : la règle d'or de la Boussole est de la faire relire par 3 personnes
 | `sport` | Sport | un axe corps / sport |
 | `ecole` | École | il est étudiant |
 | `finances` | Finances | il veut suivre un budget |
-| `pilote` | Pilote | **projet aviation** seulement (programmes cadets de Tim) |
+| `pilote` | Pilote | **projet aviation** seulement (programmes cadets) |
 | `revue` | Revue du dimanche | toujours : c'est la cadence du PAO |
 | `bilan` | Bilan | toujours : le résumé de la semaine face aux objectifs |
 | `logs` | Logs | pour déboguer avec toi ; peut se cacher |
@@ -67,7 +67,7 @@ JARVIS_PAGES_MASQUEES=<adresses à cacher, ex. pilote,ecole>
 
 Suis `docs/installation.md`, « Premier lancement » (prérequis vérifiés avant : `python3 --version`, `node --version`, `claude --version`). `scripts/mettre-a-jour.sh` installe le vrai Jarvis dans `~/Jarvis` et le lance ; ouvre `http://localhost:8520` avec lui.
 
-Données d'exemple : une base neuve contient les programmes Pilote et la to-do « NLH » de Tim (`db/donnees_initiales.sql`). S'il n'en veut pas, propose de vider `pilote_programmes`, `pilote_etapes`, `pilote_liens`, `projet_todo` et `projet_liens`, **après le premier lancement, sur sa base neuve seulement, après une sauvegarde** (`scripts/backup_db.py`) et avec son accord.
+Données d'exemple : une base neuve contient la to-do « NLH » de Tim (`db/donnees_initiales.sql`). S'il n'en veut pas, propose de vider `pilote_programmes`, `pilote_etapes`, `pilote_liens`, `projet_todo` et `projet_liens`, **après le premier lancement, sur sa base neuve seulement, après une sauvegarde** (`scripts/backup_db.py`) et avec son accord.
 
 ## 5. Mettre ses objectifs dans Jarvis
 
@@ -80,7 +80,7 @@ Avec lui, dans l'interface (c'est le plus simple et il apprend l'outil) :
 ## 6. Adapter le code si besoin
 
 Certaines choses sont encore écrites pour Tim dans le code. Propose de les adapter dans **sa** copie, en suivant `CLAUDE.md` (une branche, des tests, jamais dans `~/Jarvis` ni sur sa vraie base) :
-- les **cibles P.A.C.E.** : `MODES` dans `src/services/semaine.py` (aujourd'hui celles de Tim : 5 séances, 2 sessions Pilotest…), à remplacer par celles de son PAO ;
+- les **cibles P.A.C.E.** : `MODES` dans `src/services/semaine.py` (des exemples : 5 séances, 2 sessions Pilotest…), à remplacer par celles de son PAO ;
 - les **axes** (`etudes`, `aviation`, `corps`, `perso`) et le nom « NLH » du projet perso ;
 - les catégories de sport (`src/services/journal.py`).
 

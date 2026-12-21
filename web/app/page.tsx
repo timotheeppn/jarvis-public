@@ -12,9 +12,11 @@ import { LienAnime } from "@/components/Liens";
 import MiniCourbe from "@/components/MiniCourbe";
 import CartesPages from "@/components/CartesPages";
 import TableauDeBord from "@/components/TableauDeBord";
+import type { Donnees } from "@/components/Journee";
 import { COOKIE_ACCUEIL } from "@/lib/accueil";
 import { ApiIndisponible, apiJarvis, pagesMasquees } from "@/lib/api";
 import { dateChoisie, formatDate } from "@/lib/dates";
+import { instantDe } from "@/lib/ecran";
 import { PAGES } from "@/lib/pages";
 import type {
   AgendaEvenements,
@@ -27,6 +29,8 @@ import type {
   JournalLogs,
   ListeObjectifs,
   Objectif,
+  PlanJour,
+  ReponseMinuteur,
   TableauBudget,
   TableauPilote,
   Tache,
@@ -168,9 +172,8 @@ export default async function PageAujourdhui({ searchParams }: Props) {
       const seul = (await cookies()).get(COOKIE_ACCUEIL)?.value === "tableau";
       // Aperçus des grandes cartes (vue du bas) : une page en erreur garde son résumé.
       const ou = <T,>(chemin: string) => apiJarvis<T>(chemin).catch(() => null);
-      const [a, m] = jour.date.split("-").map(Number);
-      const fin = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
-      const [finances, bilan, logs, semaine, pilote, systeme, cours, liste, agenda] = await Promise.all([
+      const demain = new Date(Date.parse(`${jour.date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+      const [finances, bilan, logs, semaine, pilote, systeme, cours, taches, agenda, plan, minuteur] = await Promise.all([
         ou<TableauBudget>("finances"),
         ou<Bilan>("bilan?periode=semaine"),
         ou<JournalLogs>("logs?n=300"),
@@ -178,28 +181,23 @@ export default async function PageAujourdhui({ searchParams }: Props) {
         ou<TableauPilote>("pilote"),
         ou<EtatSysteme>("systeme"),
         ou<{ etat: EtatSavoirs }>("savoirs").then((t) => t?.etat ?? null),
-        // Tâches et rendez-vous du mois : seulement pour le tableau de bord
-        seul ? apiJarvis<{ taches: Tache[] }>("taches") : null,
-        // Agenda injoignable : le tableau s'affiche quand même, sans rendez-vous
-        seul ? ou<AgendaEvenements>(`agenda/evenements?debut=${jour.date.slice(0, 8)}01&fin=${fin}`) : null,
+        // Seulement pour le tableau de bord ; ce qui ne répond pas y manque, sans le bloquer
+        seul ? ou<{ taches: Tache[] }>("taches") : null,
+        seul ? ou<AgendaEvenements>(`agenda/evenements?debut=${jour.date}&fin=${demain}`) : null,
+        seul ? ou<PlanJour>(`plan?date=${jour.date}`) : null,
+        seul ? ou<ReponseMinuteur>("minuteur") : null,
       ]);
       const cartesBas = <CartesPages apercus={{ finances, bilan, logs, semaine, pilote, systeme, cours }} />;
-      if (seul)
+      if (seul) {
+        const lus = { taches, agenda, plan, minuteur, semaine, objectifs: liste, accueil: cartes };
+        const donnees = Object.fromEntries(Object.entries(lus).filter(([, v]) => v !== null)) as Donnees;
         return (
           <DeuxVues
-            haut={
-              <TableauDeBord
-                jour={jour.date}
-                taches={liste?.taches ?? []}
-                evenements={agenda?.evenements ?? []}
-                cartes={cartes}
-                objectifs={objectifs}
-                aujourdhui={jour}
-              />
-            }
+            haut={<TableauDeBord donnees={donnees} instant={{ ...instantDe(new Date()), jour: jour.date }} aujourdhui={jour} masquees={await pagesMasquees()} />}
             bas={cartesBas}
           />
         );
+      }
       tableau = cartesBas;
     }
   } catch (e) {

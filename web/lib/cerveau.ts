@@ -83,7 +83,7 @@ export function destination(
     return "ajoutée à la to-do du projet";
   if (p.destination_table === "rendez_vous") return "ajouté à l'agenda";
   if (p.destination_table === "journal_seances")
-    return "ajoutée à la page Sport";
+    return "ajoutée à la page Santé";
   if (p.destination_table === "journal_quotidien")
     return "notée dans le journal";
   if (p.destination_table !== "taches") return "";

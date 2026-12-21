@@ -7,8 +7,8 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import jarvis as api_jarvis
 from src.api.main import app
+from src.api.routes import commun
 from src.services import journal as svc
 
 H = {"Authorization": "Bearer secret"}
@@ -17,8 +17,8 @@ H = {"Authorization": "Bearer secret"}
 @pytest.fixture
 def client(db, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr(api_jarvis, "today_local", lambda: dt.date(2026, 12, 10))
-    monkeypatch.setattr(api_jarvis, "now_local", lambda: dt.datetime(2026, 12, 10, 21, 0))
+    monkeypatch.setattr(commun, "today_local", lambda: dt.date(2026, 12, 10))
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 10, 21, 0))
     return TestClient(app)
 
 
@@ -150,4 +150,16 @@ def test_pesees_datees_y_compris_2025(client):
     assert (
         client.put("/api/v1/sport/poids/2026-12-11", headers=H, json={"poids_kg": 70}).status_code
         == 422
+    )
+
+
+def test_textes_trop_longs_refuses(client):
+    """Chaque texte de l'API a une longueur maximale : 422, rien n'est écrit."""
+    r = client.put("/api/v1/journal/2026-12-10", headers=H, json={"notions": "x" * 20_001})
+    assert r.status_code == 422
+    assert (
+        client.put(
+            "/api/v1/journal/2026-12-10", headers=H, json={"notions": "x" * 20_000}
+        ).status_code
+        == 200
     )

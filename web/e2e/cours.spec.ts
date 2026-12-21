@@ -7,7 +7,7 @@ test("cours : actualiser, parcourir, ouvrir un fichier, reliés et recherche", a
 }) => {
   await page.goto("/cours");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Cours" }),
+    page.getByRole("heading", { level: 1, name: "Base de connaissance" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Actualiser" }).click();
   const dossiers = page.getByRole("list", { name: "Dossiers" });
@@ -70,7 +70,7 @@ test("cours : carte dans la vue du bas de l'accueil", async ({
   await page.goto("/");
   const carte = page
     .getByRole("navigation", { name: "Autres pages" })
-    .getByRole("link", { name: /^Cours/ });
+    .getByRole("link", { name: /^Base de connaissance/ });
   await expect(carte).toHaveAttribute("href", "/cours");
   await page.goto("/ecole");
   await expect(
@@ -123,7 +123,7 @@ test("cours : galaxie, recherche d'une notion, panneau et retour à la liste", a
     ),
   ).toBe(true);
 
-  await page.getByRole("link", { name: "Voir dans Cours" }).click();
+  await page.getByRole("link", { name: "Voir dans la base" }).click();
   await expect(page).toHaveURL(/q=rigidbody/);
   await expect(page.getByRole("list", { name: "Résultats" })).toContainText(
     "td1-unity.md",

@@ -141,9 +141,9 @@ test("barre d'onglets : sur téléphone et tablette en portrait, mène aux pages
   }
   await expect(page.getByRole("button", { name: "Ouvrir le menu (Ctrl+K)" })).toBeHidden();
   await expect(barre.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
-  await barre.getByRole("link", { name: "Sport" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Sport" })).toBeVisible();
-  await expect(barre.getByRole("link", { name: "Sport" })).toHaveAttribute("aria-current", "page");
+  await barre.getByRole("link", { name: "Santé" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Santé" })).toBeVisible();
+  await expect(barre.getByRole("link", { name: "Santé" })).toHaveAttribute("aria-current", "page");
   await barre.getByRole("link", { name: "Note" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Note du jour" })).toBeVisible();
   // La barre ne cache pas le bas de la page : le dernier élément reste atteignable au-dessus d'elle.
@@ -177,7 +177,7 @@ test("accueil : aucun bloc n'en chevauche un autre", async ({ page }) => {
 test("accueil en tableau de bord : cibles, champs et largeur", async ({ page, context, isMobile }, info) => {
   await context.addCookies([{ name: "jarvis_accueil", value: "tableau", url: info.project.use.baseURL! }]);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 2, name: /Échéances/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ma journée" })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const largeur = page.viewportSize()!.width;
   const debordent = await page.evaluate(
@@ -185,7 +185,7 @@ test("accueil en tableau de bord : cibles, champs et largeur", async ({ page, co
       [...document.querySelectorAll(".deux-vues-haut *")]
         .filter((el) => {
           const r = el.getBoundingClientRect();
-          return r.width > 0 && r.right > largeur + 1 && !el.closest("canvas");
+          return r.width > 0 && r.right > largeur + 1 && !el.closest("canvas") && !el.parentElement!.closest(".barre-choix"); // barre qui défile exprès
         })
         .map((el) => el.tagName)
         .slice(0, 5),

@@ -123,7 +123,6 @@ JARVIS_DB="$BASE" env/bin/python main.py init-db
 etape "Icône et sauvegarde du soir"
 mkdir -p "$HOME/.local/share/applications"
 sed "s|@DIR@|$PROD|g" scripts/jarvis.desktop.in >"$HOME/.local/share/applications/jarvis.desktop"
-sed "s|@DIR@|$PROD|g" scripts/screenpad.desktop.in >"$HOME/.local/share/applications/jarvis-screenpad.desktop"
 bash scripts/systemd/utilisateur/installer.sh >/dev/null
 
 etape "Relance"

@@ -4,7 +4,7 @@ import EcranVue from "@/components/EcranVue";
 
 export const metadata: Metadata = { title: "Jarvis · écran" };
 
-/** Bande du ScreenPad (1920 × 515) : scripts/ecran.sh l'ouvre dans une fenêtre à part, sous l'écran principal. */
+/** Bande du ScreenPad, ouverte par l'appli scripts/screenpad.py sur l'écran tactile du bas. */
 export default function PageEcran() {
   return <EcranVue />;
 }

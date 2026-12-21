@@ -7,8 +7,8 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import jarvis as api_jarvis
 from src.api.main import app
+from src.api.routes import commun
 
 H = {"Authorization": "Bearer secret"}
 
@@ -16,7 +16,7 @@ H = {"Authorization": "Bearer secret"}
 @pytest.fixture
 def client(db, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr(api_jarvis, "today_local", lambda: dt.date(2026, 12, 10))
+    monkeypatch.setattr(commun, "today_local", lambda: dt.date(2026, 12, 10))
     return TestClient(app)
 
 
@@ -27,11 +27,10 @@ def _programme(client, **kw):
     return next(p for p in r.json()["programmes"] if p["nom"] == corps["nom"])
 
 
-def test_tableau_reprend_l_existant(client):
+def test_tableau_d_une_base_neuve(client):
     t = client.get("/api/v1/pilote", headers=H).json()
     assert "Candidature envoyée" in t["statuts"] and t["proche_j"] == 14
-    assert {lien["titre"] for lien in t["liens"]} >= {"Pilotest"}
-    assert t["programmes"]  # programmes cadets de la migration 016/017
+    assert (t["programmes"], t["liens"]) == ([], [])  # rien de personnel au départ
 
 
 def test_badge_date_limite_proche_meme_regle_que_le_compagnon(client):

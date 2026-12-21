@@ -13,7 +13,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from src.api.jarvis import _jour
+from src.api.routes.commun import _jour
 from src.cerveau import analyse, ia, resume, service
 from src.core.tz import now_local
 from src.database.connection import db_session

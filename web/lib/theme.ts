@@ -10,6 +10,8 @@ export type Theme = "ambre" | "sauge" | "lavande";
 export type Mode = "auto" | "clair" | "sombre";
 const CLE_THEME = "jarvis:theme";
 const CLE_MODE = "jarvis:mode";
+// Bande du ScreenPad (/ecran) : toujours lavande, claire ou sombre selon sa touche lune.
+const CLE_NUIT_ECRAN = "jarvis:ecran-nuit";
 export const THEMES: { cle: Theme; nom: string }[] = [
   { cle: "ambre", nom: "Obsidienne et ambre" },
   { cle: "sauge", nom: "Obsidienne et sauge" },
@@ -30,7 +32,7 @@ export const MODES: { cle: Mode; nom: string; palette: string }[] = [
  * aussi la fonction `jarvisTheme` qui réapplique le choix, appelée quand on le change, quand
  * l'appareil passe en clair ou en sombre, et une fois la page lue (barre d'état de l'iPhone).
  */
-export const SCRIPT_THEME = `(function(){var m=matchMedia("(prefers-color-scheme: light)");function p(){var d=document.documentElement,t=null,o=null;try{t=localStorage.getItem("${CLE_THEME}");o=localStorage.getItem("${CLE_MODE}")}catch(e){}if(t==="sauge"||t==="lavande")d.dataset.theme=t;else delete d.dataset.theme;var c=o==="clair"||(o!=="sombre"&&m.matches);d.dataset.mode=c?"clair":"sombre";document.querySelectorAll('meta[name="theme-color"]').forEach(function(x){x.content=c?"#f7f5f2":"#0e0e10"})}window.jarvisTheme=p;p();m.addEventListener("change",p);document.addEventListener("DOMContentLoaded",p)})()`;
+export const SCRIPT_THEME = `(function(){var m=matchMedia("(prefers-color-scheme: light)");function p(){var d=document.documentElement,t=null,o=null;try{t=localStorage.getItem("${CLE_THEME}");o=localStorage.getItem("${CLE_MODE}");if(location.pathname==="/ecran"){t="lavande";o=localStorage.getItem("${CLE_NUIT_ECRAN}")==="1"?"sombre":"clair"}}catch(e){}if(t==="sauge"||t==="lavande")d.dataset.theme=t;else delete d.dataset.theme;var c=o==="clair"||(o!=="sombre"&&m.matches);d.dataset.mode=c?"clair":"sombre";document.querySelectorAll('meta[name="theme-color"]').forEach(function(x){x.content=c?"#f7f5f2":"#0e0e10"})}window.jarvisTheme=p;p();m.addEventListener("change",p);document.addEventListener("DOMContentLoaded",p)})()`;
 
 declare global {
   interface Window {
@@ -63,3 +65,10 @@ export function modeActuel(): Mode {
 
 export const appliquerTheme = (theme: Theme) => garder(CLE_THEME, theme);
 export const appliquerMode = (mode: Mode) => garder(CLE_MODE, mode);
+
+/** Touche lune du ScreenPad : passe la bande en sombre ou la remet en clair ; vrai si sombre. */
+export function basculerNuitEcran(): boolean {
+  const nuit = document.documentElement.dataset.mode !== "sombre";
+  garder(CLE_NUIT_ECRAN, nuit ? "1" : "0");
+  return nuit;
+}

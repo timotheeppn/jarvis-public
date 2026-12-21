@@ -29,7 +29,8 @@ export default function HorsLigne() {
     if (
       "serviceWorker" in navigator &&
       process.env.NODE_ENV === "production" &&
-      !navigator.webdriver
+      !navigator.webdriver &&
+      window.location.pathname !== "/ecran" // la bande du ScreenPad a son propre écran d'attente
     ) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

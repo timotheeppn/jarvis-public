@@ -1,6 +1,6 @@
 /**
  * Visuel de l'accueil, choisi dans Personnalisation ou par Ctrl+K : « jarvis » (la nébuleuse au centre,
- * par défaut) ou « tableau » (tableau de bord en colonnes, inspiré de Second Brain). Gardé dans
+ * par défaut) ou « tableau » (la journée en direct, dans l'esprit de la bande du ScreenPad). Gardé dans
  * un cookie de ce navigateur, que la page d'accueil lit côté serveur : pas d'éclair de l'autre
  * visuel au chargement.
  */

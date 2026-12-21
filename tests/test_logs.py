@@ -7,9 +7,10 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import jarvis as api_jarvis
 from src.api import main as api_main
+from src.api.routes import systeme as routes_systeme
 from src.core import logs
+from src.services import semaine as semaine_svc
 
 H = {"Authorization": "Bearer secret"}
 
@@ -19,7 +20,7 @@ def fichier(tmp_path, monkeypatch):
     f = tmp_path / "jarvis.log"
     monkeypatch.setenv("JARVIS_LOG_FILE", str(f))
     logs.configurer()
-    api_jarvis._envois.clear()
+    routes_systeme._envois.clear()
     return f
 
 
@@ -69,7 +70,7 @@ def test_erreur_500_notee_avec_la_trace(client, fichier, monkeypatch):
     def casse(*_):
         raise RuntimeError("base cassée")
 
-    monkeypatch.setattr(api_jarvis.semaine_svc, "etat", casse)
+    monkeypatch.setattr(semaine_svc, "etat", casse)
     r = client.get("/api/v1/semaine", headers=H)
     assert r.status_code == 500
     (e,) = logs.lire(niveau="ERROR")
@@ -118,7 +119,7 @@ def test_erreur_navigateur_sur_une_ligne_et_debit_limite(client, fichier):
     assert "faux" in e["message"] and "at g (app.js:9:1)" in e["trace"]  # pas une 2e entrée
     for _ in range(40):
         client.post("/api/v1/logs/navigateur", headers=H, json={"message": "boucle"})
-    assert len(logs.lire(niveau="ERROR")) == api_jarvis.MAX_ENVOIS_MINUTE
+    assert len(logs.lire(niveau="ERROR")) == routes_systeme.MAX_ENVOIS_MINUTE
 
 
 def test_lire_sans_fichier(tmp_path, monkeypatch):

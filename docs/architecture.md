@@ -22,7 +22,7 @@
 |---|---|
 | `web/` | Interface Next.js : `app/` (une page par dossier), `components/` (vues, une par page + éléments partagés), `lib/` (types, client d'API, dates), `e2e/` (Playwright) |
 | `web/app/api/jarvis/[...chemin]` | Relais : le navigateur ne connaît jamais le jeton, le serveur Next.js l'ajoute |
-| `src/api/` | Routes FastAPI : `main.py` (jeton, tâches de fond), `jarvis.py` (`/api/v1/*`), `cerveau.py` (`/api/v1/cerveau/*`) |
+| `src/api/` | Routes FastAPI : `main.py` (jeton, tâches de fond), `jarvis.py` (`/api/v1/*`, conventions en tête, assemble `routes/<domaine>.py` ; horloge et aides : `routes/commun.py`), `cerveau.py` (`/api/v1/cerveau/*`) |
 | `src/services/` | Règles métier, une par domaine (journal, objectifs, agenda, planificateur, ecole, budget…) ; ouvre `db_session()` |
 | `src/repositories/` | SQL pur pour les domaines les plus gros (journal, objectifs, pilote, projets) |
 | `src/cerveau/` | Tout ce qui parle à Claude : tri de la note (`analyse`), questions (`question`), actions du chat (`discussion`), résumé de semaine (`resume`), appel de la CLI (`ia`) |

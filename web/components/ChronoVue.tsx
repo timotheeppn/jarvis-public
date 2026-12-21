@@ -4,6 +4,7 @@ import { Maximize2, Pause, Play, SkipForward, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import Reacteur from "@/components/Reacteur";
 import { appel, envoyer, ErreurApi } from "@/lib/client";
 import type { EtatConcentration, EtatMinuteur, Objectif, ReponseMinuteur } from "@/lib/types";
 
@@ -16,6 +17,7 @@ const PREREGLAGES: Record<Exclude<Prereglage, "perso">, [number, number]> = {
   "90/20": [90, 20],
 };
 const SEANCES_SERIE = 4;
+const SUIVI_BANDE_MS = 15_000;
 
 const deux = (n: number) => String(n).padStart(2, "0");
 // MM:SS, ou H:MM:SS au-delà d'une heure
@@ -135,8 +137,11 @@ const ecrireLocal = (cle: string, valeur: string) => {
  * revenant au premier plan (`visibilitychange` → `verifier`).
  * Une fin de phase détectée localement déclenche une lecture du serveur, qui fait réellement
  * avancer la phase et renvoie les `evenements` à annoncer (son, notification, aria-live).
+ * `bande` : la même chose couchée, cadran à gauche et réglages à droite, pour le ScreenPad
+ * (EcranVue.tsx) et l'accueil « Tableau de bord ». Toujours visible, elle relit aussi le serveur pour suivre l'iPhone et l'iPad.
+ * `raccourcis` : touches Espace et F, coupées sur l'accueil (Espace y fait défiler la page).
  */
-export default function ChronoVue({ initial, domaines, objectifs }: { initial: ReponseMinuteur; domaines: Record<string, string>; objectifs: Objectif[] }) {
+export default function ChronoVue({ initial, domaines, objectifs, bande = false, raccourcis = true }: { initial: ReponseMinuteur; domaines: Record<string, string>; objectifs: Objectif[]; bande?: boolean; raccourcis?: boolean }) {
   const [etat, setEtat] = useState<EtatConcentration>(initial.concentration);
   const [minuteur, setMinuteur] = useState<EtatMinuteur>(initial.minuteur);
   const [mode, setMode] = useState<Mode>(initial.minuteur.phase !== "inactif" ? "minuteur" : "chrono");
@@ -264,6 +269,18 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
     return () => document.removeEventListener("visibilitychange", visible);
   }, [verifier]);
 
+  useEffect(() => {
+    if (!bande) return;
+    const id = setInterval(() => void verifier(), SUIVI_BANDE_MS);
+    return () => clearInterval(id);
+  }, [bande, verifier]);
+
+  // Séance lancée depuis un autre appareil : la bande passe au mode qui tourne.
+  const actifAilleurs: Mode | null = minuteur.phase !== "inactif" ? "minuteur" : etat.active ? "chrono" : null;
+  useEffect(() => {
+    if (bande && actifAilleurs) setMode(actifAilleurs);
+  }, [bande, actifAilleurs]);
+
   async function agir(chemin: string, corps?: unknown) {
     setEnvoi(true);
     setErreur(null);
@@ -305,16 +322,18 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
   const reglagesBloques = minuteurActif || chronoActif;
 
   // Titre de l'onglet : temps restant (minuteur) ou écoulé (chrono).
+  const titrePage = useRef("Concentration — Jarvis");
   useEffect(() => {
     const titre = document.title;
+    if (bande) titrePage.current = titre; // au repos, la bande et l'accueil gardent leur titre
     return () => {
       document.title = titre;
     };
-  }, []);
+  }, [bande]);
   useEffect(() => {
     if (!enChrono && (phase === "travail" || phase === "pause")) document.title = `${texte} · ${LIBELLE_PHASE[phase]} — Jarvis`;
     else if (enChrono && chronoActif) document.title = `${texte} · Chrono — Jarvis`;
-    else document.title = "Concentration — Jarvis";
+    else document.title = titrePage.current;
   }, [texte, phase, enChrono, chronoActif]);
 
   // ─── Actions ───
@@ -360,6 +379,7 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
   const principale = useRef(actionPrincipale);
   principale.current = actionPrincipale;
   useEffect(() => {
+    if (!raccourcis) return;
     const clavier = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.target as HTMLElement | null)?.closest("input, textarea, select, button, a, [role='radio'], dialog")) return;
@@ -368,7 +388,7 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
     };
     window.addEventListener("keydown", clavier);
     return () => window.removeEventListener("keydown", clavier);
-  }, []);
+  }, [raccourcis]);
 
   function ouvrirPlein() {
     setPlein(true);
@@ -399,7 +419,7 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
     const clavier = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest("input, textarea, select")) return;
       if (e.key === "Escape" && pleinRef.current) fermerPlein();
-      else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !pleinRef.current) ouvrirPlein();
+      else if (raccourcis && (e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !pleinRef.current) ouvrirPlein();
     };
     window.addEventListener("keydown", clavier);
     return () => window.removeEventListener("keydown", clavier);
@@ -451,73 +471,197 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
     return [morceaux.slice(0, -1).join(":"), morceaux.at(-1) ?? "00"];
   })();
 
+  // ─── Morceaux communs aux deux dispositions ───
+  const entete = (
+  <div className="flex w-full items-center justify-between gap-3">
+    <div role="radiogroup" aria-label="Mode" className="segment" onKeyDown={touchesSegment}>
+      {(["minuteur", "chrono"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          data-mode={m}
+          aria-checked={mode === m}
+          tabIndex={mode === m ? 0 : -1}
+          disabled={reglagesBloques && mode !== m}
+          onClick={() => changerMode(m)}
+        >
+          {m === "chrono" ? "Chrono" : "Minuteur"}
+        </button>
+      ))}
+    </div>
+    <button type="button" className="bouton flex h-11 w-11 shrink-0 items-center justify-center !p-0" aria-label="Plein écran" title="Plein écran" onClick={ouvrirPlein}>
+      <Maximize2 aria-hidden size={20} className="h-5 w-5" />
+    </button>
+  </div>
+  );
+  const choixDomaine = (
+  <div role="radiogroup" aria-label="Domaine" className="barre-choix">
+    {Object.entries(domaines).map(([cle, libelle]) => (
+      <button
+        key={cle}
+        type="button"
+        role="radio"
+        className="puce"
+        aria-checked={domaineAffiche === cle}
+        disabled={reglagesBloques && domaineAffiche !== cle}
+        onClick={() => setDomaine(cle)}
+      >
+        {libelle}
+      </button>
+    ))}
+  </div>
+  );
+  const cadran = (
+  <div className="cadran-anneau" data-etat={suspendu ? "suspendu" : enPausePomodoro && !enChrono ? "pause" : "travail"}>
+    {bande && (
+      <div className="orbe">
+        {/* L'orbe respire pendant une séance ; au repos, image fixe (bande allumée toute la journée). */}
+        <Reacteur ips={tourne ? 12 : 0} />
+      </div>
+    )}
+    <svg viewBox="0 0 120 120" aria-hidden>
+      <circle className="piste" cx="60" cy="60" r="54" />
+      <circle
+        className="progres"
+        cx="60"
+        cy="60"
+        r="54"
+        stroke={couleur}
+        strokeDasharray={CIRCONFERENCE}
+        strokeDashoffset={CIRCONFERENCE * (1 - Math.min(1, Math.max(0, part)))}
+      />
+    </svg>
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
+      {!enChrono && (
+        <span className="text-xs font-bold tracking-widest uppercase" style={{ color: couleur }}>
+          {LIBELLE_PHASE[phase]}
+        </span>
+      )}
+      <span role="timer" aria-live="off" aria-label={`${enChrono ? "Temps écoulé" : "Temps restant"} : ${texte}`} className="chiffres-cadran">
+        {texte}
+      </span>
+      <span className="texte-doux max-w-[70%] truncate text-sm">{enChrono ? `Chrono · ${nomDomaine}` : nomDomaine}</span>
+      {!enChrono && (
+        <span className="mt-1 flex gap-1.5" role="img" aria-label={`Séance ${Math.min(pleines + (phase === "travail" ? 1 : 0), SEANCES_SERIE)} sur ${SEANCES_SERIE}`}>
+          {Array.from({ length: SEANCES_SERIE }, (_, i) => (
+            <span key={i} className="h-2 w-2 rounded-full border" style={{ borderColor: couleur, background: i < pleines ? couleur : "transparent" }} />
+          ))}
+        </span>
+      )}
+    </div>
+  </div>
+  );
+  const boutons = (
+  <div className="flex flex-wrap items-center justify-center gap-3">
+    <button
+      type="button"
+      className="bouton bouton-principal flex min-w-44 items-center justify-center gap-2"
+      disabled={envoi || (!enChrono && phase === "inactif" && Boolean(persoInvalide))}
+      onClick={() => void actionPrincipale.faire()}
+    >
+      <Icone aria-hidden size={18} /> {actionPrincipale.libelle}
+    </button>
+    {!enChrono && enPausePomodoro && !(bande && phase === "pret") && (
+      <button type="button" className="bouton flex items-center gap-2" disabled={envoi} onClick={() => agir("minuteur/passer")}>
+        <SkipForward aria-hidden size={18} /> Passer la pause
+      </button>
+    )}
+    {((enChrono && chronoActif) || (!enChrono && minuteurActif)) && (
+      <button
+        type="button"
+        className="bouton flex items-center gap-2"
+        disabled={envoi}
+        onClick={() => (enChrono ? agir("concentration/arreter").then(() => setChronoEnPause(false)) : agir("minuteur/arreter"))}
+      >
+        <Square aria-hidden size={16} /> Arrêter
+      </button>
+    )}
+  </div>
+  );
+  const choixDuree = !enChrono && (
+    <div role="radiogroup" aria-label="Durée" className="barre-choix">
+      {([...Object.keys(PREREGLAGES), ...(bande ? [] : ["perso"])] as Prereglage[]).map((p) => (
+        <button
+          key={p}
+          type="button"
+          role="radio"
+          className="puce"
+          aria-checked={prereglage === p}
+          disabled={minuteurActif && prereglage !== p}
+          onClick={() => {
+            setPrereglage(p);
+            ecrireLocal("jarvis:prereglage", p);
+          }}
+        >
+          {p === "perso" ? (
+            "Perso"
+          ) : (
+            <>
+              {PREREGLAGES[p][0]} min<span className="detail">pause {PREREGLAGES[p][1]}</span>
+            </>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+  const alerte = (erreur || persoInvalide) && (
+    <p role="alert" className="text-sm" style={{ color: "var(--alerte)" }}>
+      {erreur || persoInvalide}
+    </p>
+  );
+  const annonceVocale = (
+    <p className="sr-only" aria-live="polite">
+      {annonce}
+    </p>
+  );
+  const pleinEcran = plein && (
+    <div className="plein-ecran" role="dialog" aria-modal="true" aria-label="Minuteur en plein écran" data-etat={suspendu ? "suspendu" : "actif"}>
+      <button type="button" className="rond justify-self-start" aria-label="Quitter le plein écran" onClick={fermerPlein} autoFocus>
+        <X aria-hidden size={20} />
+      </button>
+      <div className="flex flex-col items-center gap-3 self-center">
+        <div className="chiffres" aria-hidden>
+          <span>{hautPlein}</span>
+          <span>{basPlein}</span>
+        </div>
+        <span className="text-sm" style={{ color: "#77777f" }}>
+          {enChrono ? `Chrono · ${nomDomaine}` : `${LIBELLE_PHASE[phase]} · ${nomDomaine}`}
+        </span>
+      </div>
+      <button type="button" className="basculer" aria-label={actionPrincipale.libelle} disabled={envoi} onClick={() => void actionPrincipale.faire()}>
+        <span>
+          <Icone aria-hidden size={24} />
+        </span>
+      </button>
+    </div>
+  );
+
+  if (bande) {
+    return (
+      <section aria-label="Concentration" className="chrono-bande">
+        {cadran}
+        <div className="reglages">
+          {entete}
+          {choixDomaine}
+          {choixDuree}
+          {(alerte || enChrono) && <div className="min-h-0 flex-1 text-sm">{alerte || <p className="texte-doux">{statut}</p>}</div>}
+          {boutons}
+        </div>
+        {annonceVocale}
+        {pleinEcran}
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Chrono" className="verre bloc flex flex-col items-center gap-4 p-4 md:p-6">
-      <div className="flex w-full items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Mode" className="segment" onKeyDown={touchesSegment}>
-          {(["minuteur", "chrono"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              data-mode={m}
-              aria-checked={mode === m}
-              tabIndex={mode === m ? 0 : -1}
-              disabled={reglagesBloques && mode !== m}
-              onClick={() => changerMode(m)}
-            >
-              {m === "chrono" ? "Chrono" : "Minuteur"}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="bouton flex h-11 w-11 shrink-0 items-center justify-center p-0" aria-label="Plein écran" title="Plein écran" onClick={ouvrirPlein}>
-          <Maximize2 aria-hidden size={20} className="h-5 w-5" />
-        </button>
-      </div>
+      {entete}
 
       {/* Les deux barres : domaine, puis durée (minuteur) */}
       <div className="flex w-full flex-col gap-2">
-        <div role="radiogroup" aria-label="Domaine" className="barre-choix">
-          {Object.entries(domaines).map(([cle, libelle]) => (
-            <button
-              key={cle}
-              type="button"
-              role="radio"
-              className="puce"
-              aria-checked={domaineAffiche === cle}
-              disabled={reglagesBloques && domaineAffiche !== cle}
-              onClick={() => setDomaine(cle)}
-            >
-              {libelle}
-            </button>
-          ))}
-        </div>
-        {!enChrono && (
-          <div role="radiogroup" aria-label="Durée" className="barre-choix">
-            {([...Object.keys(PREREGLAGES), "perso"] as Prereglage[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                className="puce"
-                aria-checked={prereglage === p}
-                disabled={minuteurActif && prereglage !== p}
-                onClick={() => {
-                  setPrereglage(p);
-                  ecrireLocal("jarvis:prereglage", p);
-                }}
-              >
-                {p === "perso" ? (
-                  "Perso"
-                ) : (
-                  <>
-                    {PREREGLAGES[p][0]} min<span className="detail">pause {PREREGLAGES[p][1]}</span>
-                  </>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
+        {choixDomaine}
+        {choixDuree}
         {!enChrono && prereglage === "perso" && !minuteurActif && (
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             {(["travail", "pause"] as const).map((k) => (
@@ -541,75 +685,14 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
       </div>
 
       {/* Cadran : anneau de progression, grands chiffres fins */}
-      <div className="cadran-anneau" data-etat={suspendu ? "suspendu" : enPausePomodoro && !enChrono ? "pause" : "travail"}>
-        <svg viewBox="0 0 120 120" aria-hidden>
-          <circle className="piste" cx="60" cy="60" r="54" />
-          <circle
-            className="progres"
-            cx="60"
-            cy="60"
-            r="54"
-            stroke={couleur}
-            strokeDasharray={CIRCONFERENCE}
-            strokeDashoffset={CIRCONFERENCE * (1 - Math.min(1, Math.max(0, part)))}
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
-          {!enChrono && (
-            <span className="text-xs font-bold tracking-widest uppercase" style={{ color: couleur }}>
-              {LIBELLE_PHASE[phase]}
-            </span>
-          )}
-          <span role="timer" aria-live="off" aria-label={`${enChrono ? "Temps écoulé" : "Temps restant"} : ${texte}`} className="chiffres-cadran">
-            {texte}
-          </span>
-          <span className="texte-doux max-w-[70%] truncate text-sm">{enChrono ? `Chrono · ${nomDomaine}` : nomDomaine}</span>
-          {!enChrono && (
-            <span className="mt-1 flex gap-1.5" role="img" aria-label={`Séance ${Math.min(pleines + (phase === "travail" ? 1 : 0), SEANCES_SERIE)} sur ${SEANCES_SERIE}`}>
-              {Array.from({ length: SEANCES_SERIE }, (_, i) => (
-                <span key={i} className="h-2 w-2 rounded-full border" style={{ borderColor: couleur, background: i < pleines ? couleur : "transparent" }} />
-              ))}
-            </span>
-          )}
-        </div>
-      </div>
+      {cadran}
 
       <p className="texte-doux text-center text-sm">{statut}</p>
-      <p className="sr-only" aria-live="polite">
-        {annonce}
-      </p>
+      {annonceVocale}
 
       {/* Un seul bouton principal par état ; les autres en secondaire */}
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          className="bouton bouton-principal flex min-w-44 items-center justify-center gap-2"
-          disabled={envoi || (!enChrono && phase === "inactif" && Boolean(persoInvalide))}
-          onClick={() => void actionPrincipale.faire()}
-        >
-          <Icone aria-hidden size={18} /> {actionPrincipale.libelle}
-        </button>
-        {!enChrono && enPausePomodoro && (
-          <button type="button" className="bouton flex items-center gap-2" disabled={envoi} onClick={() => agir("minuteur/passer")}>
-            <SkipForward aria-hidden size={18} /> Passer la pause
-          </button>
-        )}
-        {((enChrono && chronoActif) || (!enChrono && minuteurActif)) && (
-          <button
-            type="button"
-            className="bouton flex items-center gap-2"
-            disabled={envoi}
-            onClick={() => (enChrono ? agir("concentration/arreter").then(() => setChronoEnPause(false)) : agir("minuteur/arreter"))}
-          >
-            <Square aria-hidden size={16} /> Arrêter
-          </button>
-        )}
-      </div>
-      {(erreur || persoInvalide) && (
-        <p role="alert" className="text-sm" style={{ color: "var(--alerte)" }}>
-          {erreur || persoInvalide}
-        </p>
-      )}
+      {boutons}
+      {alerte}
 
       {/* Options : bruit blanc, pause longue, objectif lié */}
       <div className="flex w-full flex-wrap items-center justify-center gap-2 border-t pt-4" style={{ borderColor: "var(--bord-verre)" }}>
@@ -636,27 +719,7 @@ export default function ChronoVue({ initial, domaines, objectifs }: { initial: R
       </div>
       <p className="texte-doux hidden text-xs md:block">Espace : démarrer ou mettre en pause · F : plein écran</p>
 
-      {plein && (
-        <div className="plein-ecran" role="dialog" aria-modal="true" aria-label="Minuteur en plein écran" data-etat={suspendu ? "suspendu" : "actif"}>
-          <button type="button" className="rond justify-self-start" aria-label="Quitter le plein écran" onClick={fermerPlein} autoFocus>
-            <X aria-hidden size={20} />
-          </button>
-          <div className="flex flex-col items-center gap-3 self-center">
-            <div className="chiffres" aria-hidden>
-              <span>{hautPlein}</span>
-              <span>{basPlein}</span>
-            </div>
-            <span className="text-sm" style={{ color: "#77777f" }}>
-              {enChrono ? `Chrono · ${nomDomaine}` : `${LIBELLE_PHASE[phase]} · ${nomDomaine}`}
-            </span>
-          </div>
-          <button type="button" className="basculer" aria-label={actionPrincipale.libelle} disabled={envoi} onClick={() => void actionPrincipale.faire()}>
-            <span>
-              <Icone aria-hidden size={24} />
-            </span>
-          </button>
-        </div>
-      )}
+      {pleinEcran}
     </section>
   );
 }

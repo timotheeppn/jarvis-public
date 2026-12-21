@@ -11,18 +11,13 @@ from src.services import pilote as svc
 JOUR = dt.date(2026, 12, 9)
 
 
-def test_programmes_de_depart(db):
+def test_base_neuve_sans_programmes_ni_liens(db):
+    """Rien de personnel dans les données de départ : chacun ajoute ses programmes et ses liens."""
     t = svc.tableau(JOUR)
-    noms = {p["nom"] for p in t["programmes"]}
-    assert {"Programme Cadets Air France", "Luxair Pilot Cadet Program"} <= noms
-    assert any(p["organisme"] == "Wizz Air" for p in t["programmes"])
-    assert not any(p["organisme"] == "ENAC" for p in t["programmes"])
-    assert len(t["parcours"]) == 5
+    assert (t["programmes"], t["parcours"], t["liens"]) == ([], [], [])
 
 
 def test_liens_utiles(db):
-    titres = [lien["titre"] for lien in svc.tableau(JOUR)["liens"]]
-    assert titres[0] == "Pilotest" and any("Toulon" in t for t in titres)
     lid = svc.ajouter_lien("Forum", "exemple.fr", "Autre", "")
     assert (
         next(lien for lien in svc.tableau(JOUR)["liens"] if lien["id"] == lid)["url"]

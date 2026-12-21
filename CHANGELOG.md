@@ -4,6 +4,33 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Changé (accueil « Tableau de bord »)
+- **Le tableau de bord de l'accueil est refait dans l'esprit de la bande du ScreenPad** (Personnalisation → Accueil → Tableau de bord) : ce qui est prévu maintenant et la suite, l'outil de concentration avec l'orbe, toute la journée en ruban, les tâches du jour ou en retard à cocher ou reporter (avec « Annuler »), les échéances ou la semaine, et les six domaines en chiffres clés. Il se met à jour tout seul chaque minute. Le calendrier du mois et la liste des tâches sans date n'y sont plus : ils restent dans l'Agenda.
+
+### Changé (ScreenPad)
+- **La bande du ScreenPad est refaite** aux couleurs de Jarvis (lavande, en clair) : ce qui est prévu maintenant, l'outil de concentration complet (chrono et Pomodoro, domaines, durées, plein écran) avec l'orbe au creux du cadran, les tâches du jour ou en retard, les échéances ou la semaine, et toute la journée en ruban avec un repère sur l'instant. Une touche lune passe la bande en sombre. Une tâche cochée ou reportée par erreur s'annule.
+- **Une vraie appli** (`scripts/screenpad.py`) remplace Brave en mode kiosque : elle trouve le ScreenPad quel que soit le zoom de GNOME, se cache quand il est éteint, attend le serveur et revient toute seule. Elle s'installe sur le PC qui a le ScreenPad, avec l'adresse de Jarvis (`docs/installation.md`) ; `scripts/mettre-a-jour.sh` ne l'installe plus.
+
+### Corrigé (ScreenPad)
+- **Jarvis sur un serveur** : les raccourcis de la bande s'ouvraient sur le serveur ; ils s'ouvrent sur le PC, sur l'écran principal. La route `POST /ecran/ouvrir` disparaît.
+- **Compte à rebours** : pendant un Pomodoro, la bande affichait le temps écoulé au lieu du temps restant.
+- **Icône « plein écran »** de la page Concentration, écrasée, redevenue lisible.
+
+### Changé (logo)
+- **Nouveau logo : l'orbe violette sur fond violet sombre**, pour l'icône de l'écran d'accueil (iPhone, iPad, PC), l'onglet du navigateur et le menu. Sur iPhone, la nouvelle icône s'affiche après avoir supprimé puis rajouté Jarvis à l'écran d'accueil. L'icône du lanceur PC (`scripts/jarvis.png`) et celle de l'appli ScreenPad (`scripts/screenpad.png`) suivent aussi.
+
+### Corrigé (Revue)
+- **Priorité effacée pendant la saisie** : changer le mode de la semaine juste avant d'écrire une priorité pouvait effacer le texte tapé sans l'enregistrer. Les champs ne reprennent plus la valeur du serveur que si elle a changé.
+
+### Changé (Santé)
+- **L'onglet Sport s'appelle Santé** (barre du bas, menu, carte de l'accueil, titre de la page). Il garde sport, kiné, poids et sommeil. L'adresse reste `/sport`, et « ouvre sport » marche toujours.
+
+### Corrigé (Minuteur)
+- **Séance comptée deux fois** : quand le PC, l'iPhone et l'iPad voyaient la fin d'une séance au même instant, ses minutes pouvaient s'ajouter deux fois au journal. Seul le premier écran l'arrête maintenant.
+
+### Retiré (données de départ)
+- **Plus de programmes, d'étapes ni de liens Pilote dans les données d'une base neuve**. La page Pilote démarre vide, et chacun ajoute les siens. Une base existante ne change pas.
+
 ### Ajouté (Échanges : pochettes de révision)
 - **« Regroupe-moi tout sur AI05, je veux réviser »** : Jarvis crée une pochette avec les fichiers de cours de la matière (toutes années confondues, et ceux qui parlent du sujet), les notes Obsidian de la matière et ses échéances ouvertes (action de discussion `regrouper`). Claude connaît la liste des matières de tes fichiers de cours. Une pochette du même titre refaite le même jour remplace l'ancienne, et rien n'est créé si rien n'est trouvé.
 - **Vue Pochettes de la Base de connaissance** (la page Cours s'appelle maintenant Base de connaissance) : les pochettes, de la plus récente à la plus ancienne. Chaque fichier ouvre sa fiche ou se télécharge (PC, iPhone, iPad), chaque note s'ouvre dans Obsidian. Supprimer une pochette ne touche jamais aux fichiers.
@@ -62,7 +89,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 ### Ajouté (Cours, Système, Logs)
 - **Cours** devient une grande carte de la vue du bas de l'accueil (avec le nombre de fichiers et la date de mise à jour), à l'adresse `/cours`, et n'est plus un lien de la page École. La vue du bas a maintenant 8 cartes, en deux rangées de 4.
 - **Système : « Ce qui tourne sur le PC »** : services Jarvis et pilotage à distance (`systemctl --user status jarvis claude-remote`), ports ouverts (`ss -ltnp`), programmes les plus gourmands (comme `htop`, en photo), charge, mémoire et disque. Chaque sortie se copie pour la coller à Claude.
-- **Logs : commandes à copier** depuis l'ordinateur de dev : lancer le Jarvis de dev, rafraîchir sa base avec la vraie, mettre le vrai Jarvis à jour, suivre son journal, voir ses programmes. Réglages `JARVIS_SSH` (PC de Jarvis, ex. `tim@jarvis-serveur`) et `JARVIS_DEV_DOSSIER` (défaut `~/Projets/jarvis`).
+- **Logs : commandes à copier** depuis l'ordinateur de dev : lancer le Jarvis de dev, rafraîchir sa base avec la vraie, mettre le vrai Jarvis à jour, suivre son journal, voir ses programmes. Réglages `JARVIS_SSH` (PC de Jarvis, ex. `moi@mon-serveur`) et `JARVIS_DEV_DOSSIER` (défaut `~/Projets/jarvis`).
 
 ### Ajouté (Savoirs)
 - **Onglet Savoirs** (devenu **Cours**) : tes fichiers de cours, en lecture seule (Jarvis n'y écrit ni ne déplace jamais rien). Dossiers à régler dans `JARVIS_SAVOIRS_DOSSIERS` (secrets.env, séparés par « : »). Arbre des dossiers avec fil d'Ariane, fiche d'un fichier (ouvrir, télécharger, aperçu PDF, image ou texte), et **Reliés** : même matière dans un autre semestre ou une autre année (« Maths » en PT et « Mathématiques » en PCSI), même sujet (mots-clés communs), même dossier. **Recherche dans le contenu** des PDF, documents, textes et code. L'index se met à jour chaque nuit et par le bouton « Actualiser ». Lire le texte des PDF demande `pdftotext` (`sudo apt install poppler-utils`).

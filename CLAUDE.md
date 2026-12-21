@@ -9,7 +9,7 @@ Jarvis sert à atteindre les objectifs décrits dans les **3 documents de la mé
 ## Carte
 
 - `web/` : interface Next.js (App Router, React, Tailwind). Une page = `web/app/<page>/page.tsx` + une vue `web/components/<Page>Vue.tsx`. Types partagés : `web/lib/types.ts`. Appels serveur : `web/lib/api.ts` ; côté navigateur : `web/lib/client.ts` qui passe par le relais `web/app/api/jarvis/[...chemin]`.
-- `src/api/` : FastAPI. `jarvis.py` (`/api/v1/*`), `cerveau.py` (`/api/v1/cerveau/*`), `main.py` (jeton, tâches de fond).
+- `src/api/` : FastAPI. `jarvis.py` (`/api/v1/*`, conventions en tête, assemble `routes/<domaine>.py` ; horloge et aides : `routes/commun.py`), `cerveau.py` (`/api/v1/cerveau/*`), `main.py` (jeton, tâches de fond).
 - `src/services/` : règles métier par domaine. `src/repositories/` : SQL pur (journal, objectifs, pilote, projets).
 - `src/cerveau/` : tout appel à Claude (`ia.py` lance `claude -p` avec un schéma JSON). `discussion.py` exécute les actions du chat (rdv, tâche, replanifier) et écrit l'historique Markdown dans Obsidian.
 - `src/jarvis/compagnon.py` : réponses sans IA (navigation, relances).

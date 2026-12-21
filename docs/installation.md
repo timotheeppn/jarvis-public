@@ -40,7 +40,14 @@ Le lanceur crée le jeton de l'API s'il manque (`~/Jarvis/web/.env.local`, repri
 
 ## Bande du ScreenPad
 
-L'appli **ScreenPad** du centre d'applications (installée par `scripts/mettre-a-jour.sh`, clic droit : « Fermer la bande ») et `scripts/ecran.sh` ouvrent la page `/ecran` en plein écran sur le ScreenPad (écran tactile de 1920 × 515 sous l'écran principal), dans un profil Brave à part. `scripts/ecran.sh http://localhost:8530/ecran` l'ouvre sur le Jarvis de dev. Alt+F4 la ferme. Ses raccourcis (note, Jarvis, concentration, objectifs) s'ouvrent dans Brave sur l'écran principal.
+Sur le PC qui a le ScreenPad (écran tactile sous l'écran principal, ZenBook Duo), que Jarvis y tourne ou soit sur un serveur :
+
+```bash
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-webkit-6.0   # souvent déjà là sous GNOME
+scripts/screenpad.py installer https://<serveur>.<tailnet>.ts.net   # sans adresse : http://localhost:8520
+```
+
+L'appli **ScreenPad** apparaît dans le centre d'applications (clic droit : « Fermer la bande »). Elle est copiée dans `~/.local/share/jarvis-screenpad` : relancer la commande pour la mettre à jour ou changer d'adresse. `scripts/screenpad.py http://localhost:8530` ouvre la bande sur le Jarvis de dev. Les raccourcis s'ouvrent dans Brave (sinon le navigateur par défaut), sur l'écran principal.
 
 ## Réglages
 
@@ -98,7 +105,7 @@ puis `systemctl --user enable --now jarvis-dictee`. Sur les deux PC, dans `~/.co
 
 ## CI sur le Zenbook
 
-Les workflows (`ci.yml`, `web.yml`) tournent sur un runner GitHub Actions auto-hébergé sur le Zenbook (label `jarvis-zenbook`), enregistré pour le seul dépôt privé : jamais sur un dépôt public, où n'importe qui pourrait lui faire exécuter du code. Les tests n'ont lieu que quand le Zenbook est allumé et la session ouverte ; sinon les runs attendent.
+Les workflows (`ci.yml`, `web.yml`) tournent sur un runner GitHub Actions auto-hébergé sur le Zenbook (label `jarvis-zenbook`), enregistré pour le seul dépôt privé : jamais sur un dépôt public, où n'importe qui pourrait lui faire exécuter du code. Ils ne se lancent que sur les pull requests (pas au push sur `main` : la PR fusionnée a déjà été testée), et seulement quand le Zenbook est allumé et la session ouverte ; sinon les runs attendent.
 
 Installation (une fois) : télécharger le runner Linux x64 depuis les releases de `actions/runner` dans `~/actions-runner-jarvis`, puis
 

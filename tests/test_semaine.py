@@ -19,7 +19,7 @@ DIMANCHE = dt.date(2026, 12, 13)
 @pytest.fixture
 def client(db, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr("src.api.jarvis.today_local", lambda: MERCREDI)
+    monkeypatch.setattr("src.api.routes.commun.today_local", lambda: MERCREDI)
     return TestClient(app)
 
 
@@ -98,7 +98,7 @@ def test_saisies_refusees(client, chemin, corps):
 
 
 def test_revue_du_dimanche(client, monkeypatch):
-    monkeypatch.setattr("src.api.jarvis.today_local", lambda: DIMANCHE)
+    monkeypatch.setattr("src.api.routes.commun.today_local", lambda: DIMANCHE)
     client.put("/api/v1/semaine/2026-12-07", json={"mode": "plan_b"}, headers=H)
     e = client.get("/api/v1/semaine", headers=H).json()
     assert e["revue"] == {
@@ -122,7 +122,7 @@ def test_revue_du_dimanche(client, monkeypatch):
 
 
 def test_revue_oubliee_se_rattrape_le_lundi(client, monkeypatch):
-    monkeypatch.setattr("src.api.jarvis.today_local", lambda: dt.date(2026, 12, 14))
+    monkeypatch.setattr("src.api.routes.commun.today_local", lambda: dt.date(2026, 12, 14))
     r = client.get("/api/v1/semaine", headers=H).json()["revue"]
     assert r["semaine"] == "2026-12-14" and r["due"] and r["bilan"]["semaine"] == "2026-12-07"
 

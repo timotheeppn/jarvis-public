@@ -13,6 +13,7 @@ import { useEffect, useRef } from "react";
  *
  * Coût : 7 dégradés et ~340 points par image ; arrêtée quand l'onglet est caché ou la
  * nébuleuse hors écran ; une seule image fixe si l'utilisateur limite les animations.
+ * `ips` borne les images par seconde (0 : image fixe) là où elle reste affichée toute la journée.
  */
 
 type Nappe = { x: number; y: number; r: number; teinte: 0 | 1 | 2; alpha: number; vitesse: number; phase: number };
@@ -80,7 +81,7 @@ function texteGrain(): HTMLCanvasElement {
   return c;
 }
 
-export default function Galaxie({ className = "" }: { className?: string }) {
+export default function Galaxie({ className = "", ips }: { className?: string; ips?: number }) {
   const toile = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -90,7 +91,8 @@ export default function Galaxie({ className = "" }: { className?: string }) {
     const { nappes, grains, lumieres } = creer();
     const grain = ctx.createPattern(texteGrain(), "repeat");
     let teintes = lireTeintes();
-    const fixe = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fixe = ips === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const intervalle = ips ? 1000 / ips : 0;
     let l = 0;
     let h = 0;
     let visible = true;
@@ -163,11 +165,12 @@ export default function Galaxie({ className = "" }: { className?: string }) {
     };
 
     const boucle = (maintenant: number) => {
-      const dt = dernier ? Math.min(0.05, (maintenant - dernier) / 1000) : 0;
+      anim = requestAnimationFrame(boucle);
+      if (maintenant - dernier < intervalle) return;
+      const dt = dernier ? Math.min(0.05 + intervalle / 1000, (maintenant - dernier) / 1000) : 0;
       dernier = maintenant;
       t += dt;
       dessiner();
-      anim = requestAnimationFrame(boucle);
     };
     const demarrer = () => {
       if (fixe || anim || !visible || document.hidden) return;
@@ -213,7 +216,7 @@ export default function Galaxie({ className = "" }: { className?: string }) {
       theme.disconnect();
       document.removeEventListener("visibilitychange", onglet);
     };
-  }, []);
+  }, [ips]);
 
   return <canvas ref={toile} aria-hidden className={`block h-full w-full ${className}`} />;
 }

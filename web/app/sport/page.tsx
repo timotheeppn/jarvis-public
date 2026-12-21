@@ -19,7 +19,7 @@ export default async function PageSport() {
       <div>
         <RetourAujourdhui />
       </div>
-      <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Sport</h1>
+      <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Santé</h1>
       <SportVue initial={tableau} />
     </div>
   );

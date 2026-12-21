@@ -5,7 +5,7 @@
  * (hors-ligne.html) s'affiche à la place, avec une note à écrire et un minuteur de
  * concentration : notes et séances partiront plus tard.
  */
-var CACHE = "jarvis-hors-ligne-v2";
+var CACHE = "jarvis-hors-ligne-v3";
 var FICHIERS = ["/hors-ligne.html", "/notes-en-attente.js", "/seances-en-attente.js", "/icones/icone-192.png"];
 
 self.addEventListener("install", function (e) {

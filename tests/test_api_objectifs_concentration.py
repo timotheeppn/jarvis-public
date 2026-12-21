@@ -7,8 +7,8 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import jarvis as api_jarvis
 from src.api.main import app
+from src.api.routes import commun
 from src.services import concentration as conc
 from src.services import journal as journal_svc
 from src.services import objectifs as obj_svc
@@ -25,8 +25,8 @@ def horloge():
 @pytest.fixture
 def client(db, monkeypatch, horloge):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
-    monkeypatch.setattr(api_jarvis, "today_local", lambda: JOUR)
-    monkeypatch.setattr(api_jarvis, "now_local", lambda: horloge["t"])
+    monkeypatch.setattr(commun, "today_local", lambda: JOUR)
+    monkeypatch.setattr(commun, "now_local", lambda: horloge["t"])
     return TestClient(app)
 
 
@@ -483,3 +483,23 @@ def test_minuteur_interroge_par_plusieurs_ecrans_a_la_fois(client, horloge, monk
     m = _m(client).json()["minuteur"]
     assert m["phase"] == "pause" and m["cycles"] == 1
     assert journal_svc.lire("2026-12-10")["focus_min"] == 25
+
+
+def test_deux_arrets_croises_ne_comptent_la_seance_qu_une_fois(db, monkeypatch):
+    """Course reproduite à coup sûr : un second écran arrête la séance entre la lecture et la
+    clôture du premier. La séance n'entre qu'une fois dans le journal."""
+    debut, fin = dt.datetime(2026, 12, 10, 9, 0), dt.datetime(2026, 12, 10, 9, 25)
+    conc.demarrer(debut, None, None)
+    secondes = conc._secondes
+    croise = []
+
+    def autre_ecran_arrete_entre_temps(maintenant, session):
+        if not croise:
+            croise.append(True)
+            conc.arreter(maintenant)  # l'autre écran, sur sa propre connexion
+        return secondes(maintenant, session)
+
+    monkeypatch.setattr(conc, "_secondes", autre_ecran_arrete_entre_temps)
+    with pytest.raises(conc.ConcentrationImpossible):
+        conc.arreter(fin)
+    assert croise and journal_svc.lire("2026-12-10")["focus_min"] == 25

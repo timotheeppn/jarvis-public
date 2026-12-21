@@ -7,7 +7,12 @@ const THEMES = [
   { nom: "sombre-ambre", theme: "ambre", mode: "sombre" },
   { nom: "clair-lavande", theme: "lavande", mode: "clair" },
 ];
-const PAGES = [{ nom: "accueil", adresse: "/" }];
+// `tableau` : accueil « Tableau de bord ». `bande` : taille du ScreenPad, sur ordinateur seulement.
+const PAGES = [
+  { nom: "accueil", adresse: "/" },
+  { nom: "tableau", adresse: "/", tableau: true },
+  { nom: "screenpad", adresse: "/ecran", bande: true },
+];
 const DOSSIER = path.resolve(__dirname, "../../docs/images");
 const iso = (jours: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + jours * 86_400_000));
@@ -27,6 +32,7 @@ test.beforeAll(async ({ request }) => {
     await api("/taches", { titre, date_echeance: iso(j) });
   for (const [minutes, domaine, j] of [[50, "ecole", 0], [25, "projet-perso", 0], [90, "ecole", -1], [50, "sport", -2], [75, "projet-perso", -3]] as const)
     await api("/concentration/ajouter", { minutes, domaine, date: iso(j) });
+  await api("/plan", {});
 });
 
 for (const t of THEMES) {
@@ -36,6 +42,9 @@ for (const t of THEMES) {
       localStorage.setItem("jarvis:mode", mode);
     }, [t.theme, t.mode]);
     for (const p of PAGES) {
+      if (p.bande && info.project.name !== "ordinateur") continue;
+      if (p.bande) await page.setViewportSize({ width: 1536, height: 412 });
+      await page.context().addCookies([{ name: "jarvis_accueil", value: p.tableau ? "tableau" : "jarvis", url: info.project.use.baseURL! }]);
       await page.goto(p.adresse);
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(800); // animations d'entrée

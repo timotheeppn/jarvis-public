@@ -100,11 +100,11 @@ def test_historique_markdown_du_jour():
 
 
 def test_api_discuter_execute_et_note(db, conn, monkeypatch):
-    from src.api import jarvis as route
     from src.api.main import app
+    from src.api.routes import commun
 
     monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
-    monkeypatch.setattr(route, "now_local", lambda: dt.datetime(2026, 12, 9, 9, 30))
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 9, 9, 30))
     monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
     monkeypatch.setattr(
         ia,
@@ -200,12 +200,12 @@ def test_valider_note_valide_ce_qui_peut_l_etre(conn, monkeypatch):
 def test_api_discuter_remplit_la_note_du_jour_sans_doublon(db, conn, monkeypatch):
     """« Je me suis levé à midi et j'ai compris les graphes » : le lever va dans le journal
     (action), la phrase dans la note du jour ; le tri de la note ne repropose pas le lever."""
-    from src.api import jarvis as route
     from src.api.main import app
+    from src.api.routes import commun
     from src.cerveau import service
 
     monkeypatch.setattr(agenda_svc, "signaler", lambda: None)
-    monkeypatch.setattr(route, "now_local", lambda: dt.datetime(2026, 12, 9, 13, 0))
+    monkeypatch.setattr(commun, "now_local", lambda: dt.datetime(2026, 12, 9, 13, 0))
     monkeypatch.setattr(ia, "programme", lambda: "/bin/claude-factice")
     monkeypatch.setattr(
         ia,
@@ -397,13 +397,22 @@ def test_modifier_rdv_annule_introuvable_et_inchange(conn, monkeypatch):
     assert conn.execute("SELECT count(*) FROM rendez_vous").fetchone()[0] == 0
 
 
-def test_jarvis_se_connait(conn, monkeypatch):
+def test_jarvis_se_connait(conn, monkeypatch, tmp_path):
     from src.services import systeme
 
+    # Un audit fictif : le vrai (docs/AUDIT-*.md) n'est pas dans toutes les copies du dépôt
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/AUDIT-2026-01-01.md").write_text(
+        "# Audit\n\n## 7. Plan d'action\n\n**Lot 3**\n1. [ ] Sauvegarde hors machine\n"
+    )
+    monkeypatch.setattr(systeme, "RACINE", tmp_path)
     monkeypatch.setattr(systeme, "_historique_git", lambda: ["abc1234 2026-12-17 fix: truc"])
     fiche = systeme.pour_claude(conn)
     assert "Version qui tourne : commit abc1234 2026-12-17 fix: truc" in fiche
     assert "Base : schéma" in fiche and "Plan de l'audit" in fiche and "Lot 3" in fiche
+    (tmp_path / "docs/AUDIT-2026-01-01.md").unlink()  # sans audit : pas de plan, le reste oui
+    fiche = systeme.pour_claude(conn)
+    assert "Plan de l'audit" not in fiche and "Base : schéma" in fiche
 
 
 def test_changer_un_cours_de_salle_puis_le_retablir(conn, monkeypatch, tmp_path):

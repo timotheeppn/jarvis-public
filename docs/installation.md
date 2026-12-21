@@ -105,7 +105,7 @@ puis `systemctl --user enable --now jarvis-dictee`. Sur les deux PC, dans `~/.co
 
 ## CI sur le Zenbook
 
-Les workflows (`ci.yml`, `web.yml`) tournent sur un runner GitHub Actions auto-hébergé sur le Zenbook (label `jarvis-zenbook`), enregistré pour le seul dépôt privé : jamais sur un dépôt public, où n'importe qui pourrait lui faire exécuter du code. Ils ne se lancent que sur les pull requests (pas au push sur `main` : la PR fusionnée a déjà été testée), et seulement quand le Zenbook est allumé et la session ouverte ; sinon les runs attendent.
+Les workflows (`ci.yml`, `web.yml`) tournent sur un runner GitHub Actions auto-hébergé sur le Zenbook (label `jarvis-zenbook`), enregistré pour le seul dépôt privé : jamais sur un dépôt public, où n'importe qui pourrait lui faire exécuter du code. Ils ne se lancent que sur les pull requests (pas au push sur `main` : la PR fusionnée a déjà été testée), et seulement quand le Zenbook est allumé, **sur secteur et avec 60 % de batterie au moins** (même sans session ouverte) ; sinon les runs attendent.
 
 Installation (une fois) : télécharger le runner Linux x64 depuis les releases de `actions/runner` dans `~/actions-runner-jarvis`, puis
 
@@ -113,7 +113,14 @@ Installation (une fois) : télécharger le runner Linux x64 depuis les releases 
 ./config.sh --unattended --url https://github.com/<compte>/jarvis --token <jeton d'enregistrement> --name zenbook --labels jarvis-zenbook --no-default-labels
 ```
 
-et un service utilisateur `~/.config/systemd/user/jarvis-runner.service` (`ExecStart=%h/actions-runner-jarvis/run.sh`, `Restart=always`, `Nice=10`), lancé par `systemctl --user enable --now jarvis-runner`. Il faut `python3.12` (version de `.python-version`) et Node 22 sur le PC ; les navigateurs de Playwright s'installent sans `--with-deps` (pas de `sudo`).
+et un service utilisateur `~/.config/systemd/user/jarvis-runner.service` (`ExecStart=%h/actions-runner-jarvis/run.sh`, `Restart=always`, `Nice=10`), avec `ConditionACPower=true`, activé par `systemctl --user enable --now jarvis-runner`. Il démarre au démarrage du PC grâce à `loginctl enable-linger`. Un minuteur `jarvis-runner-secteur.timer` vérifie chaque minute l'alimentation (`systemd-ac-power`) et la charge (`/sys/class/power_supply/BAT*/capacity`) : sur secteur avec 60 % au moins, il démarre le runner ; sinon, il l'arrête, mais seulement entre deux travaux (aucun `Runner.Worker` en cours). Son service `jarvis-runner-secteur.service` (`Type=oneshot`) lance :
+
+```sh
+if systemd-ac-power && [ "$$(cat /sys/class/power_supply/BAT*/capacity | head -1)" -ge 60 ]; then systemctl --user start jarvis-runner.service
+elif ! pgrep -f "%h/actions-runner-jarvis/bin/Runner.Worker" >/dev/null; then systemctl --user stop jarvis-runner.service; fi
+```
+
+Le minuteur (`OnBootSec=1min`, `OnUnitActiveSec=1min`) s'active par `systemctl --user enable --now jarvis-runner-secteur.timer`. Il faut `python3.12` (version de `.python-version`) et Node 22 sur le PC ; les navigateurs de Playwright s'installent sans `--with-deps` (pas de `sudo`).
 
 ## Mise à jour
 

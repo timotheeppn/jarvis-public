@@ -468,6 +468,13 @@ button:focus-visible {
   outline: none;
 }
 
+/* Menu ouvert : la page derrière ne défile plus ; la liste défile seule, sans entraîner la page. */
+html:has(dialog.palette[open]) {
+  overflow: hidden;
+}
+#palette-liste {
+  overscroll-behavior: contain;
+}
 .palette::backdrop {
   background: rgba(3, 8, 16, 0.55);
   backdrop-filter: blur(4px);
@@ -476,7 +483,7 @@ button:focus-visible {
 /* ---------- Animations directionnelles (View Transitions natives) ---------- */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 550ms;
+  animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
   animation-fill-mode: both;
   mix-blend-mode: normal;

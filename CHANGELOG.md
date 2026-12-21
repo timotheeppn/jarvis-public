@@ -6,7 +6,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ### Corrigé (navigation)
 - **Menu ouvert** : faire défiler ne fait plus bouger la page derrière (ni basculer l'accueil vers les grandes cartes) ; seule la liste du menu défile.
-- **Clics plus réactifs** : l'animation de changement de page dure 0,3 s au lieu de 0,55 s. L'accueil, et donc le retour « ← Aujourd'hui », n'attend plus les aperçus des grandes cartes ni l'agenda : ils arrivent juste après.
+- **Clics plus réactifs** : l'animation de changement de page dure 0,4 s au lieu de 0,55 s. L'accueil, et donc le bouton « Menu », n'attend plus les aperçus des grandes cartes ni l'agenda : ils arrivent juste après.
+- **Bouton « Menu »** : le bouton de retour des pages s'appelle « Menu » (« ← Menu », « Menu → », « ↑ Menu ») au lieu de « Aujourd'hui », Depuis une des 8 grandes cartes du bas (Finances…), il ramène sur la vue des 8 cartes ; depuis les autres pages, il remonte toujours sur Jarvis (avant, il ramenait à la dernière vue affichée, donc parfois aux cartes).
 
 ### Changé (accueil « Tableau de bord »)
 - **Le tableau de bord de l'accueil est refait dans l'esprit de la bande du ScreenPad** (Personnalisation → Accueil → Tableau de bord) : ce qui est prévu maintenant et la suite, l'outil de concentration avec l'orbe, toute la journée en ruban, les tâches du jour ou en retard à cocher ou reporter (avec « Annuler »), les échéances ou la semaine, et les six domaines en chiffres clés. Il se met à jour tout seul chaque minute. Le calendrier du mois et la liste des tâches sans date n'y sont plus : ils restent dans l'Agenda.

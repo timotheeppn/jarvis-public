@@ -98,7 +98,7 @@ test("la carte Remplir ma journée ouvre le journal, et on en revient", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Remplir ma journée" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
   ).toBeVisible();
@@ -190,13 +190,13 @@ test("la palette mène aux pages à venir, et on revient à Aujourd'hui", async 
   await expect(
     page.getByRole("heading", { level: 1, name: "Santé" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
   ).toBeVisible();
 });
 
-test("le retour à Aujourd'hui ramène à l'accueil, pas à la page précédente", async ({
+test("le bouton Menu ramène à l'accueil, pas à la page précédente", async ({
   page,
 }) => {
   await page.goto("/");
@@ -213,7 +213,7 @@ test("le retour à Aujourd'hui ramène à l'accueil, pas à la page précédente
       page.getByRole("heading", { level: 1, name: titre }),
     ).toBeVisible();
   }
-  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
   ).toBeVisible();
@@ -840,7 +840,7 @@ test("accueil Jarvis : pas de tableau de bord en bas sur téléphone et iPad en 
   await expect(page.getByRole("navigation", { name: "Autres pages" })).toBeHidden();
 });
 
-test("retour à Aujourd'hui depuis une carte du tableau de bord : on revient sur le tableau de bord", async ({ page }, info) => {
+test("bouton Menu : les grandes cartes reviennent sur les cartes, les autres pages sur Jarvis", async ({ page }, info) => {
   test.skip(info.project.name !== "ordinateur", "grand écran en paysage");
   await page.goto("/");
   await page.keyboard.press("PageDown");
@@ -853,30 +853,32 @@ test("retour à Aujourd'hui depuis une carte du tableau de bord : on revient sur
   await cartes.getByRole("link", { name: /Finances/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Finances et budget" })).toBeVisible();
   // Ouverte depuis le bas : le retour pointe vers le haut
-  await expect(page.getByRole("link", { name: /^Retour à Aujourd'hui/ })).toHaveText("↑ Aujourd'hui");
-  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await expect(page.getByRole("link", { name: /^Retour au menu/ })).toHaveText("↑ Menu");
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(vues).toHaveAttribute("data-vue", "2");
   await expect(page.getByRole("navigation", { name: "Autres pages" })).toBeInViewport();
-  // Depuis la vue 1 (carte de Jarvis), on revient sur Jarvis
-  await page.waitForTimeout(1000);
-  await page.keyboard.press("PageUp");
+  // Une page du haut ouverte pendant que l'accueil est sur les cartes : Menu remonte sur Jarvis
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(vues).toHaveAttribute("data-vue", "1");
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeInViewport();
+  // Depuis une carte de Jarvis (vue 1), on revient aussi sur Jarvis
   await page.getByRole("link", { name: /^Concentration :/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Concentration" })).toBeVisible();
-  await page.getByRole("link", { name: /^Retour à Aujourd'hui/ }).click();
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(vues).toHaveAttribute("data-vue", "1");
 });
 
-test("le retour à Aujourd'hui pointe vers l'accueil : à droite depuis la colonne de gauche", async ({ page }) => {
+test("le bouton Menu pointe vers l'accueil : à droite depuis la colonne de gauche", async ({ page }) => {
   for (const [chemin, texte] of [
-    ["/sport", "Aujourd'hui →"],
-    ["/ecole", "Aujourd'hui →"],
-    ["/concentration", "Aujourd'hui →"],
-    ["/objectifs", "← Aujourd'hui"],
-    ["/bilan", "↑ Aujourd'hui"],
+    ["/sport", "Menu →"],
+    ["/ecole", "Menu →"],
+    ["/concentration", "Menu →"],
+    ["/objectifs", "← Menu"],
+    ["/bilan", "↑ Menu"],
   ]) {
     await page.goto(chemin);
-    const retour = page.getByRole("link", { name: /^Retour à Aujourd'hui/ });
+    const retour = page.getByRole("link", { name: /^Retour au menu/ });
     await expect(retour).toHaveText(texte);
     if (texte.endsWith("→")) {
       // Bouton aligné à droite : son bord droit est dans la moitié droite de l'écran

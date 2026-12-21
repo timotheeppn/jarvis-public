@@ -5,7 +5,7 @@ export default function Introuvable() {
     <section className="verre p-6">
       <h1 className="text-2xl font-extrabold">Page introuvable</h1>
       <Link href="/" className="bouton mt-4 inline-block">
-        Retour à Aujourd&apos;hui
+        Retour au menu
       </Link>
     </section>
   );

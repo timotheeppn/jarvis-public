@@ -269,7 +269,7 @@ test("créer un objectif, ajouter et cocher des tâches fait avancer la barre", 
   // La carte Objectifs de l'accueil reflète les objectifs (elle affichait « — » en dur).
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: /^Objectifs : \d+ actifs?$/ }),
+    page.getByRole("link", { name: /^Objectifs : \d+ actifs?( ·|$)/ }),
   ).toBeVisible();
 });
 
@@ -654,7 +654,7 @@ test("accueil : concentration ajoutée à la main, champs du jour et to-do NLH",
       .first(),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /^Projet perso : NLH \d+\/12$/ }),
+    page.getByRole("link", { name: /^Projet perso : NLH \d+\/12( ·|$)/ }),
   ).toBeVisible();
 });
 

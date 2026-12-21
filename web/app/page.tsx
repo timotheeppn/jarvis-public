@@ -54,7 +54,7 @@ const jourCourt = (iso: string) =>
 
 /**
  * Domaine d'une colonne latérale (sans cadre). L'en-tête (titre, chiffre clé, détail) est le lien vers
- * la page, avec un nom accessible « Titre : valeur » ; le contenu en dessous (carrousel,
+ * la page ; son nom accessible est son texte visible (titre, valeur, détail : WCAG 2.5.3) ; le contenu en dessous (carrousel,
  * listes, formulaire) reste hors du lien, car un bouton ne peut pas être dans un lien.
  */
 async function Onglet({
@@ -80,16 +80,19 @@ async function Onglet({
         href={href ?? `/${slug}`}
         direction={page.cote}
         className="lien-etire group flex flex-col gap-1"
-        aria-label={`${page.titre} : ${valeur}`}
       >
         <span className="truncate text-xs font-bold tracking-widest uppercase texte-doux">
           {page.titre}
         </span>
+        <span className="sr-only"> : </span>
         <span className="valeur truncate text-3xl font-extrabold tracking-tight tabular-nums">
           {valeur}
         </span>
         {detail && (
-          <span className="texte-doux line-clamp-2 text-xs">{detail}</span>
+          <span className="texte-doux line-clamp-2 text-xs">
+            <span className="sr-only"> · </span>
+            {detail}
+          </span>
         )}
       </LienAnime>
       {children && (

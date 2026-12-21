@@ -49,7 +49,7 @@ Projets Playwright : `ordinateur`, `iphone`, `ipad-portrait`, `ipad-paysage`. Su
 - **Vraie base** (`~/.local/share/jarvis/jarvis.db`) : jamais dans un test ni en dev. Une migration s'essaie sur la base de dev (`scripts/dev.sh copie` puis `scripts/dev.sh`), et n'atteint la vraie base que par `scripts/mettre-a-jour.sh` après fusion.
 - **Réglages** : `src.config.get_secret(section, clé)` lit `SECTION_CLE` dans l'environnement puis `~/.config/jarvis/secrets.env`. Aucun secret ni donnée personnelle dans le dépôt, les tests ou les commits.
 - **IA** : passer par `src/cerveau/ia.py` ; toujours un repli sans IA ; les tests ne lancent jamais Claude.
-- **Interface** : mobile d'abord (cibles 44 px, champs 16 px, zones sûres), thèmes clair et sombre, jetons de `web/app/globals.css` (`docs/design.md`). Toute page doit passer `web/e2e/ecrans.spec.ts`.
+- **Interface** : mobile d'abord (cibles 44 px, champs 16 px, zones sûres), thèmes clair et sombre, jetons de `web/app/globals.css` (`docs/design.md`). Toute page doit passer `web/e2e/ecrans.spec.ts`, `accessibilite.spec.ts` (axe, WCAG 2.2 AA) et garder ses notes Lighthouse (`lighthouse.spec.ts`).
 - **Langue** : noms du domaine, textes, commentaires et commits en français. Commits `type(portée): message` (feat, fix, refactor, docs, test, chore, ci).
 - **Simplicité** : pas de nouvelle dépendance sans nécessité ; supprimer le code mort plutôt que le garder « au cas où » ; mettre à jour `CHANGELOG.md` (« Non publié ») et la doc quand le comportement visible change.
 - **Flux** : une branche par sujet, PR vers `main`, fusion *squash* quand la CI (`ci.yml`, `web.yml`) est verte. Si la CI ne tourne pas, `scripts/verifier.sh` vert (dit dans la PR) la remplace.

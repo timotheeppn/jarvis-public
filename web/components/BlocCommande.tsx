@@ -29,7 +29,7 @@ export function LigneCommande({ titre, commande }: { titre: string; commande: st
     <li className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold">{titre}</span>
       <span className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-[var(--verre)] px-3 py-2 font-mono text-xs whitespace-nowrap select-all">{commande}</code>
+        <code tabIndex={0} className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-[var(--verre)] px-3 py-2 font-mono text-xs whitespace-nowrap select-all">{commande}</code>
         <BoutonCopier texte={commande} nom={titre} />
       </span>
     </li>

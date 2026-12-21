@@ -115,6 +115,17 @@ def test_suppressions_dans_les_deux_sens(conn):
     assert depot.items == {}
 
 
+def test_liste_videe_sur_le_serveur_n_annule_rien(conn):
+    # Radicale réinstallé ou restauré : la liste revient vide. Jarvis ne doit rien annuler.
+    depot = FauxDepot()
+    ids = [repo.inserer_tache(conn, None, t, 3, None) for t in ("A", "B", "C")]
+    _sync(conn, depot)
+    depot.items.clear()
+    bilan = _sync(conn, depot)
+    assert bilan["liste_vide_ignoree"] == 1 and not bilan["supprimees_dans_jarvis"]
+    assert all(_tache(conn, i)["statut"] != "annule" for i in ids)
+
+
 def test_un_rappel_cree_sur_l_iphone_devient_une_tache(conn):
     depot = FauxDepot()
     ics = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:ABC-123\r\nSUMMARY:Acheter du pain\r\nDUE;TZID=Europe/Paris:20261209T180000\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"

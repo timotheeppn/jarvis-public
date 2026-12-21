@@ -741,9 +741,9 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
 /* Point de 6 px dessiné au centre d'une cible de 24 px (WCAG 2.5.8, taille de cible minimale) */
 .carrousel-point {
   position: relative;
-  width: 24px;
+  width: 24px; /* zone de clic de 24 px sans chevauchement (WCAG 2.5.8) */
   height: 24px;
-  margin: -9px -6px;
+  margin: -9px 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -765,9 +765,9 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
 /* Au doigt : 44 px de zone de toucher autour du même point de 6 px */
 @media (pointer: coarse) {
   .carrousel-point {
-    width: 44px;
+    width: 44px; /* côte à côte, sans chevauchement (WCAG 2.5.8) */
     height: 44px;
-    margin: -19px -14px;
+    margin: -19px 0;
   }
   .carrousel-point::after {
     inset: 19px;

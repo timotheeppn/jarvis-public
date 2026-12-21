@@ -20,12 +20,17 @@ function Domaine({ slug, valeur, detail }: { slug: string; valeur: string; detai
     <LienAnime
       href={`/${slug}`}
       direction={page.cote}
-      aria-label={`${page.titre} : ${valeur}`}
       className="flex min-h-14 min-w-0 flex-col justify-center rounded-xl px-3 py-1 transition-colors hover:bg-[var(--bord-verre)]"
     >
       <span className="texte-doux truncate text-sm">{page.titre}</span>
+      <span className="sr-only"> : </span>
       <span className="truncate font-semibold tabular-nums">{valeur}</span>
-      {detail && <span className="texte-doux hidden truncate text-xs 2xl:block">{detail}</span>}
+      {detail && (
+        <span className="texte-doux hidden truncate text-xs 2xl:block">
+          <span className="sr-only"> · </span>
+          {detail}
+        </span>
+      )}
     </LienAnime>
   );
 }

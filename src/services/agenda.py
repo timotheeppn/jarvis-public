@@ -72,6 +72,10 @@ class Depot(Protocol):
     def supprimer(self, href: str) -> None: ...
 
 
+# Au-delà, une liste vide sur le serveur est prise pour une panne, pas pour des suppressions.
+LIENS_MIN_LISTE_VIDE = 3
+
+
 class ConflitEcriture(Exception):
     """Le rappel a changé sur le serveur entre la lecture et l'écriture (412)."""
 
@@ -556,6 +560,18 @@ def synchroniser(
         r["href"]: dict(r)
         for r in conn.execute("SELECT * FROM agenda_taches WHERE collection = ?", (collection,))
     }
+    if not distants and len(liens) >= LIENS_MIN_LISTE_VIDE:
+        # Liste vide alors que Jarvis y connaît plusieurs rappels : bien plus probablement un
+        # Radicale réinstallé ou restauré qu'une liste vidée sur l'iPhone. On ne touche à rien,
+        # sinon toutes ces tâches seraient annulées d'un coup.
+        log.error(
+            "Agenda : la liste « %s » est vide sur le serveur alors que Jarvis y connaît %s rappels ;"
+            " échange suspendu pour cette liste, aucune tâche annulée.",
+            collection,
+            len(liens),
+        )
+        bilan["liste_vide_ignoree"] += 1
+        return bilan
 
     def envoi(tache: dict) -> dict:
         etat = {**etat_tache(tache), "titre": titre_affiche(conn, tache)}

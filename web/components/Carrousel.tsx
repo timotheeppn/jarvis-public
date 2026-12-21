@@ -71,7 +71,7 @@ export default function Carrousel({ libelle, children, intervalle = 5000 }: { li
         ))}
       </div>
       {slides.length > 1 && (
-        <div className="flex justify-center gap-1.5">
+        <div className="flex justify-center">
           {slides.map((_, n) => (
             <button
               key={n}

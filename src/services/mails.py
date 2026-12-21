@@ -84,6 +84,11 @@ _CONVOCATION = re.compile(
 _LIEN_GITHUB = re.compile(r"https://github\.com/[^\s<>\"')\]]+")
 
 _arret = threading.Event()
+_releve = threading.Lock()  # une seule relève à la fois (tâche de fond ou bouton « Relever »)
+
+
+class ReleveEnCours(RuntimeError):
+    """Une autre relève tourne déjà : la lancer aussi traiterait deux fois les mêmes mails."""
 
 
 class MailsNonConfigures(RuntimeError):
@@ -171,7 +176,7 @@ def classer(mail: dict) -> str | None:
     adresse = mail["adresse"]
     if adresse.endswith("@github.com"):
         return None if _GITHUB_SECURITE.search(mail["sujet"]) else "github"
-    if adresse.endswith("healthchecks.io"):
+    if adresse.endswith(("@healthchecks.io", ".healthchecks.io")):
         return "healthchecks"
     if _CONVOCATION.search(mail["texte"]):
         return "examens"
@@ -450,10 +455,20 @@ def _relever_boite(
 def relever(maintenant: dt.datetime | None = None) -> Counter:
     """Lit les mails récents pas encore traités de chaque boîte et applique leurs effets.
     Une boîte injoignable n'empêche pas les autres ; si toutes échouent, l'erreur remonte.
-    Un même mail reçu dans deux boîtes (même Message-ID) n'est traité qu'une fois."""
+    Un même mail reçu dans deux boîtes (même Message-ID) n'est traité qu'une fois.
+    Une seule relève à la fois : ReleveEnCours si une autre tourne déjà."""
     boites = comptes()
     if not boites:
         raise MailsNonConfigures("MAILS_UTILISATEUR et MAILS_MOT_DE_PASSE manquent (secrets.env).")
+    if not _releve.acquire(blocking=False):
+        raise ReleveEnCours("Une relève des mails est déjà en cours.")
+    try:
+        return _relever(boites, maintenant)
+    finally:
+        _releve.release()
+
+
+def _relever(boites: list[tuple[str, str]], maintenant: dt.datetime | None) -> Counter:
     ref = (maintenant or now_local()).date()
     hote = get_secret("mails", "hote", "imap.gmail.com")
     bilan: Counter = Counter()

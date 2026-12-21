@@ -48,6 +48,7 @@ Règles :
 - **Zones sûres** : tout élément collé à un bord ajoute `var(--zone-haut|bas|gauche|droite)`.
 - **Mode app** : `app/manifest.ts` et `appleWebApp` dans `layout.tsx` ; barre d'état en `default`, colorée par `themeColor`.
 - **Garde-fou** : `e2e/ecrans.spec.ts` vérifie chaque page sur ordinateur, iPhone et iPad (débordement, 16 px, 44 px, chevauchements de l'accueil) et dépose des captures dans `test-results/ecrans/`. En local, la capture pleine page de Chromium perd l'émulation tactile : seule la capture du premier écran (`<page>.png`) est fidèle.
+- **Accessibilité et Lighthouse** : `e2e/accessibilite.spec.ts` passe axe-core (règles automatiques des WCAG 2.2 A et AA) sur chaque page, en clair et en sombre ; `e2e/lighthouse.spec.ts` exige 90 en performance et 100 en accessibilité et bonnes pratiques sur l'accueil, le journal, les finances et l'agenda. axe ne couvre qu'une partie des WCAG : clavier, ordre de lecture et sens des textes se vérifient encore à la main.
 
 ## Bande du ScreenPad (décembre 2026)
 

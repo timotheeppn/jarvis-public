@@ -597,9 +597,9 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
             ))}
           </p>
         )}
-        <div className="grid grid-cols-7 gap-0.5 text-center text-sm sm:gap-1" role="grid" aria-label="Calendrier des tâches">
+        <div className="grid grid-cols-7 gap-0.5 text-center text-sm sm:gap-1" role="group" aria-label="Calendrier des tâches">
           {JOURS_COURTS.map((j) => (
-            <span key={j} role="columnheader" className="texte-doux pb-1 text-xs font-semibold">
+            <span key={j} aria-hidden className="texte-doux pb-1 text-xs font-semibold">
               {j}
             </span>
           ))}
@@ -613,14 +613,13 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
               <button
                 key={d}
                 type="button"
-                role="gridcell"
-                aria-selected={actif}
+                aria-pressed={actif}
                 aria-label={`${fmt(d, { weekday: "long", day: "numeric", month: "long" })} : ${n ? `${n} tâche${n > 1 ? "s" : ""}` : "aucune tâche"}${r ? `, ${r} rendez-vous` : ""}`}
                 onClick={() => {
                   setChoisi(d);
                   if (horsMois) setMois(d.slice(0, 7));
                 }}
-                className={`flex flex-col items-center gap-0.5 rounded-xl tabular-nums transition-colors ${grand ? "aspect-square justify-center sm:aspect-auto sm:min-h-28 sm:items-stretch sm:justify-start sm:border sm:border-[var(--bord-verre)] sm:p-1.5 sm:text-left" : "aspect-square justify-center"} ${actif ? "bg-[var(--accent)] font-extrabold text-[var(--sur-accent)]" : "hover:bg-[var(--verre)]"} ${horsMois && !actif ? "opacity-40" : ""} ${d === jour && !actif ? "ring-2 ring-[var(--accent)]" : ""}`}
+                className={`flex flex-col items-center gap-0.5 rounded-xl tabular-nums transition-colors ${grand ? "aspect-square justify-center sm:aspect-auto sm:min-h-28 sm:items-stretch sm:justify-start sm:border sm:border-[var(--bord-verre)] sm:p-1.5 sm:text-left" : "aspect-square justify-center"} ${actif ? "bg-[var(--accent)] font-extrabold text-[var(--sur-accent)]" : "hover:bg-[var(--verre)]"} ${horsMois && !actif ? "texte-doux" : ""} ${d === jour && !actif ? "ring-2 ring-[var(--accent)]" : ""}`}
               >
                 <span className={grand ? "sm:text-xs sm:font-bold" : ""}>{Number(d.slice(8))}</span>
                 {grand && <ApercuJour rdv={rdv(d)} taches={ouvertes} actif={actif} />}

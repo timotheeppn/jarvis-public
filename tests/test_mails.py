@@ -100,6 +100,11 @@ def test_classer(kwargs, genre):
     assert mails.classer(mails.lire_mail(brut(**kwargs))) == genre
 
 
+def test_une_adresse_qui_imite_healthchecks_n_est_pas_une_alerte():
+    mail = mails.lire_mail(brut(de="alerts@fauxhealthchecks.io", sujet="DOWN | jarvis"))
+    assert mails.classer(mail) != "healthchecks"
+
+
 def test_etat_healthchecks():
     assert mails.etat_healthchecks("DOWN | jarvis") == "panne"
     assert mails.etat_healthchecks('The check "jarvis" is UP.') == "retour"
@@ -317,6 +322,16 @@ def test_relever_une_seule_fois(db, monkeypatch):
     assert premier["lus"] == 2 and premier["rdv"] == 1 and premier["healthchecks"] == 1
     assert mails.relever(maintenant)["lus"] == 0  # déjà traités
     assert len(_rdvs()) == 1 and len(_notifs()) == 2
+
+
+def test_une_seule_releve_a_la_fois(db, monkeypatch):
+    monkeypatch.setenv("MAILS_UTILISATEUR", "moi@gmail.com")
+    monkeypatch.setenv("MAILS_MOT_DE_PASSE", "app")
+    monkeypatch.setattr(mails.imaplib, "IMAP4_SSL", FauxImap)
+    with mails._releve:  # une relève tourne déjà (tâche de fond)
+        with pytest.raises(mails.ReleveEnCours):
+            mails.relever(dt.datetime(2026, 12, 15, 9, 0))
+    assert mails.relever(dt.datetime(2026, 12, 15, 9, 0))["lus"] == 2  # libre ensuite
 
 
 class DeuxiemeBoiteRefusee(FauxImap):

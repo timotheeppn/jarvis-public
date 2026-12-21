@@ -46,7 +46,7 @@ def relever() -> dict:
     """Relève Gmail tout de suite (sinon toutes les 10 min, en tâche de fond)."""
     try:
         return dict(mails.relever())
-    except mails.MailsNonConfigures as exc:
+    except (mails.MailsNonConfigures, mails.ReleveEnCours) as exc:
         raise HTTPException(409, str(exc)) from exc
     except (OSError, imaplib.IMAP4.error) as exc:  # réseau, mot de passe refusé par Gmail
         raise HTTPException(502, f"Gmail injoignable ({exc.__class__.__name__})") from exc

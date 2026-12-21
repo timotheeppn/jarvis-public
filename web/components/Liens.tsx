@@ -28,20 +28,20 @@ export function LienAnime({ href, direction, className, children, ...reste }: { 
   );
 }
 
-// Retour à Aujourd'hui (l'accueil) depuis une page, jamais à la page précédente : animation dans
-// le sens inverse de l'aller. La flèche montre où est l'accueil : une page ouverte depuis la
-// colonne de gauche de Jarvis y retourne vers la droite (bouton à droite, « Aujourd'hui → ») ;
-// depuis les cartes du tableau de bord (en bas), vers le haut ; sinon vers la gauche.
+// Bouton « Menu » : retour à l'accueil depuis une page (sur les grandes cartes pour celles du bas,
+// sinon sur Jarvis), jamais à la page précédente : animation dans le sens inverse de l'aller. La flèche montre où est l'accueil : une
+// page ouverte depuis la colonne de gauche de Jarvis y retourne vers la droite (bouton à droite,
+// « Menu → ») ; depuis les cartes du tableau de bord (en bas), vers le haut ; sinon vers la gauche.
 export function RetourAujourdhui() {
   const { accueil } = useTransitions();
   const chemin = usePathname();
   const cote = PAGES.find((p) => `/${p.slug}` === chemin)?.cote;
-  const texte = cote === "gauche" ? "Aujourd'hui →" : cote === "bas" ? "↑ Aujourd'hui" : "← Aujourd'hui";
+  const texte = cote === "gauche" ? "Menu →" : cote === "bas" ? "↑ Menu" : "← Menu";
   return (
     <div className={cote === "gauche" ? "flex justify-end" : undefined}>
       <Link
         href="/"
-        aria-label="Retour à Aujourd'hui"
+        aria-label="Retour au menu"
         className="bouton pilule compact !px-3 text-sm"
         onClick={(e) => {
           if (!clicSimple(e)) return;

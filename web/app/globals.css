@@ -483,7 +483,7 @@ html:has(dialog.palette[open]) {
 /* ---------- Animations directionnelles (View Transitions natives) ---------- */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 300ms;
+  animation-duration: 400ms;
   animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
   animation-fill-mode: both;
   mix-blend-mode: normal;

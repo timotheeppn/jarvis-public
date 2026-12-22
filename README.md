@@ -25,6 +25,44 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 
 <p align="center"><img src="docs/images/screenpad-ordinateur-clair-lavande.png" alt="Bande du ScreenPad : maintenant, minuteur, tâches, échéances et journée en ruban" width="820"><br><sub>La bande du ScreenPad, le tableau de bord du deuxième écran</sub></p>
 
+### Galerie
+
+<p align="center"><img src="docs/images/release/menu-cartes-ordinateur.png" alt="Vue des grandes cartes : Base de connaissance, Finances, Logs, Bilan, Revue, Système, Personnalisation" width="820"><br><sub>Sous Jarvis, la vue des grandes cartes</sub></p>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/release/finances-ordinateur.png" alt="Finances et projets : plan d'épargne, ce qu'il faut mettre de côté ce mois-ci, projets et date estimée"><br><sub><b>Finances</b> : plan d'épargne et date de chaque projet</sub></td>
+    <td align="center" width="50%"><img src="docs/images/release/galaxie-ordinateur.png" alt="Galaxie des cours : périodes, matières et notions reliées en graphe"><br><sub><b>Galaxie</b> : matières et notions de tes cours</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/release/pochettes-ordinateur.png" alt="Pochette de révision : fichiers de cours de la matière, à ouvrir ou télécharger"><br><sub><b>Pochettes</b> : tout pour réviser une matière</sub></td>
+    <td align="center"><img src="docs/images/release/bilan-ordinateur.png" alt="Bilan de la semaine : concentration, sport, sommeil, poids et tendances"><br><sub><b>Bilan</b> : la semaine et le mois en chiffres</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/release/agenda-ordinateur.png" alt="Agenda : calendrier du mois avec tâches, devoirs et examens"><br><sub><b>Agenda</b> : le mois, devoirs et examens</sub></td>
+    <td align="center"><img src="docs/images/release/concentration-ordinateur.png" alt="Concentration : chrono et Pomodoro, domaines, séances du jour"><br><sub><b>Concentration</b> : chrono et Pomodoro</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/release/objectifs-ordinateur.png" alt="Objectifs : semaine heure par heure avec le plan du jour"><br><sub><b>Objectifs</b> : la semaine planifiée</sub></td>
+    <td align="center"><img src="docs/images/release/sante-ordinateur.png" alt="Santé : sport par catégorie, poids et sommeil"><br><sub><b>Santé</b> : sport, poids et sommeil</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/release/journal-ordinateur.png" alt="Remplir ma journée : travail, notions, sport, poids, sommeil"><br><sub><b>Remplir ma journée</b></sub></td>
+    <td align="center"><img src="docs/images/release/ecole-ordinateur.png" alt="École : cours, devoirs et examens"><br><sub><b>École</b> : devoirs et examens</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/release/finances-iphone.png" alt="Finances sur iPhone, avec la barre d'onglets du bas" width="200">
+  &nbsp;
+  <img src="docs/images/release/galaxie-iphone.png" alt="Galaxie des cours sur iPhone" width="200">
+  &nbsp;
+  <img src="docs/images/release/menu-jarvis-iphone.png" alt="Accueil de Jarvis sur iPhone" width="200">
+  &nbsp;
+  <img src="docs/images/release/concentration-iphone.png" alt="Concentration sur iPhone" width="200">
+  <br><sub>Sur iPhone, avec la barre d'onglets du bas</sub>
+</p>
+
 <p align="center"><sub>Captures faites avec des données factices (<code>web/playwright.captures.config.ts</code>).</sub></p>
 
 ## Ce que fait Jarvis
@@ -39,7 +77,7 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 | **ScreenPad** | La bande `/ecran` sous l'écran principal : maintenant, chrono et Pomodoro, tâches à cocher, échéances, journée en ruban et raccourcis (appli `scripts/screenpad.py`). |
 | **Journal, Sport, Concentration** | Travail, notions, séances, poids, écran, sommeil ; minuteur Pomodoro ou chrono, avec domaine et durée en pastilles, bruit blanc et plein écran. |
 | **Base de connaissance** | Tes fichiers de cours (PDF, TD, code…) en lecture seule : dossiers rangés par matière, recherche dans le contenu, fichiers reliés (même matière d'une année à l'autre, même sujet), une **galaxie** de tes matières et notions, « Demande à Jarvis » qui cite tes cours, et des **pochettes de révision** (« regroupe-moi tout sur AI05 ») avec cours, notes et échéances à télécharger depuis le téléphone. |
-| **École, Pilote, Finances, Projets, Bilan, Système** | Cours, devoirs et révisions, programmes de pilote cadet, projets d'épargne (quand chacun sera atteint avec salaire et frais fixes), comptes bancaires en lecture seule ([docs/banque.md](docs/banque.md)), projets, résumé de la semaine par Claude, sauvegardes. |
+| **École, Finances, Projets, Bilan, Système** | Cours, devoirs et révisions, projets d'épargne (quand chacun sera atteint avec salaire et frais fixes), comptes bancaires en lecture seule ([docs/banque.md](docs/banque.md)), projets, résumé de la semaine par Claude, sauvegardes. |
 
 Les échanges avec Jarvis et les résumés de semaine sont aussi écrits en Markdown dans le dossier Obsidian (`JARVIS_OBSIDIAN`, par défaut `~/Obsidian-prep/Jarvis`).
 

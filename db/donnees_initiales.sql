@@ -27,3 +27,5 @@ INSERT INTO "projet_todo" VALUES(9,'nlh','3. Premiers clients',9,'Proposer une p
 INSERT INTO "projet_todo" VALUES(10,'nlh','4. Suivi',10,'Choisir 3 chiffres à suivre chaque semaine',0);
 INSERT INTO "projet_todo" VALUES(11,'nlh','4. Suivi',11,'Faire le point du dimanche dans la revue de Jarvis',0);
 INSERT INTO "projet_todo" VALUES(12,'nlh','4. Suivi',12,'Fêter la première vente',0);
+
+INSERT INTO budget_lignes (categorie_id, nom, ordre) VALUES (NULL, 'Salaire', 1), (NULL, 'Autres activités', 2), (NULL, 'Aides', 3);

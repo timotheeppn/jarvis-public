@@ -8,22 +8,11 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from src.api.routes import commun
-from src.api.routes.commun import _jour
 from src.services import banque as banque_svc
 from src.services import budget as budget_svc
+from src.services import epargne as epargne_svc
 
 router = APIRouter()
-
-
-class DepenseIn(BaseModel):
-    """Dépense en **centimes entiers**. Un nombre à virgule est refusé (422) : jamais de float
-    pour de l'argent, la conversion « 12,50 » → 1250 est faite côté interface.
-    """
-
-    date: str | None = Field(default=None, max_length=500)
-    montant_centimes: int
-    categorie_id: int
-    libelle: str | None = Field(default=None, max_length=200)
 
 
 class CategorieIn(BaseModel):
@@ -36,11 +25,17 @@ class CategorieMaj(BaseModel):
     actif: bool | None = None
 
 
-class MoisIn(BaseModel):
-    """Revenus et objectif d'épargne d'un mois, en centimes entiers (0 autorisé)."""
+class LigneIn(BaseModel):
+    """Ligne de revenu (`categorie_id` absent) ou détail d'un frais fixe, en centimes entiers."""
 
-    revenus_centimes: int = 0
-    objectif_epargne_centimes: int = 0
+    categorie_id: int | None = None
+    nom: str = Field(min_length=1, max_length=60)
+    montant_centimes: int = 0
+
+
+class LigneMaj(BaseModel):
+    nom: str | None = Field(default=None, max_length=60)
+    montant_centimes: int | None = None
 
 
 def _budget(action, *args):
@@ -59,31 +54,8 @@ def _tableau_budget(mois: str | None = None) -> dict:
 
 @router.get("/finances")
 def finances(mois: str | None = Query(default=None)) -> dict:
-    """Budget d'un mois (AAAA-MM) : catégories avec reste, dépenses, revenus, épargne."""
-    return _tableau_budget(mois)
-
-
-@router.post("/finances/depenses", status_code=201)
-def ajouter_depense(saisie: DepenseIn) -> dict:
-    """Ajoute une dépense et renvoie le tableau **du mois de la dépense** (pas forcément le mois
-    affiché), pour que l'interface montre la dépense qu'on vient de saisir.
-    """
-    jour = _jour(saisie.date)
-    _budget(
-        budget_svc.ajouter_depense,
-        jour.isoformat(),
-        saisie.montant_centimes,
-        saisie.categorie_id,
-        saisie.libelle,
-    )
-    return _tableau_budget(jour.isoformat()[:7])
-
-
-@router.delete("/finances/depenses/{depense_id}")
-def supprimer_depense(depense_id: int, mois: str | None = Query(default=None)) -> dict:
-    """Supprime une dépense ; `mois` choisit le tableau renvoyé."""
-    if not budget_svc.supprimer_depense(depense_id):
-        raise HTTPException(404, "Dépense introuvable")
+    """Budget d'un mois (AAAA-MM) : revenus et dépenses lus à la banque, revenus prévus et frais
+    fixes détaillés en lignes, reste du mois."""
     return _tableau_budget(mois)
 
 
@@ -106,10 +78,25 @@ def modifier_categorie(
     return _tableau_budget(mois)
 
 
-@router.put("/finances/mois/{mois}")
-def regler_mois(mois: str, saisie: MoisIn) -> dict:
-    """Enregistre les revenus et l'objectif d'épargne d'un mois (création ou mise à jour)."""
-    _budget(budget_svc.regler_mois, mois, saisie.revenus_centimes, saisie.objectif_epargne_centimes)
+@router.post("/finances/lignes", status_code=201)
+def ajouter_ligne(saisie: LigneIn, mois: str | None = Query(default=None)) -> dict:
+    """Ajoute un revenu (salaire, aides…) ou une ligne à un frais fixe (loyer, Canal+…)."""
+    _budget(budget_svc.ajouter_ligne, saisie.categorie_id, saisie.nom, saisie.montant_centimes)
+    return _tableau_budget(mois)
+
+
+@router.patch("/finances/lignes/{ligne_id}")
+def modifier_ligne(ligne_id: int, saisie: LigneMaj, mois: str | None = Query(default=None)) -> dict:
+    """Renomme une ligne ou change son montant mensuel."""
+    if not _budget(budget_svc.modifier_ligne, ligne_id, saisie.nom, saisie.montant_centimes):
+        raise HTTPException(404, "Ligne introuvable")
+    return _tableau_budget(mois)
+
+
+@router.delete("/finances/lignes/{ligne_id}")
+def supprimer_ligne(ligne_id: int, mois: str | None = Query(default=None)) -> dict:
+    if not budget_svc.supprimer_ligne(ligne_id):
+        raise HTTPException(404, "Ligne introuvable")
     return _tableau_budget(mois)
 
 
@@ -126,8 +113,8 @@ class RetourIn(BaseModel):
     etat: str = Field(min_length=1, max_length=200)
 
 
-class ClasserIn(BaseModel):
-    categorie_id: int
+class IgnorerIn(BaseModel):
+    ignoree: bool = True
 
 
 def _banque(action, *args):
@@ -149,7 +136,7 @@ def _banque(action, *args):
 
 @router.get("/finances/banque")
 def banque() -> dict:
-    """Comptes reliés, soldes, débits à classer (ou `configuree: false`)."""
+    """Comptes reliés et leurs soldes (ou `configuree: false`)."""
     return banque_svc.etat_banque()
 
 
@@ -184,13 +171,103 @@ def deconnecter(connexion_id: int) -> dict:
     return _banque(banque_svc.deconnecter, connexion_id)
 
 
-@router.post("/finances/banque/transactions/{transaction_id}/classer")
-def classer(transaction_id: int, saisie: ClasserIn) -> dict:
-    """Le débit devient une dépense de la catégorie ; ce marchand y ira tout seul ensuite."""
-    return _banque(banque_svc.classer, transaction_id, saisie.categorie_id)
-
-
 @router.post("/finances/banque/transactions/{transaction_id}/ignorer")
-def ignorer(transaction_id: int) -> dict:
-    """Ce débit n'est pas une dépense du budget (virement entre ses comptes…)."""
-    return _banque(banque_svc.ignorer, transaction_id)
+def ignorer(transaction_id: int, saisie: IgnorerIn, mois: str | None = Query(default=None)) -> dict:
+    """Ni dépense ni revenu (virement vers un livret…), ou l'inverse : renvoie le tableau du mois."""
+    _banque(banque_svc.ignorer, transaction_id, saisie.ignoree)
+    return _tableau_budget(mois)
+
+
+# ── Épargne : livrets et projets ──────────────────────────────────────────────
+
+
+class LivretIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=60)
+    solde_centimes: int
+
+
+class ProjetIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=60)
+    cible_centimes: int
+    date_cible: str | None = Field(default=None, max_length=10)
+
+
+class ProjetMaj(BaseModel):
+    nom: str | None = Field(default=None, max_length=60)
+    cible_centimes: int | None = None
+    date_cible: str | None = Field(default=None, max_length=10)
+    archive: bool | None = None
+
+
+class MouvementIn(BaseModel):
+    """Somme mise de côté (positive) ou reprise (négative), en centimes entiers."""
+
+    montant_centimes: int
+    note: str | None = Field(default=None, max_length=120)
+
+
+def _epargne() -> dict:
+    return epargne_svc.etat(commun.today_local())
+
+
+@router.get("/finances/epargne")
+def epargne() -> dict:
+    """Livrets (soldes saisis), projets avec avancement et somme à mettre de côté par mois."""
+    return _epargne()
+
+
+@router.put("/finances/epargne/livrets")
+def regler_livret(saisie: LivretIn) -> dict:
+    """Crée un livret ou met son solde à jour (même nom = même livret)."""
+    _budget(epargne_svc.regler_livret, saisie.nom, saisie.solde_centimes, commun.today_local())
+    return _epargne()
+
+
+@router.delete("/finances/epargne/livrets/{livret_id}")
+def supprimer_livret(livret_id: int) -> dict:
+    if not epargne_svc.supprimer_livret(livret_id):
+        raise HTTPException(404, "Livret introuvable")
+    return _epargne()
+
+
+@router.post("/finances/epargne/projets", status_code=201)
+def creer_projet(saisie: ProjetIn) -> dict:
+    """Nouveau projet : nom, montant visé, date facultative."""
+    _budget(
+        epargne_svc.creer_projet,
+        saisie.nom,
+        saisie.cible_centimes,
+        saisie.date_cible,
+        commun.today_local(),
+    )
+    return _epargne()
+
+
+@router.patch("/finances/epargne/projets/{projet_id}")
+def modifier_projet(projet_id: int, saisie: ProjetMaj) -> dict:
+    """Renomme, change le montant ou la date (null : sans date), ou archive le projet."""
+    if not _budget(epargne_svc.modifier_projet, projet_id, saisie.model_dump(exclude_unset=True)):
+        raise HTTPException(404, "Projet introuvable")
+    return _epargne()
+
+
+@router.delete("/finances/epargne/projets/{projet_id}")
+def supprimer_projet(projet_id: int) -> dict:
+    """Supprime le projet et ses mouvements (pour un projet fini, préférer l'archiver)."""
+    if not epargne_svc.supprimer_projet(projet_id):
+        raise HTTPException(404, "Projet introuvable")
+    return _epargne()
+
+
+@router.post("/finances/epargne/projets/{projet_id}/mouvements")
+def mettre_de_cote(projet_id: int, saisie: MouvementIn) -> dict:
+    """Met de côté (montant > 0) ou reprend (montant < 0) une somme sur le projet."""
+    if not _budget(
+        epargne_svc.mettre_de_cote,
+        projet_id,
+        saisie.montant_centimes,
+        saisie.note,
+        commun.today_local(),
+    ):
+        raise HTTPException(404, "Projet introuvable")
+    return _epargne()

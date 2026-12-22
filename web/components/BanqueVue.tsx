@@ -5,23 +5,22 @@ import { useEffect, useRef, useState } from "react";
 
 import { euros } from "@/lib/argent";
 import { appel, envoyer, ErreurApi } from "@/lib/client";
-import type { CategorieBudget, EtatBanque } from "@/lib/types";
+import type { EtatBanque } from "@/lib/types";
 
 const jourCourt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 
 /**
  * Comptes bancaires reliés par Enable Banking (lecture seule, src/services/banque.py) : soldes,
- * débits à classer dans le budget, relier ou retirer une banque. La banque renvoie ici avec
+ * relier ou retirer une banque. Revenus et dépenses du mois en sont tirés (page Finances). La banque renvoie ici avec
  * `?code=…&state=…` (ou `?error=…`) : la page finit la connexion puis efface ces paramètres.
  */
-export default function BanqueVue({ initial, categories, budgetChange }: { initial: EtatBanque; categories: CategorieBudget[]; budgetChange: () => void }) {
+export default function BanqueVue({ initial, budgetChange }: { initial: EtatBanque; budgetChange: () => void }) {
   const [etat, setEtat] = useState(initial);
   const [erreur, setErreur] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [liste, setListe] = useState<{ nom: string; pays: string }[] | null>(null);
   const [choix, setChoix] = useState("");
-  const [classes, setClasses] = useState<Record<number, string>>({});
   const retourTraite = useRef(false);
 
   async function faire<T>(action: () => Promise<T>, reussite?: (r: T) => void) {
@@ -62,8 +61,6 @@ export default function BanqueVue({ initial, categories, budgetChange }: { initi
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const defaut = String(categories.find((c) => c.nom === "Courses")?.id ?? categories[0]?.id ?? "");
 
   if (!etat.configuree) {
     return (
@@ -189,49 +186,6 @@ export default function BanqueVue({ initial, categories, budgetChange }: { initi
         </form>
       )}
 
-      {etat.a_classer.length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-[var(--bord-verre)] pt-3">
-          <h3 className="text-sm font-bold">À classer ({etat.a_classer.length})</h3>
-          <p className="texte-doux text-xs">Classe un marchand une fois : ses prochains achats iront tout seuls dans la même catégorie.</p>
-          <ul className="flex max-h-96 flex-col gap-1 overflow-y-auto pr-1" aria-label="Opérations à classer" tabIndex={0}>
-            {etat.a_classer.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[var(--verre)]">
-                <span className="texte-doux w-14 shrink-0 text-xs">{jourCourt(t.date_operation)}</span>
-                <span className="min-w-0 flex-1 truncate" title={t.libelle}>
-                  {t.libelle}
-                </span>
-                <span className="shrink-0 font-bold tabular-nums">{euros(-t.montant_centimes)}</span>
-                <select className="champ compact !w-36 text-sm" aria-label={`Catégorie de « ${t.libelle} »`} value={classes[t.id] ?? defaut} onChange={(e) => setClasses({ ...classes, [t.id]: e.target.value })}>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nom}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="bouton compact text-xs"
-                  disabled={occupe}
-                  onClick={() =>
-                    faire(
-                      () => envoyer<EtatBanque>(`finances/banque/transactions/${t.id}/classer`, "POST", { categorie_id: Number(classes[t.id] ?? defaut) }),
-                      (r) => {
-                        setEtat(r);
-                        budgetChange();
-                      },
-                    )
-                  }
-                >
-                  Classer
-                </button>
-                <button type="button" className="bouton compact text-xs" disabled={occupe} aria-label={`Ignorer « ${t.libelle} »`} onClick={() => faire(() => envoyer<EtatBanque>(`finances/banque/transactions/${t.id}/ignorer`, "POST"), setEtat)}>
-                  Ignorer
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

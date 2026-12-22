@@ -59,11 +59,13 @@ juillet 2025.
 - **Relève** deux fois par jour en tâche de fond (les banques limitent les accès faits sans toi,
   souvent à 4 par jour), ou tout de suite avec *Relever*. Seules les opérations comptabilisées sont
   lues ; une opération déjà lue n'est jamais ajoutée deux fois.
-- **À classer** : chaque débit attend une catégorie. Classe un marchand une fois (« Carrefour » →
-  Courses) : ses prochains achats deviennent tout seuls des dépenses de cette catégorie.
-  *Ignorer* sert aux opérations qui ne sont pas des dépenses (virement vers ton livret,
-  remboursement…). Les crédits (salaire…) ne sont pas à classer : les revenus du mois restent
-  saisis à la main.
+- **Ce qui en est tiré** : les débits du mois font les dépenses, les crédits les revenus (un
+  salaire saisi à la main les remplace). Jarvis ne trie pas les achats par catégorie : l'appli
+  Bankin' le fait déjà. *Grosses opérations du mois* → *Écarter* pour ce qui n'est ni une dépense
+  ni un revenu (virement vers ton livret, entre tes comptes, remboursement).
+- **Livrets** : la DSP2 n'oblige les banques à partager que les comptes de paiement. Beaucoup
+  présentent le livret sans le rendre lisible (le journal note « compte … ignoré ») : son solde se
+  saisit dans la section *Livrets* de la page Finances.
 - **Renouveler** : l'accord donné à la banque dure 180 jours au plus (moins si la banque l'impose ;
   la date s'affiche). À l'échéance, la relève signale une erreur : relie de nouveau la banque, les
   comptes et l'historique sont gardés.

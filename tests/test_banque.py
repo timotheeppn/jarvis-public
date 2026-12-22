@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from src.api.main import app
 from src.api.routes import commun
 from src.database.connection import db_session
-from src.services import banque
+from src.services import banque, budget
 
 H = {"Authorization": "Bearer secret"}
 
@@ -37,6 +37,16 @@ class FausseApi:
 
     def __init__(self):
         self.appels: list[tuple[str, str, dict]] = []
+        self.comptes_session = [
+            {
+                "uid": "u1",
+                "identification_hash": "h1",
+                "name": "Compte courant",
+                "account_id": {"iban": "FR7630003000000000000001234"},
+                "currency": "EUR",
+            }
+        ]
+        self.accounts_data: list[dict] = []
         self.transactions = [
             {"entry_reference": "r1", "transaction_amount": {"amount": "12.34", "currency": "EUR"},
              "credit_debit_indicator": "DBIT", "status": "BOOK", "booking_date": "2026-12-08",
@@ -57,8 +67,8 @@ class FausseApi:
                 200,
                 {
                     "aspsps": [
-                        {"name": "Société Générale", "country": "FR"},
-                        {"name": "Revolut", "country": "FR"},
+                        {"name": "Banque Exemple", "country": "FR"},
+                        {"name": "Néobanque", "country": "FR"},
                     ]
                 },
             )
@@ -71,9 +81,11 @@ class FausseApi:
                 )
             return Reponse(200, {
                 "session_id": "s1", "access": {"valid_until": "2027-06-20T00:00:00+00:00"},
-                "accounts": [{"uid": "u1", "identification_hash": "h1", "name": "Compte courant",
-                              "account_id": {"iban": "FR7630003000000000000001234"}, "currency": "EUR"}],
+                "accounts": self.comptes_session,
             })  # fmt: skip
+        if chemin == "/sessions/s1" and methode == "GET":
+            return Reponse(200, {"accounts": [a["uid"] for a in self.accounts_data],
+                                 "accounts_data": self.accounts_data})  # fmt: skip
         if chemin == "/accounts/u1/transactions":
             return Reponse(200, {"transactions": self.transactions, "continuation_key": None})
         if chemin == "/accounts/u1/balances":
@@ -171,10 +183,10 @@ def test_sans_reglages_rien_n_est_appele(db, monkeypatch):
 
 
 def test_connexion_puis_releve_sans_doublon(api):
-    url = banque.connecter("Société Générale", "FR", dt.datetime(2026, 12, 10, tzinfo=dt.UTC))
+    url = banque.connecter("Banque Exemple", "FR", dt.datetime(2026, 12, 10, tzinfo=dt.UTC))
     assert url == "https://banque.exemple/accord"
     corps = api.appels[-1][2]["json"]
-    assert corps["aspsp"] == {"name": "Société Générale", "country": "FR"}
+    assert corps["aspsp"] == {"name": "Banque Exemple", "country": "FR"}
     assert (
         corps["redirect_url"] == "https://jarvis.exemple/finances"
         and corps["psu_type"] == "personal"
@@ -182,43 +194,65 @@ def test_connexion_puis_releve_sans_doublon(api):
     with pytest.raises(banque.BanqueErreur):
         banque.finir_connexion("bon-code", "etat-inconnu")
     etat = banque.finir_connexion("bon-code", corps["state"])  # relève aussitôt
-    assert [c["banque"] for c in etat["connexions"]] == ["Société Générale"]
+    assert [c["banque"] for c in etat["connexions"]] == ["Banque Exemple"]
     compte = etat["comptes"][0]
     assert compte["iban_fin"] == "1234" and compte["solde_centimes"] == -4250
-    # seul le débit comptabilisé attend un classement (le crédit et l'opération en attente non)
-    assert [(t["libelle"], t["montant_centimes"]) for t in etat["a_classer"]] == [
-        ("CARREFOUR · CB CARREFOUR 08/12 PARIS", -1234)
-    ]
+    # opérations comptabilisées seulement : le débit et le crédit, pas celle en attente
+    with db_session() as conn:
+        assert banque.depot.totaux_mois(conn, "2026-12") == (1234, 150000)
     assert banque.relever()["nouvelles"] == 0  # même référence : pas de doublon
     assert banque.finir_connexion("bon-code", corps["state"])[
         "comptes"
     ]  # retour rejoué : rien de cassé
 
 
-def test_classer_un_marchand_classe_les_suivants_tout_seul(api):
-    banque.connecter("Revolut", "FR")
+def test_compte_sans_uid_retrouve_par_la_session_ou_ignore(api, caplog):
+    """Cas réel (22/12/2026) : POST /sessions renvoie des comptes sans `uid`.
+    Avant : NOT NULL constraint failed, erreur 500 et connexion perdue."""
+    api.comptes_session = [
+        {"uid": None, "identification_hash": "h1", "name": "Compte courant",
+         "account_id": {"iban": "FR7630003000000000000001234"}, "currency": "EUR"},
+        {"identification_hash": "h9", "name": "Livret fermé", "currency": "EUR"},
+    ]  # fmt: skip
+    api.accounts_data = [{"uid": "u1", "identification_hash": "h1"}]
+    banque.connecter("Banque Exemple", "FR")
+    etat_ = api.appels[-1][2]["json"]["state"]
+    with caplog.at_level("INFO", logger="src.services.banque"):
+        etat = banque.finir_connexion("bon-code", etat_)
+    assert [c["nom"] for c in etat["comptes"]] == ["Compte courant"]  # uid retrouvé : relevé
+    assert etat["comptes"][0]["solde_centimes"] == -4250
+    assert etat["connexions"][0]["banque"] == "Banque Exemple"  # la connexion est gardée
+    journal = caplog.text
+    assert "« Livret fermé » ignoré" in journal and "1 compte(s) sur 2 lisibles" in journal
+    assert "FR76" not in journal  # jamais d'IBAN dans le journal
+
+
+def test_une_erreur_d_enable_banking_est_notee_dans_le_journal(api, caplog):
+    banque.connecter("Banque Exemple", "FR")
+    etat_ = api.appels[-1][2]["json"]["state"]
+    with (
+        caplog.at_level("WARNING", logger="src.services.banque"),
+        pytest.raises(banque.BanqueErreur),
+    ):
+        banque.finir_connexion("mauvais-code", etat_)
+    assert "POST /sessions → 422 WRONG_AUTHORIZATION_CODE Wrong authorization code" in caplog.text
+
+
+def test_le_budget_du_mois_vient_de_la_banque(api):
+    """Revenus = crédits, dépenses = débits (+ saisies) ; une opération ignorée ne compte pas."""
+    banque.connecter("Néobanque", "FR")
     banque.finir_connexion("bon-code", api.appels[-1][2]["json"]["state"])
-    with db_session() as conn:
-        courses = conn.execute("SELECT id FROM budget_categories WHERE nom = 'Courses'").fetchone()[
-            0
-        ]
-    a_classer = banque.etat_banque()["a_classer"][0]
-    etat = banque.classer(a_classer["id"], courses)
-    assert etat["a_classer"] == []
-    with pytest.raises(banque.budget.BudgetInvalide):
-        banque.classer(a_classer["id"], courses)  # déjà classée
-    # Nouvel achat chez le même marchand : dépense créée sans rien demander
-    api.transactions.append(
-        {"entry_reference": "r4", "transaction_amount": {"amount": "30.00", "currency": "EUR"},
-         "credit_debit_indicator": "DBIT", "status": "BOOK", "booking_date": "2026-12-12",
-         "creditor": {"name": "CARREFOUR"}, "remittance_information": ["CB CARREFOUR 12/12 PARIS"]}
-    )  # fmt: skip
-    assert banque.relever()["classees_seules"] == 1
-    with db_session() as conn:
-        depenses = conn.execute(
-            "SELECT montant_centimes, categorie_id FROM budget_depenses ORDER BY id"
-        ).fetchall()
-    assert [tuple(d) for d in depenses] == [(1234, courses), (3000, courses)]
+    t = budget.tableau("2026-12", dt.date(2026, 12, 10))
+    assert (t["revenus_centimes"], t["depense_totale_centimes"]) == (150000, 1234)
+    assert t["epargne_centimes"] == 150000 - 1234
+    salaire = next(o for o in t["operations_banque"] if o["montant_centimes"] > 0)
+    banque.ignorer(salaire["id"])  # par ex. un virement de son autre compte
+    assert budget.tableau("2026-12", dt.date(2026, 12, 10))["revenus_centimes"] == 0
+    banque.ignorer(salaire["id"], False)
+    with pytest.raises(LookupError):
+        banque.ignorer(999)
+    # Projection : en janvier, sans revenus saisis, le salaire moyen des mois passés
+    assert budget.revenus_mensuels(dt.date(2027, 1, 5)) == (150000, "moyenne banque sur 1 mois")
 
 
 def test_une_seule_releve_a_la_fois(api):
@@ -230,9 +264,9 @@ def test_une_seule_releve_a_la_fois(api):
 def test_api_banque(client, api):
     assert client.get("/api/v1/finances/banque", headers=H).json()["configuree"] is True
     noms = client.get("/api/v1/finances/banque/banques?pays=FR", headers=H).json()["banques"]
-    assert [b["nom"] for b in noms] == ["Revolut", "Société Générale"]
+    assert [b["nom"] for b in noms] == ["Banque Exemple", "Néobanque"]
     r = client.post(
-        "/api/v1/finances/banque/connexions", json={"banque": "Revolut", "pays": "FR"}, headers=H
+        "/api/v1/finances/banque/connexions", json={"banque": "Néobanque", "pays": "FR"}, headers=H
     )
     assert r.json() == {"url": "https://banque.exemple/accord"}
     etat_envoye = api.appels[-1][2]["json"]["state"]
@@ -243,17 +277,15 @@ def test_api_banque(client, api):
     etat = client.post(
         "/api/v1/finances/banque/retour", json={"code": "bon-code", "etat": etat_envoye}, headers=H
     ).json()
-    tid = etat["a_classer"][0]["id"]
-    assert (
-        client.post(f"/api/v1/finances/banque/transactions/{tid}/ignorer", headers=H).json()[
-            "a_classer"
-        ]
-        == []
-    )
-    assert (
-        client.post("/api/v1/finances/banque/transactions/999/ignorer", headers=H).status_code
-        == 404
-    )
+    assert etat["comptes"][0]["solde_centimes"] == -4250
+    tid = client.get("/api/v1/finances?mois=2026-12", headers=H).json()["operations_banque"][0][
+        "id"
+    ]
+    url = f"/api/v1/finances/banque/transactions/{tid}/ignorer?mois=2026-12"
+    tableau = client.post(url, json={"ignoree": True}, headers=H).json()
+    assert tableau["revenus_centimes"] == 0  # le salaire, plus grosse opération, ignoré
+    ignorer_absent = "/api/v1/finances/banque/transactions/999/ignorer"
+    assert client.post(ignorer_absent, json={}, headers=H).status_code == 404
     cid = etat["connexions"][0]["id"]
     assert (
         client.delete(f"/api/v1/finances/banque/connexions/{cid}", headers=H).json()["connexions"]

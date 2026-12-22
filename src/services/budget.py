@@ -1,7 +1,10 @@
-"""Budget mensuel de Jarvis, en centimes entiers : plafonds par catégorie, dépenses, épargne.
+"""Budget mensuel de Jarvis, en centimes entiers : revenus, dépenses, frais fixes prévus.
 
-Dépenses saisies à la main, ou débits bancaires classés (src/services/banque.py). Aucun calcul en
-nombres à virgule.
+Revenus et dépenses du mois viennent des comptes reliés (src/services/banque.py : crédits et
+débits, sauf opérations écartées). Les revenus prévus se détaillent par source (salaire,
+activités, aides…) et chaque frais fixe en lignes (Logement → loyer, électricité) : revenus
+prévus moins frais fixes, c'est ce que les projets peuvent recevoir (src/services/epargne.py). Le détail des
+achats triés reste dans l'appli Bankin' (choix du 22/12/2026). Aucun calcul en nombres à virgule.
 """
 
 from __future__ import annotations
@@ -11,20 +14,10 @@ import datetime as dt
 import re
 
 from src.database.connection import db_session
+from src.repositories import banque as banque_depot
 
 MAX_CENTIMES = 100_000_000  # 1 million d'euros : garde-fou contre une faute de frappe
 _MOIS = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-
-
-def epargne_placee_centimes() -> int:
-    """Somme du dernier solde connu de chaque compte actif (tables `comptes`, `soldes_comptes`)."""
-    with db_session() as conn:
-        total = conn.execute(
-            """SELECT coalesce(sum(sc.solde), 0) FROM soldes_comptes sc JOIN comptes c ON c.id = sc.compte_id
-               WHERE c.actif = 1 AND sc.date_snapshot = (
-                   SELECT max(date_snapshot) FROM soldes_comptes s2 WHERE s2.compte_id = sc.compte_id)"""
-        ).fetchone()[0]
-    return round(total * 100)
 
 
 class BudgetInvalide(ValueError):
@@ -33,7 +26,7 @@ class BudgetInvalide(ValueError):
     pass
 
 
-def _montant(centimes: int, nom: str, zero_permis: bool = False) -> int:
+def centimes_valides(centimes: int, nom: str, zero_permis: bool = False) -> int:
     """Montant en centimes entiers, dans les bornes.
 
     Refuse explicitement un bool (`True` est un int en Python) et tout ce qui n'est pas un
@@ -53,40 +46,46 @@ def mois_valide(mois: str) -> str:
     return mois
 
 
-def tableau(mois: str, aujourd_hui: dt.date) -> dict:
-    """Tableau d'un mois : catégories actives avec dépensé et reste, dépenses du mois,
-    revenus, objectif et épargne (revenus − dépenses), jours restants dans le mois.
+def _mois_precedent(mois: str, n: int = 1) -> str:
+    annee, m = int(mois[:4]), int(mois[5:]) - n
+    while m < 1:
+        annee, m = annee - 1, m + 12
+    return f"{annee:04d}-{m:02d}"
 
-    Le reste peut être négatif (dépassement) : l'interface l'affiche en rouge plutôt que de
-    le cacher. L'épargne placée vient des soldes des comptes existants (montants REAL de
-    l'ancienne interface) et n'est qu'arrondie au centime pour l'affichage.
-    """
+
+def _lignes(conn) -> list[dict]:
+    return [
+        dict(r)
+        for r in conn.execute(
+            "SELECT id, categorie_id, nom, montant_centimes FROM budget_lignes ORDER BY ordre, id"
+        )
+    ]
+
+
+def tableau(mois: str, aujourd_hui: dt.date) -> dict:
+    """Tableau d'un mois : revenus et dépenses lus à la banque (sauf opérations écartées), revenus
+    prévus (lignes : salaire, activités, aides…), frais fixes par catégorie (somme de leurs lignes,
+    ou montant unique sans ligne), reste du mois, plus grosses opérations, jours restants."""
     mois = mois_valide(mois)
     with db_session() as conn:
         cats = [
             dict(r)
             for r in conn.execute(
-                "SELECT * FROM budget_categories WHERE actif = 1 ORDER BY ordre, id"
+                "SELECT id, nom, plafond_centimes FROM budget_categories WHERE actif = 1 "
+                "ORDER BY ordre, id"
             )
         ]
-        depenses = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT d.*, c.nom AS categorie FROM budget_depenses d "
-                "JOIN budget_categories c ON c.id = d.categorie_id "
-                "WHERE substr(d.date_depense, 1, 7) = ? ORDER BY d.date_depense DESC, d.id DESC",
-                (mois,),
-            )
-        ]
-        ligne = conn.execute("SELECT * FROM budget_mois WHERE mois = ?", (mois,)).fetchone()
-    par_cat: dict[int, int] = {}
-    for d in depenses:
-        par_cat[d["categorie_id"]] = par_cat.get(d["categorie_id"], 0) + d["montant_centimes"]
+        lignes = _lignes(conn)
+        debits, credits = banque_depot.totaux_mois(conn, mois)
+        operations = banque_depot.operations_mois(conn, mois)
+    revenus_lignes = [x for x in lignes if x["categorie_id"] is None]
     for c in cats:
-        c["depense_centimes"] = par_cat.get(c["id"], 0)
-        c["reste_centimes"] = c["plafond_centimes"] - c["depense_centimes"]
-    total_depense = sum(par_cat.values())
-    revenus = ligne["revenus_centimes"] if ligne else 0
+        c["lignes"] = [x for x in lignes if x["categorie_id"] == c["id"]]
+        c["total_centimes"] = (
+            sum(x["montant_centimes"] for x in c["lignes"])
+            if c["lignes"]
+            else c["plafond_centimes"]
+        )
     annee, m = int(mois[:4]), int(mois[5:])
     dernier = dt.date(annee, m, calendar.monthrange(annee, m)[1])
     if dt.date(annee, m, 1) <= aujourd_hui <= dernier:
@@ -97,49 +96,81 @@ def tableau(mois: str, aujourd_hui: dt.date) -> dict:
         "mois": mois,
         "jours_restants": jours_restants,
         "categories": cats,
-        "depenses": depenses,
-        "revenus_centimes": revenus,
-        "objectif_epargne_centimes": ligne["objectif_epargne_centimes"] if ligne else 0,
-        "plafond_total_centimes": sum(c["plafond_centimes"] for c in cats),
-        "depense_totale_centimes": total_depense,
-        "epargne_centimes": revenus - total_depense,
-        "epargne_placee_centimes": epargne_placee_centimes(),
+        "revenus_lignes": revenus_lignes,
+        "revenus_prevus_centimes": sum(x["montant_centimes"] for x in revenus_lignes),
+        "frais_fixes_centimes": sum(c["total_centimes"] for c in cats),
+        "revenus_centimes": credits,
+        "depense_totale_centimes": debits,
+        "epargne_centimes": credits - debits,
+        "operations_banque": operations,
     }
 
 
-def ajouter_depense(
-    date_depense: str, montant_centimes: int, categorie_id: int, libelle: str | None
-) -> int:
-    """Enregistre une dépense (montant > 0) dans une catégorie active."""
-    try:
-        jour = dt.date.fromisoformat(date_depense).isoformat()
-    except (TypeError, ValueError) as exc:
-        raise BudgetInvalide(f"Date invalide : {date_depense!r} (format AAAA-MM-JJ).") from exc
+def revenus_mensuels(aujourd_hui: dt.date) -> tuple[int, str]:
+    """Revenus d'un mois type, pour la projection des projets : la somme des revenus détaillés
+    (salaire, activités, aides…), sinon la moyenne des crédits des 3 derniers mois complets lus à
+    la banque (le salaire du mois peut ne pas être encore arrivé), sinon ceux du mois en cours."""
+    mois = aujourd_hui.isoformat()[:7]
     with db_session() as conn:
-        return inserer_depense(conn, jour, montant_centimes, categorie_id, libelle)
+        prevus = conn.execute(
+            "SELECT coalesce(sum(montant_centimes), 0) FROM budget_lignes WHERE categorie_id IS NULL"
+        ).fetchone()[0]
+        if prevus:
+            return int(prevus), "détaillés"
+        passes = [banque_depot.totaux_mois(conn, _mois_precedent(mois, n))[1] for n in (1, 2, 3)]
+        connus = [c for c in passes if c > 0]
+        if connus:
+            return sum(connus) // len(connus), f"moyenne banque sur {len(connus)} mois"
+        return banque_depot.totaux_mois(conn, mois)[1], "banque, mois en cours"
 
 
-def inserer_depense(
-    conn, jour: str, montant_centimes: int, categorie_id: int, libelle: str | None
-) -> int:
-    """Insère une dépense dans la transaction en cours (saisie, ou débit bancaire classé)."""
-    montant = _montant(montant_centimes, "Montant")
-    if not conn.execute(
-        "SELECT 1 FROM budget_categories WHERE id = ? AND actif = 1", (categorie_id,)
-    ).fetchone():
-        raise BudgetInvalide("Catégorie inconnue.")
-    cur = conn.execute(
-        "INSERT INTO budget_depenses (date_depense, montant_centimes, categorie_id, libelle) "
-        "VALUES (?, ?, ?, ?)",
-        (jour, montant, categorie_id, (libelle or "").strip() or None),
-    )
-    return int(cur.lastrowid)
-
-
-def supprimer_depense(depense_id: int) -> bool:
-    """Supprime une dépense ; False si elle n'existait pas."""
+def ajouter_ligne(categorie_id: int | None, nom: str, montant_centimes: int) -> int:
+    """Ligne de revenu (`categorie_id` None) ou détail d'un frais fixe."""
+    nom = _nom_ligne(nom)
+    montant = centimes_valides(montant_centimes, "Montant", zero_permis=True)
     with db_session() as conn:
-        return conn.execute("DELETE FROM budget_depenses WHERE id = ?", (depense_id,)).rowcount > 0
+        if (
+            categorie_id is not None
+            and not conn.execute(
+                "SELECT 1 FROM budget_categories WHERE id = ? AND actif = 1", (categorie_id,)
+            ).fetchone()
+        ):
+            raise BudgetInvalide("Catégorie inconnue.")
+        ordre = conn.execute("SELECT coalesce(max(ordre), 0) + 1 FROM budget_lignes").fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO budget_lignes (categorie_id, nom, montant_centimes, ordre) VALUES (?, ?, ?, ?)",
+            (categorie_id, nom, montant, ordre),
+        )
+        return int(cur.lastrowid)
+
+
+def modifier_ligne(ligne_id: int, nom: str | None, montant_centimes: int | None) -> bool:
+    """Renomme une ligne ou change son montant ; False si elle n'existe pas."""
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM budget_lignes WHERE id = ?", (ligne_id,)).fetchone():
+            return False
+        if nom is not None:
+            conn.execute(
+                "UPDATE budget_lignes SET nom = ? WHERE id = ?", (_nom_ligne(nom), ligne_id)
+            )
+        if montant_centimes is not None:
+            conn.execute(
+                "UPDATE budget_lignes SET montant_centimes = ? WHERE id = ?",
+                (centimes_valides(montant_centimes, "Montant", zero_permis=True), ligne_id),
+            )
+        return True
+
+
+def supprimer_ligne(ligne_id: int) -> bool:
+    with db_session() as conn:
+        return conn.execute("DELETE FROM budget_lignes WHERE id = ?", (ligne_id,)).rowcount > 0
+
+
+def _nom_ligne(nom: str) -> str:
+    nom = (nom or "").strip()
+    if not nom or len(nom) > 60:
+        raise BudgetInvalide("Nom de ligne : obligatoire, 60 caractères au plus.")
+    return nom
 
 
 def ajouter_categorie(nom: str, plafond_centimes: int) -> int:
@@ -150,7 +181,7 @@ def ajouter_categorie(nom: str, plafond_centimes: int) -> int:
     nom = (nom or "").strip()
     if not nom or len(nom) > 60:
         raise BudgetInvalide("Nom de catégorie : obligatoire, 60 caractères au plus.")
-    plafond = _montant(plafond_centimes, "Plafond", zero_permis=True)
+    plafond = centimes_valides(plafond_centimes, "Plafond", zero_permis=True)
     with db_session() as conn:
         existante = conn.execute(
             "SELECT id, actif FROM budget_categories WHERE nom = ?", (nom,)
@@ -183,24 +214,10 @@ def modifier_categorie(categorie_id: int, plafond_centimes: int | None, actif: b
         if plafond_centimes is not None:
             conn.execute(
                 "UPDATE budget_categories SET plafond_centimes = ? WHERE id = ?",
-                (_montant(plafond_centimes, "Plafond", zero_permis=True), categorie_id),
+                (centimes_valides(plafond_centimes, "Plafond", zero_permis=True), categorie_id),
             )
         if actif is not None:
             conn.execute(
                 "UPDATE budget_categories SET actif = ? WHERE id = ?", (int(actif), categorie_id)
             )
         return True
-
-
-def regler_mois(mois: str, revenus_centimes: int, objectif_epargne_centimes: int) -> None:
-    """Enregistre revenus et objectif d'épargne d'un mois (insertion ou mise à jour)."""
-    mois = mois_valide(mois)
-    revenus = _montant(revenus_centimes, "Revenus", zero_permis=True)
-    objectif = _montant(objectif_epargne_centimes, "Objectif d'épargne", zero_permis=True)
-    with db_session() as conn:
-        conn.execute(
-            "INSERT INTO budget_mois (mois, revenus_centimes, objectif_epargne_centimes) VALUES (?, ?, ?) "
-            "ON CONFLICT(mois) DO UPDATE SET revenus_centimes = excluded.revenus_centimes, "
-            "objectif_epargne_centimes = excluded.objectif_epargne_centimes",
-            (mois, revenus, objectif),
-        )

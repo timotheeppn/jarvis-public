@@ -239,26 +239,52 @@ export type TableauEcole = {
   revisions?: PlanRevisions[];
 };
 
-export type CategorieBudget = { id: number; nom: string; plafond_centimes: number; depense_centimes: number; reste_centimes: number };
-export type DepenseBudget = { id: number; date_depense: string; montant_centimes: number; categorie_id: number; categorie: string; libelle: string | null };
+export type LigneBudget = { id: number; categorie_id: number | null; nom: string; montant_centimes: number };
+export type CategorieBudget = { id: number; nom: string; plafond_centimes: number; lignes: LigneBudget[]; total_centimes: number };
+export type OperationBanque = { id: number; date_operation: string; montant_centimes: number; libelle: string; ignoree: number };
 export type TableauBudget = {
   mois: string;
   jours_restants: number;
   categories: CategorieBudget[];
-  depenses: DepenseBudget[];
+  revenus_lignes: LigneBudget[];
+  revenus_prevus_centimes: number;
+  frais_fixes_centimes: number;
   revenus_centimes: number;
-  objectif_epargne_centimes: number;
-  plafond_total_centimes: number;
   depense_totale_centimes: number;
   epargne_centimes: number;
-  epargne_placee_centimes: number;
+  operations_banque: OperationBanque[];
+};
+
+export type ProjetEpargne = {
+  id: number;
+  nom: string;
+  cible_centimes: number;
+  date_cible: string | null;
+  mis_de_cote_centimes: number;
+  reste_centimes: number;
+  par_mois_centimes: number | null;
+  mois_restants: number | null;
+  mois_pour_atteindre: number | null;
+  atteint_le: string | null;
+  en_retard: boolean;
+  mouvements: { id: number; jour: string; montant_centimes: number; note: string | null }[];
+};
+export type EtatEpargne = {
+  revenus_mensuels_centimes: number;
+  source_revenus: string;
+  frais_fixes_centimes: number;
+  capacite_mensuelle_centimes: number;
+  livrets: { id: number; nom: string; solde_centimes: number; maj_le: string }[];
+  total_livrets_centimes: number;
+  projets: ProjetEpargne[];
+  total_projets_centimes: number;
+  effort_mensuel_centimes: number;
 };
 
 export type EtatBanque = {
   configuree: boolean;
   connexions: { id: number; banque: string; pays: string; valide_jusqua: string | null; releve_le: string | null; erreur: string | null }[];
   comptes: { id: number; nom: string; iban_fin: string | null; devise: string; solde_centimes: number | null; solde_le: string | null; banque: string | null }[];
-  a_classer: { id: number; date_operation: string; montant_centimes: number; libelle: string; compte: string }[];
 };
 
 export type PointBilan = { date: string; focus_min: number; sport_min: number; sommeil_min: number | null; poids_kg: number | null };
@@ -272,7 +298,7 @@ export type Bilan = {
   totaux: TotauxBilan;
   precedent: TotauxBilan;
   objectifs: { actifs: number; en_retard: number; depasses: number; avancement_moyen: number | null; liste: { id: number; titre: string; avancement: number; etat: string }[] };
-  budget: { mois: string; depense_totale_centimes: number; plafond_total_centimes: number; epargne_centimes: number; objectif_epargne_centimes: number; categories: { nom: string; depense_centimes: number }[] };
+  budget: { mois: string; depense_totale_centimes: number; frais_fixes_centimes: number; epargne_centimes: number; revenus_centimes: number; projets: { nom: string; cible_centimes: number; mis_de_cote_centimes: number; atteint_le: string | null }[] };
 };
 
 export type EtatSysteme = {

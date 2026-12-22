@@ -1,4 +1,4 @@
-"""API /api/v1 de la page Finances : budget en centimes entiers, dépenses, reste, épargne."""
+"""API /api/v1 de la page Finances : revenus et frais fixes détaillés, en centimes entiers."""
 
 from __future__ import annotations
 
@@ -31,61 +31,53 @@ def test_categories_de_depart_et_mois_courant(client):
     assert t["depense_totale_centimes"] == 0 and t["epargne_centimes"] == 0
 
 
-def test_depenses_reste_par_categorie_et_epargne_en_centimes(client):
-    courses = _cat(client.get("/api/v1/finances", headers=H).json(), "Courses")
+def test_revenus_et_frais_fixes_detailles_en_lignes(client):
+    t = client.get("/api/v1/finances", headers=H).json()
+    assert [x["nom"] for x in t["revenus_lignes"]] == ["Salaire", "Autres activités", "Aides"]
+    salaire = t["revenus_lignes"][0]["id"]
+    t = client.patch(
+        f"/api/v1/finances/lignes/{salaire}", headers=H, json={"montant_centimes": 150000}
+    ).json()
+    t = client.post(
+        "/api/v1/finances/lignes", headers=H, json={"nom": "APL", "montant_centimes": 20000}
+    ).json()
+    assert t["revenus_prevus_centimes"] == 170000
+    # Courses : montant unique ; Logement : loyer + électricité, qui remplacent son montant unique
+    courses, logement = _cat(t, "Courses")["id"], _cat(t, "Logement")["id"]
     client.patch(
-        f"/api/v1/finances/categories/{courses['id']}", headers=H, json={"plafond_centimes": 30000}
+        f"/api/v1/finances/categories/{courses}", headers=H, json={"plafond_centimes": 20000}
     )
-    client.put(
-        "/api/v1/finances/mois/2026-12",
-        headers=H,
-        json={"revenus_centimes": 150000, "objectif_epargne_centimes": 40000},
+    client.patch(
+        f"/api/v1/finances/categories/{logement}", headers=H, json={"plafond_centimes": 99}
     )
-    for montant in (1999, 2001, 10):  # 19,99 + 20,01 + 0,10 : pas d'arrondi flottant
-        r = client.post(
-            "/api/v1/finances/depenses",
+    for nom, montant in (("Loyer", 45500), ("Électricité", 4000)):
+        t = client.post(
+            "/api/v1/finances/lignes",
             headers=H,
-            json={"montant_centimes": montant, "categorie_id": courses["id"], "libelle": "Marché"},
-        )
-        assert r.status_code == 201
-    t = r.json()
-    c = _cat(t, "Courses")
-    assert c["depense_centimes"] == 4010 and c["reste_centimes"] == 25990
-    assert t["depense_totale_centimes"] == 4010 and t["epargne_centimes"] == 150000 - 4010
-    assert t["objectif_epargne_centimes"] == 40000 and len(t["depenses"]) == 3
-    # Dépassement : le reste devient négatif
-    client.post(
-        "/api/v1/finances/depenses",
-        headers=H,
-        json={"montant_centimes": 30000, "categorie_id": courses["id"]},
-    )
-    assert (
-        _cat(client.get("/api/v1/finances", headers=H).json(), "Courses")["reste_centimes"] == -4010
-    )
+            json={"categorie_id": logement, "nom": nom, "montant_centimes": montant},
+        ).json()
+    assert _cat(t, "Logement")["total_centimes"] == 49500
+    assert [x["nom"] for x in _cat(t, "Logement")["lignes"]] == ["Loyer", "Électricité"]
+    assert t["frais_fixes_centimes"] == 69500
+    loyer = _cat(t, "Logement")["lignes"][0]["id"]
+    t = client.patch(
+        f"/api/v1/finances/lignes/{loyer}", headers=H, json={"nom": "Loyer + charges"}
+    ).json()
+    assert _cat(t, "Logement")["lignes"][0]["nom"] == "Loyer + charges"
+    t = client.delete(f"/api/v1/finances/lignes/{loyer}", headers=H).json()
+    assert _cat(t, "Logement")["total_centimes"] == 4000
+    assert client.delete(f"/api/v1/finances/lignes/{loyer}", headers=H).status_code == 404
+    mauvais = {"categorie_id": 999, "nom": "X"}
+    assert client.post("/api/v1/finances/lignes", headers=H, json=mauvais).status_code == 422
+    # Revenus et dépenses du mois : lus à la banque (aucune banque ici)
+    assert (t["revenus_centimes"], t["depense_totale_centimes"]) == (0, 0)
 
 
-def test_mois_isoles_et_suppression(client):
-    cat = _cat(client.get("/api/v1/finances", headers=H).json(), "Sorties")["id"]
-    r = client.post(
-        "/api/v1/finances/depenses",
-        headers=H,
-        json={"date": "2026-11-28", "montant_centimes": 2500, "categorie_id": cat},
-    )
-    assert r.json()["mois"] == "2026-11" and r.json()["depense_totale_centimes"] == 2500
-    assert client.get("/api/v1/finances", headers=H).json()["depense_totale_centimes"] == 0
-    did = r.json()["depenses"][0]["id"]
-    r = client.delete(f"/api/v1/finances/depenses/{did}?mois=2026-11", headers=H)
-    assert r.json()["depenses"] == []
-    assert client.delete(f"/api/v1/finances/depenses/{did}", headers=H).status_code == 404
-
-
-@pytest.mark.parametrize("montant", [0, -500, 12.5, "douze", 100_000_001])
+@pytest.mark.parametrize("montant", [-500, 12.5, "douze", 100_000_001])
 def test_montant_refuse(client, montant):
     cat = client.get("/api/v1/finances", headers=H).json()["categories"][0]["id"]
-    r = client.post(
-        "/api/v1/finances/depenses",
-        headers=H,
-        json={"montant_centimes": montant, "categorie_id": cat},
+    r = client.patch(
+        f"/api/v1/finances/categories/{cat}", headers=H, json={"plafond_centimes": montant}
     )
     assert r.status_code == 422
 
@@ -112,18 +104,9 @@ def test_categories_ajout_masquage_et_erreurs(client):
         ).status_code
         == 404
     )
-    assert (
-        client.post(
-            "/api/v1/finances/depenses",
-            headers=H,
-            json={"montant_centimes": 100, "categorie_id": 999},
-        ).status_code
-        == 422
-    )
     assert client.get("/api/v1/finances?mois=2026-13", headers=H).status_code == 422
-    assert (
-        client.put(
-            "/api/v1/finances/mois/2026-12", headers=H, json={"revenus_centimes": -1}
-        ).status_code
-        == 422
+    salaire = client.get("/api/v1/finances", headers=H).json()["revenus_lignes"][0]["id"]
+    negatif = client.patch(
+        f"/api/v1/finances/lignes/{salaire}", headers=H, json={"montant_centimes": -1}
     )
+    assert negatif.status_code == 422

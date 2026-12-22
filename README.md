@@ -39,7 +39,7 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 | **ScreenPad** | La bande `/ecran` sous l'écran principal : maintenant, chrono et Pomodoro, tâches à cocher, échéances, journée en ruban et raccourcis (appli `scripts/screenpad.py`). |
 | **Journal, Sport, Concentration** | Travail, notions, séances, poids, écran, sommeil ; minuteur Pomodoro ou chrono, avec domaine et durée en pastilles, bruit blanc et plein écran. |
 | **Base de connaissance** | Tes fichiers de cours (PDF, TD, code…) en lecture seule : dossiers rangés par matière, recherche dans le contenu, fichiers reliés (même matière d'une année à l'autre, même sujet), une **galaxie** de tes matières et notions, « Demande à Jarvis » qui cite tes cours, et des **pochettes de révision** (« regroupe-moi tout sur AI05 ») avec cours, notes et échéances à télécharger depuis le téléphone. |
-| **École, Pilote, Finances, Projets, Bilan, Système** | Cours, devoirs et révisions, programmes de pilote cadet, budget mensuel et comptes bancaires en lecture seule ([docs/banque.md](docs/banque.md)), projets, résumé de la semaine par Claude, sauvegardes. |
+| **École, Pilote, Finances, Projets, Bilan, Système** | Cours, devoirs et révisions, programmes de pilote cadet, projets d'épargne (quand chacun sera atteint avec salaire et frais fixes), comptes bancaires en lecture seule ([docs/banque.md](docs/banque.md)), projets, résumé de la semaine par Claude, sauvegardes. |
 
 Les échanges avec Jarvis et les résumés de semaine sont aussi écrits en Markdown dans le dossier Obsidian (`JARVIS_OBSIDIAN`, par défaut `~/Obsidian-prep/Jarvis`).
 

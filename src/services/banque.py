@@ -10,8 +10,10 @@ Parcours :
 2. la banque renvoie sur la page Finances avec `code` et `state` : `finir_connexion` ouvre la
    session (POST /sessions) et enregistre les comptes ;
 3. `relever()` (deux fois par jour en tâche de fond, ou bouton « Relever ») lit soldes et
-   transactions comptabilisées (BOOK) ; un débit chez un marchand déjà classé devient tout seul
-   une dépense de la même catégorie, les autres attendent dans « À classer ».
+   transactions comptabilisées (BOOK). Les totaux du mois (débits = dépenses, crédits = revenus)
+   alimentent le budget (src/services/budget.py) ; une opération qui n'est ni l'un ni l'autre
+   (virement vers un livret…) se marque « ignorée ». Le tri des achats par catégorie n'est pas
+   refait ici (choix du 22/12/2026 : l'appli Bankin' le fait déjà).
 
 Réglages (`~/.config/jarvis/secrets.env`) : `BANQUE_APPLICATION` (identifiant de l'application,
 Control Panel d'Enable Banking), `BANQUE_CLE` (clé privée RSA, défaut
@@ -43,7 +45,6 @@ from src.config import get_secret
 from src.core.tz import now_local
 from src.database.connection import db_session
 from src.repositories import banque as depot
-from src.services import budget
 
 log = logging.getLogger(__name__)
 
@@ -139,6 +140,15 @@ def _appel(methode: str, chemin: str, **kw) -> dict:
             code = detail.get("code") or ""
         except ValueError:
             message, code = r.text[:200], ""
+        # Le message d'Enable Banking ne contient pas de données de compte : on le garde pour déboguer.
+        log.warning(
+            "Banque : %s %s → %s %s %s",
+            methode,
+            chemin.split("?")[0],
+            r.status_code,
+            code or "-",
+            message or "-",
+        )
         raise BanqueErreur(f"Enable Banking : {message or 'erreur'} ({code or r.status_code}).")
     return r.json() if r.content else {}
 
@@ -177,6 +187,7 @@ def connecter(banque: str, pays: str, maintenant: dt.datetime | None = None) -> 
     with db_session() as conn:
         depot.oublier_tentatives(conn)
         depot.nouvelle_connexion(conn, banque, pays, etat)
+    log.info("Banque : connexion demandée à %s (%s)", banque, pays)
     return reponse["url"]
 
 
@@ -191,11 +202,18 @@ def finir_connexion(code: str, etat: str) -> dict:
     if tentative["session_id"]:
         return etat_banque()  # page rechargée : déjà fait
     session = _appel("POST", "/sessions", json={"code": code})
+    comptes = _comptes_lisibles(session)
+    log.info(
+        "Banque : %s reliée, %d compte(s) sur %d lisibles",
+        tentative["banque"],
+        len(comptes),
+        len(session.get("accounts") or []),
+    )
     with db_session() as conn:
         depot.autoriser(
             conn, tentative["id"], session["session_id"], session["access"]["valid_until"]
         )
-        for compte in session.get("accounts", []):
+        for compte in comptes:
             iban = (compte.get("account_id") or {}).get("iban") or ""
             depot.enregistrer_compte(
                 conn,
@@ -211,6 +229,36 @@ def finir_connexion(code: str, etat: str) -> dict:
     except (BanqueErreur, ReleveEnCours) as exc:
         log.warning("Banque : première relève impossible (%s)", exc)
     return etat_banque()
+
+
+def _comptes_lisibles(session: dict) -> list[dict]:
+    """Comptes de la session qui ont un `uid`. Enable Banking ne le donne pas toujours dans la
+    réponse de POST /sessions (« can be not set » : compte bloqué, fermé, ou que la banque ne laisse
+    pas lire) ; on le cherche alors dans GET /sessions/{id} par `identification_hash`, sinon le
+    compte est ignoré (et noté dans le journal, sans IBAN)."""
+    comptes = [dict(c) for c in session.get("accounts") or []]
+    if all(c.get("uid") for c in comptes):
+        return comptes
+    try:
+        detail = _appel("GET", f"/sessions/{session['session_id']}")
+        par_empreinte = {
+            a.get("identification_hash"): a.get("uid")
+            for a in detail.get("accounts_data") or []
+            if a.get("uid")
+        }
+    except BanqueErreur:
+        par_empreinte = {}
+    lisibles = []
+    for c in comptes:
+        c["uid"] = c.get("uid") or par_empreinte.get(c.get("identification_hash"))
+        if c["uid"]:
+            lisibles.append(c)
+        else:
+            log.warning(
+                "Banque : compte « %s » ignoré, la banque ne le rend pas lisible (pas d'uid)",
+                c.get("name") or c.get("product") or c.get("cash_account_type") or "sans nom",
+            )
+    return lisibles
 
 
 def deconnecter(connexion_id: int) -> dict:
@@ -307,16 +355,10 @@ def _ranger(conn, compte_id: int, transactions: list[dict], bilan: Counter) -> N
             continue
         libelle = _libelle(t)
         cle = marchand(libelle)
-        tid = depot.ajouter_transaction(
+        if depot.ajouter_transaction(
             conn, compte_id, _reference(t, vues), date, montant, libelle, cle
-        )
-        if tid is None:
-            continue
-        bilan["nouvelles"] += 1
-        if montant < 0 and (categorie := depot.categorie_connue(conn, cle)) is not None:
-            depense = budget.inserer_depense(conn, date, -montant, categorie, libelle)
-            depot.lier_depense(conn, tid, depense)
-            bilan["classees_seules"] += 1
+        ):
+            bilan["nouvelles"] += 1
 
 
 def relever(maintenant: dt.datetime | None = None) -> Counter:
@@ -352,11 +394,13 @@ def relever(maintenant: dt.datetime | None = None) -> Counter:
                             )
                 with db_session() as conn:
                     depot.noter_releve(conn, c["id"], ici.isoformat(timespec="minutes"), None)
+                log.info("Banque : relève de %s, %d compte(s)", c["banque"], len(comptes))
             except BanqueErreur as exc:
                 bilan["connexions_en_echec"] += 1
                 with db_session() as conn:
                     depot.noter_releve(conn, c["id"], "", str(exc))
                 log.warning("Banque : relève de %s impossible (%s)", c["banque"], exc)
+        log.info("Banque : relève finie %s", dict(bilan))
         return bilan
     finally:
         _releve.release()
@@ -365,36 +409,18 @@ def relever(maintenant: dt.datetime | None = None) -> Counter:
 # ── Classement et état ───────────────────────────────────────────────────────
 
 
-def classer(transaction_id: int, categorie_id: int) -> dict:
-    """Le débit devient une dépense de cette catégorie ; ce marchand y ira tout seul ensuite."""
+def ignorer(transaction_id: int, ignoree: bool = True) -> None:
+    """Ni dépense ni revenu (virement entre ses comptes, vers un livret, remboursement…), ou
+    l'inverse pour revenir en arrière. LookupError si l'opération n'existe pas."""
     with db_session() as conn:
-        t = depot.transaction(conn, transaction_id)
-        if t is None:
+        if not depot.ignorer(conn, transaction_id, ignoree):
             raise LookupError(transaction_id)
-        if t["montant_centimes"] >= 0:
-            raise budget.BudgetInvalide("Seul un débit peut devenir une dépense.")
-        if t["depense_id"] is not None:
-            raise budget.BudgetInvalide("Cette opération est déjà classée.")
-        depense = budget.inserer_depense(
-            conn, t["date_operation"], -t["montant_centimes"], categorie_id, t["libelle"]
-        )
-        depot.lier_depense(conn, transaction_id, depense)
-    return etat_banque()
-
-
-def ignorer(transaction_id: int) -> dict:
-    """Pas une dépense du budget (virement entre ses comptes, remboursement…)."""
-    with db_session() as conn:
-        if depot.transaction(conn, transaction_id) is None:
-            raise LookupError(transaction_id)
-        depot.ignorer(conn, transaction_id)
-    return etat_banque()
 
 
 def etat_banque() -> dict:
-    """Ce que montre la page Finances : réglages, connexions, comptes et débits à classer."""
+    """Ce que montre la page Finances : réglages, connexions et comptes (avec leur solde)."""
     if not configuree():
-        return {"configuree": False, "connexions": [], "comptes": [], "a_classer": []}
+        return {"configuree": False, "connexions": [], "comptes": []}
     with db_session() as conn:
         connexions = [
             {k: v for k, v in c.items() if k != "session_id"} for c in depot.connexions(conn)
@@ -403,7 +429,6 @@ def etat_banque() -> dict:
             "configuree": True,
             "connexions": connexions,
             "comptes": depot.comptes(conn),
-            "a_classer": depot.a_classer(conn),
         }
 
 

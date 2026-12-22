@@ -4,8 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Changé (finances)
+- **Revenus et frais fixes détaillés** : les revenus mensuels se détaillent par source (salaire, autres activités, aides, et toute ligne ajoutée) ; chaque frais fixe peut se déplier en lignes (Logement → loyer, électricité ; Abonnements → Canal+, banque…), dont la somme remplace son montant unique. Le salaire du mois saisi à la main disparaît : revenus et dépenses du mois sont ceux lus à la banque.
+- **Page Finances et projets**, tournée vers les objectifs : des **projets** (permis moto, voyage…) avec montant visé et date facultative, ce qui y est mis de côté (ou repris), et surtout **quand chacun sera atteint** avec ce qui reste chaque mois (salaire − frais fixes), les projets étant financés l'un après l'autre. Le calcul indique aussi combien mettre de côté par mois pour tenir une date, et prévient quand elle ne sera pas tenue.
+- **Salaire et frais fixes** : le salaire du mois se saisit (sinon les crédits lus à la banque ; pour les projets, la moyenne des 3 derniers mois) ; les catégories deviennent les frais fixes mensuels (loyer, abonnements, courses prévues…).
+- **Livrets** : formulaire « Nouveau livret » (nom, solde), solde modifiable dans la liste ; saisi à la main (la banque ne les partage pas). **Grosses opérations du mois** : *Écarter* un virement vers un livret ou entre ses comptes.
+- Retirés : la saisie de dépenses et la liste « À classer » (le tri des achats reste dans l'appli Bankin'). Le Bilan montre les projets au lieu des dépenses par catégorie.
+
 ### Ajouté (banque)
-- **Comptes bancaires en lecture seule** (page Finances, section Banque) par Enable Banking, agrégateur agréé gratuit pour un usage personnel : soldes et opérations lus deux fois par jour (ou *Relever*), jamais de virement. Chaque débit se classe dans une catégorie du budget ; un marchand classé une fois l'est ensuite tout seul. Mise en place : `docs/banque.md`.
+- **Comptes bancaires en lecture seule** (page Finances, section Banque) par Enable Banking, agrégateur agréé gratuit pour un usage personnel : soldes et opérations lus deux fois par jour (ou *Relever*), jamais de virement. Les débits du mois font les dépenses, les crédits les revenus. Mise en place : `docs/banque.md`.
+
+### Corrigé (banque)
+- Relier une banque n'échoue plus (erreur 500) quand elle renvoie un compte sans identifiant (`uid`), par exemple un compte bloqué ou fermé : Jarvis le cherche dans la session, sinon l'ignore et garde les autres.
+- Journal (`jarvis.log`) : chaque étape (connexion, comptes lisibles ou ignorés, relève) et chaque refus d'Enable Banking (code et message) y sont notés, sans IBAN ni montant.
 
 ### Corrigé (audit)
 - **Rappels de l'iPhone** : si une liste revient vide du serveur d'agenda alors que Jarvis y connaît au moins 3 rappels (Radicale réinstallé ou restauré), l'échange de cette liste est suspendu et noté dans les logs, au lieu d'annuler toutes les tâches d'un coup.

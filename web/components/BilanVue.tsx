@@ -41,6 +41,8 @@ function resumeTexte(b: Bilan) {
   return `Du ${dateLongue(b.debut)} au ${dateLongue(b.fin)} : ${morceaux.join(", ")}.`;
 }
 
+const moisCourt = (m: string) => new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+
 export default function BilanVue({ initial }: { initial: Bilan }) {
   const [b, setB] = useState(initial);
   const [cache, setCache] = useState<Record<string, Bilan>>({ [initial.periode]: initial });
@@ -58,7 +60,6 @@ export default function BilanVue({ initial }: { initial: Bilan }) {
   }
 
   const t = b.totaux;
-  const maxCat = Math.max(...b.budget.categories.map((c) => c.depense_centimes), 1);
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -161,23 +162,22 @@ export default function BilanVue({ initial }: { initial: Bilan }) {
         </section>
         <section className="verre bloc flex flex-col gap-3 p-5 lg:col-span-2" aria-labelledby="titre-budget-bilan">
           <h2 id="titre-budget-bilan" className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-bold tracking-widest uppercase texte-doux">
-            Budget du mois en cours
+            Argent et projets
             <span className="normal-case tracking-normal">
-              <span className="valeur text-base font-extrabold tabular-nums">{euros(b.budget.depense_totale_centimes)}</span>
-              {b.budget.plafond_total_centimes > 0 && <span> dépensés sur {euros(b.budget.plafond_total_centimes)}</span>} · épargne {euros(b.budget.epargne_centimes)}
+              <span className="valeur text-base font-extrabold tabular-nums">{euros(b.budget.depense_totale_centimes)}</span> dépensés sur {euros(b.budget.revenus_centimes)} de revenus ce mois · reste {euros(b.budget.epargne_centimes)}
             </span>
           </h2>
-          {b.budget.categories.length === 0 ? (
-            <p className="texte-doux text-sm">Aucune dépense ce mois-ci.</p>
+          {b.budget.projets.length === 0 ? (
+            <p className="texte-doux text-sm">Aucun projet d&apos;épargne : ajoute-en un dans Finances.</p>
           ) : (
-            <ul className="grid grid-cols-1 gap-2 md:grid-cols-2" aria-label="Dépenses par catégorie">
-              {b.budget.categories.map((c) => (
-                <li key={c.nom} className="grid grid-cols-[7rem_1fr_6rem] items-center gap-3 text-sm">
-                  <span className="truncate">{c.nom}</span>
+            <ul className="grid grid-cols-1 gap-2 md:grid-cols-2" aria-label="Projets d'épargne">
+              {b.budget.projets.map((p) => (
+                <li key={p.nom} className="grid grid-cols-[7rem_1fr_7rem] items-center gap-3 text-sm">
+                  <span className="truncate">{p.nom}</span>
                   <span className="h-2 overflow-hidden rounded-full bg-[var(--bord-verre)]" aria-hidden>
-                    <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${(100 * c.depense_centimes) / maxCat}%` }} />
+                    <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.min(100, Math.max(0, (100 * p.mis_de_cote_centimes) / p.cible_centimes))}%` }} />
                   </span>
-                  <span className="text-right font-bold tabular-nums">{euros(c.depense_centimes)}</span>
+                  <span className="texte-doux text-right text-xs">{p.mis_de_cote_centimes >= p.cible_centimes ? "atteint" : p.atteint_le ? `prévu ${moisCourt(p.atteint_le)}` : "sans date"}</span>
                 </li>
               ))}
             </ul>

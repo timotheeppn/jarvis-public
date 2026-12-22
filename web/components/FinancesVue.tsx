@@ -311,19 +311,19 @@ function CarteProjet({ p, capacite, agir }: { p: ProjetEpargne; capacite: number
         </div>
         <button
           type="button"
-          className="bouton compact !px-2"
+          className="bouton compact !px-2 pointer-coarse:min-w-11"
           aria-label={`Modifier le projet ${p.nom}`}
           aria-expanded={edition !== null}
           onClick={() => setEdition(edition ? null : { nom: p.nom, cible: versSaisie(p.cible_centimes), date: p.date_cible ?? "" })}
         >
           <Pencil aria-hidden size={16} />
         </button>
-        <button type="button" className="bouton compact !px-2" aria-label={`Archiver le projet ${p.nom}`} title="Archiver (fini ou abandonné)" onClick={() => agir(`finances/epargne/projets/${p.id}`, "PATCH", { archive: true })}>
+        <button type="button" className="bouton compact !px-2 pointer-coarse:min-w-11" aria-label={`Archiver le projet ${p.nom}`} title="Archiver (fini ou abandonné)" onClick={() => agir(`finances/epargne/projets/${p.id}`, "PATCH", { archive: true })}>
           <Archive aria-hidden size={16} />
         </button>
         <button
           type="button"
-          className="bouton compact !px-2"
+          className="bouton compact !px-2 pointer-coarse:min-w-11"
           aria-label={`Supprimer le projet ${p.nom}`}
           onClick={() => {
             if (window.confirm(`Supprimer « ${p.nom} » et ce qui y a été mis de côté ?`)) void agir(`finances/epargne/projets/${p.id}`, "DELETE");

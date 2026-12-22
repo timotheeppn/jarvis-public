@@ -4,6 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Corrigé (finances)
+- Boutons des cartes projet (modifier, archiver, supprimer) à 44 px au doigt sur iPhone et iPad.
+
 ## 1.0.0 — 22 décembre 2026
 
 Première version publiée. Points forts : la **nouvelle page Finances** (plan d'épargne par règles, sans IA), la **galaxie des cours** avec les **pochettes de révision**, et une **navigation plus fluide**. Captures : `docs/images/release/` (données factices, `npx playwright test -c playwright.captures.config.ts`).

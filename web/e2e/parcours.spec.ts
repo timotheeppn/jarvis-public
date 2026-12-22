@@ -640,11 +640,12 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   await expect(edition).toHaveCount(0);
 
   // Épargne possible : enregistrée (au-dessus de 1 500 € pour ne pas gêner les autres appareils)
+  // L'enregistrement se lit dans la réponse, pas après un rechargement : les autres appareils
+  // tournent en même temps sur la même base et remettent ce réglage à vide
   const max = page.getByLabel("Épargne possible par mois (€)");
   await max.fill("5000");
-  await max.press("Enter");
-  await page.reload();
-  await expect(page.getByLabel("Épargne possible par mois (€)")).toHaveValue("5000");
+  const [reponse] = await Promise.all([page.waitForResponse((r) => r.url().includes("finances/epargne/max")), max.press("Enter")]);
+  expect((await reponse.json()).epargne_max_centimes).toBe(500000);
   await expect(page.getByTestId("capacite")).toContainText("1 500,00 €");
   await page.getByLabel("Épargne possible par mois (€)").fill("");
   await page.getByLabel("Épargne possible par mois (€)").press("Enter");

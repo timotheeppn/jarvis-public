@@ -1,6 +1,6 @@
 import { expect, test } from "./outils";
 
-const demain = () => new Intl.DateTimeFormat("en-CA").format(new Date(Date.now() + 86_400_000));
+const demain = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + 86_400_000));
 
 /** Planificateur : une tâche ouverte est placée dans la journée de demain (quelle que soit l'heure
  * du test), depuis la page Agenda. Le retrait d'une session est couvert par les tests de l'API. */

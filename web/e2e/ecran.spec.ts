@@ -1,6 +1,7 @@
 import { expect, test } from "./outils";
 
-const iso = (d: Date) => new Intl.DateTimeFormat("en-CA").format(d);
+// Jour de Jarvis (fuseau de Paris), pas celui de la machine : en CI (UTC), entre minuit et 1 h, ce n'est pas le même.
+const iso = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== "ordinateur", "la bande n'existe que sur le PC");

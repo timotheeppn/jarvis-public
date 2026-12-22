@@ -20,6 +20,7 @@ test("Lighthouse : performance, accessibilité et bonnes pratiques", async ({ ba
   const navigateur = await chromium.launch({
     args: [`--remote-debugging-port=${PORT}`],
     executablePath: process.env.PW_CHROMIUM_PATH || undefined,
+    env: { ...process.env, TZ: "Europe/Paris" }, // même jour que Jarvis, même si la machine est en UTC
   });
   const defauts: string[] = [];
   try {

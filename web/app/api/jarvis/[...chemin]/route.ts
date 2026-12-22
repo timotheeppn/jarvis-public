@@ -60,7 +60,7 @@ const AUTORISEES = [
   /^finances\/banque\/connexions\/\d+$/,
   /^finances\/banque\/transactions\/\d+\/ignorer$/,
   /^finances\/lignes(\/\d+)?$/,
-  /^finances\/epargne(\/livrets|\/projets)?$/,
+  /^finances\/epargne(\/livrets|\/projets|\/max|\/seuil)?$/,
   /^finances\/epargne\/(livrets|projets)\/\d+$/,
   /^finances\/epargne\/projets\/\d+\/mouvements$/,
   /^ecole$/,

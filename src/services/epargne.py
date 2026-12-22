@@ -3,9 +3,9 @@
 - **Livrets** : solde saisi à la main (Livret A, LDD…). La DSP2 n'oblige les banques à partager que
   les comptes de paiement : beaucoup ne donnent pas leurs livrets à Enable Banking.
 - **Projets** (permis moto, voyage…) : un montant visé, une date facultative, et les sommes mises
-  de côté (ou reprises) à la main. Jarvis calcule combien mettre de côté par mois pour tenir la
-  date, et surtout **quand** chaque projet sera atteint avec ce qui reste chaque mois
-  (revenus − frais fixes, src/services/budget.py), les projets étant financés l'un après l'autre.
+  de côté (ou reprises) à la main. Le plan (src/services/plan_epargne.py, règles en dur, sans IA)
+  prend d'abord sur les livrets au-dessus du seuil, puis ce qui reste chaque mois (revenus −
+  frais fixes, src/services/budget.py), et dit **quand** chaque projet sera atteint.
 
 Les montants passent par `budget.centimes_valides` : jamais de float, mêmes bornes que le budget.
 """
@@ -16,7 +16,7 @@ import datetime as dt
 
 from src.database.connection import db_session
 from src.repositories import epargne as depot
-from src.services import budget
+from src.services import budget, plan_epargne
 from src.services.budget import BudgetInvalide, centimes_valides
 
 
@@ -39,34 +39,6 @@ def par_mois(reste: int, aujourd_hui: dt.date, date_cible: dt.date | None) -> in
     return -(-reste // n)
 
 
-def _plus_mois(jour: dt.date, n: int) -> str:
-    """Mois AAAA-MM, n mois après celui de `jour`."""
-    m = jour.month - 1 + n
-    return f"{jour.year + m // 12:04d}-{m % 12 + 1:02d}"
-
-
-def projeter(projets: list[dict], capacite: int, aujourd_hui: dt.date) -> None:
-    """Ajoute à chaque projet `atteint_le` (mois AAAA-MM) et `mois_pour_atteindre`, en versant
-    `capacite` centimes par mois au premier projet non atteint, puis au suivant (dans l'ordre
-    donné : date visée la plus proche d'abord). Ce mois-ci compte comme premier versement.
-    Sans capacité (frais ≥ revenus), aucun projet non atteint n'a de date. `en_retard` : la date
-    estimée dépasse le mois visé."""
-    cumul = 0
-    for p in projets:
-        reste = max(p["cible_centimes"] - p["mis_de_cote_centimes"], 0)
-        if reste == 0:
-            p["mois_pour_atteindre"], p["atteint_le"] = 0, aujourd_hui.isoformat()[:7]
-        elif capacite <= 0:
-            p["mois_pour_atteindre"] = p["atteint_le"] = None
-        else:
-            cumul += reste
-            n = -(-cumul // capacite)
-            p["mois_pour_atteindre"], p["atteint_le"] = n, _plus_mois(aujourd_hui, n - 1)
-        p["en_retard"] = bool(
-            p["date_cible"] and (p["atteint_le"] is None or p["atteint_le"] > p["date_cible"][:7])
-        )
-
-
 def _date(texte: str | None) -> str | None:
     if not texte:
         return None
@@ -84,34 +56,55 @@ def _nom(nom: str, quoi: str) -> str:
 
 
 def etat(aujourd_hui: dt.date) -> dict:
-    """Livrets, projets en cours avec avancement, effort mensuel et date estimée, et la capacité
-    d'épargne mensuelle (revenus d'un mois type − frais fixes prévus) qui sert à l'estimer."""
+    """Livrets, projets en cours avec avancement, effort mensuel et date estimée, la capacité
+    d'épargne mensuelle qui sert à l'estimer (revenus d'un mois type − frais fixes prévus, dans
+    la limite de l'épargne possible si elle est réglée) et le plan (src/services/plan_epargne.py)."""
     with db_session() as conn:
+        epargne_max, seuil = depot.reglages(conn)
         livrets = depot.livrets(conn)
         projets = depot.projets(conn)
         for p in projets:
             p["mouvements"] = depot.mouvements(conn, p["id"])
-    for p in projets:
-        reste = p["cible_centimes"] - p["mis_de_cote_centimes"]
-        cible = dt.date.fromisoformat(p["date_cible"]) if p["date_cible"] else None
-        p["reste_centimes"] = max(reste, 0)
-        p["par_mois_centimes"] = par_mois(reste, aujourd_hui, cible)
-        p["mois_restants"] = mois_restants(aujourd_hui, cible) if cible else None
     revenus, source = budget.revenus_mensuels(aujourd_hui)
     frais = budget.tableau(aujourd_hui.isoformat()[:7], aujourd_hui)["frais_fixes_centimes"]
-    capacite = revenus - frais
-    projeter(projets, capacite, aujourd_hui)
+    reste = revenus - frais
+    capacite = reste if epargne_max is None else min(reste, epargne_max)
+    le_plan = plan_epargne.plan(
+        projets, livrets, seuil, capacite, reste, revenus, frais, aujourd_hui
+    )
+    for p in projets:
+        cible = dt.date.fromisoformat(p["date_cible"]) if p["date_cible"] else None
+        p["par_mois_centimes"] = par_mois(p["reste_centimes"], aujourd_hui, cible)
+        p["mois_restants"] = mois_restants(aujourd_hui, cible) if cible else None
     return {
         "revenus_mensuels_centimes": revenus,
         "source_revenus": source,
         "frais_fixes_centimes": frais,
+        "reste_apres_frais_centimes": reste,
+        "epargne_max_centimes": epargne_max,
         "capacite_mensuelle_centimes": capacite,
         "livrets": livrets,
         "total_livrets_centimes": sum(x["solde_centimes"] for x in livrets),
         "projets": projets,
         "total_projets_centimes": sum(max(p["mis_de_cote_centimes"], 0) for p in projets),
         "effort_mensuel_centimes": sum(p["par_mois_centimes"] or 0 for p in projets),
+        "plan": le_plan,
     }
+
+
+def regler_seuil(centimes: int) -> None:
+    """Seuil des livrets : sous ce montant on ne touche plus à l'épargne (0 permis)."""
+    centimes = centimes_valides(centimes, "Seuil", zero_permis=True)
+    with db_session() as conn:
+        depot.regler_seuil(conn, centimes)
+
+
+def regler_epargne_max(centimes: int | None) -> None:
+    """Épargne possible par mois ; None : pas de limite (tout ce qui reste après les frais)."""
+    if centimes is not None:
+        centimes = centimes_valides(centimes, "Épargne possible", zero_permis=True)
+    with db_session() as conn:
+        depot.regler_epargne_max(conn, centimes)
 
 
 def regler_livret(nom: str, solde_centimes: int, aujourd_hui: dt.date) -> None:

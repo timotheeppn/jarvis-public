@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from src.api.main import app
 from src.api.routes import commun
+from src.services import budget
 
 H = {"Authorization": "Bearer secret"}
 
@@ -110,3 +111,31 @@ def test_categories_ajout_masquage_et_erreurs(client):
         f"/api/v1/finances/lignes/{salaire}", headers=H, json={"montant_centimes": -1}
     )
     assert negatif.status_code == 422
+
+
+def _op(i, compte, jour, centimes, libelle):
+    return {
+        "id": i,
+        "compte_id": compte,
+        "date_operation": f"2026-12-{jour:02d}",
+        "montant_centimes": centimes,
+        "libelle": libelle,
+    }
+
+
+def test_virements_entre_ses_comptes_ni_revenu_ni_depense():
+    ops = [
+        _op(1, 1, 7, -10000, "CARTE X1111 TRANSF 07/12 NEOBANQUE"),  # → néobanque
+        _op(2, 2, 8, 10000, "Apple Pay Top-Up"),  # ← même somme, autre compte, lendemain
+        _op(3, 1, 15, -30000, "VIR EUROPEEN EMIS POUR: M. ALEX MARTIN 15 12 REF: 1"),  # livret
+        _op(4, 2, 16, 20000, "M. ALEX MARTIN · Courses Payment from M. Alex Martin"),
+        _op(5, 1, 4, 15000, "VIREMENT RECU DE: MR MARTIN OU MME DURAND MOTIF: Alex REF: 9"),
+        _op(6, 1, 9, -10400, "PRELEVEMENT DE: EDF clients ID: FR1 MOTIF: MARTIN ALEX"),
+        _op(7, 1, 10, 200000, "VIR RECU DE: SOCIETE EXEMPLE MOTIF: SALAIRE"),
+        _op(8, 1, 20, -10000, "CB BOULANGERIE"),  # même montant que 2, mais un achat
+        _op(9, 1, 28, 10000, "VIR RECU DE: AMI MOTIF: resto"),  # …ou trop loin de 1
+    ]
+    internes = budget.virements_internes(ops, ["MARTIN Alex", "Compte joint"])
+    assert internes == {1, 2, 3, 4}
+    # sans titulaire connu, seule la paire de montants compte
+    assert budget.virements_internes(ops, []) == {1, 2}

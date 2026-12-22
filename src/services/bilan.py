@@ -90,7 +90,7 @@ def bilan(periode: str, jour: dt.date) -> dict:
             "epargne_centimes": budget["epargne_centimes"],
             "revenus_centimes": budget["revenus_centimes"],
             "projets": [
-                {k: p[k] for k in ("nom", "cible_centimes", "mis_de_cote_centimes", "atteint_le")}
+                {k: p[k] for k in ("nom", "cible_centimes", "couvert_centimes", "atteint_le")}
                 for p in epargne_svc.etat(jour)["projets"]
             ],
         },

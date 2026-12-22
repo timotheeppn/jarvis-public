@@ -61,8 +61,11 @@ juillet 2025.
   lues ; une opération déjà lue n'est jamais ajoutée deux fois.
 - **Ce qui en est tiré** : les débits du mois font les dépenses, les crédits les revenus (un
   salaire saisi à la main les remplace). Jarvis ne trie pas les achats par catégorie : l'appli
-  Bankin' le fait déjà. *Grosses opérations du mois* → *Écarter* pour ce qui n'est ni une dépense
-  ni un revenu (virement vers ton livret, entre tes comptes, remboursement).
+  Bankin' le fait déjà. **Virements entre tes comptes** : repérés seuls et comptés ni en revenu
+  ni en dépense, quand le même montant sort d'un compte relié et arrive sur un autre en 4 jours au
+  plus, ou quand la contrepartie (« POUR: … », « DE: … », « from … ») porte ton prénom et ton nom
+  (virement vers un livret). Un nom cité seulement dans le motif ne compte pas. Pour le reste,
+  *Grosses opérations du mois* → *Écarter* ce qui n'est ni une dépense ni un revenu.
 - **Livrets** : la DSP2 n'oblige les banques à partager que les comptes de paiement. Beaucoup
   présentent le livret sans le rendre lisible (le journal note « compte … ignoré ») : son solde se
   saisit dans la section *Livrets* de la page Finances.

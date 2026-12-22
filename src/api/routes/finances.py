@@ -199,6 +199,18 @@ class ProjetMaj(BaseModel):
     archive: bool | None = None
 
 
+class EpargneMaxIn(BaseModel):
+    """Épargne possible par mois en centimes ; null : pas de limite."""
+
+    max_mensuel_centimes: int | None = None
+
+
+class SeuilIn(BaseModel):
+    """Seuil des livrets en centimes : sous ce montant on ne touche plus à l'épargne."""
+
+    seuil_centimes: int
+
+
 class MouvementIn(BaseModel):
     """Somme mise de côté (positive) ou reprise (négative), en centimes entiers."""
 
@@ -213,6 +225,20 @@ def _epargne() -> dict:
 @router.get("/finances/epargne")
 def epargne() -> dict:
     """Livrets (soldes saisis), projets avec avancement et somme à mettre de côté par mois."""
+    return _epargne()
+
+
+@router.put("/finances/epargne/max")
+def regler_epargne_max(saisie: EpargneMaxIn) -> dict:
+    """Règle le maximum mis de côté chaque mois pour les projets (null : pas de limite)."""
+    _budget(epargne_svc.regler_epargne_max, saisie.max_mensuel_centimes)
+    return _epargne()
+
+
+@router.put("/finances/epargne/seuil")
+def regler_seuil(saisie: SeuilIn) -> dict:
+    """Règle le seuil des livrets (ce qui dépasse finance les projets)."""
+    _budget(epargne_svc.regler_seuil, saisie.seuil_centimes)
     return _epargne()
 
 

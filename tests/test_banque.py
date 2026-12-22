@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 
 from src.api.main import app
 from src.api.routes import commun
-from src.database.connection import db_session
 from src.services import banque, budget
 
 H = {"Authorization": "Bearer secret"}
@@ -198,8 +197,8 @@ def test_connexion_puis_releve_sans_doublon(api):
     compte = etat["comptes"][0]
     assert compte["iban_fin"] == "1234" and compte["solde_centimes"] == -4250
     # opérations comptabilisées seulement : le débit et le crédit, pas celle en attente
-    with db_session() as conn:
-        assert banque.depot.totaux_mois(conn, "2026-12") == (1234, 150000)
+    mois = budget.tableau("2026-12", dt.date(2026, 12, 22))
+    assert (mois["depense_totale_centimes"], mois["revenus_centimes"]) == (1234, 150000)
     assert banque.relever()["nouvelles"] == 0  # même référence : pas de doublon
     assert banque.finir_connexion("bon-code", corps["state"])[
         "comptes"

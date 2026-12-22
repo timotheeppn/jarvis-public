@@ -144,28 +144,15 @@ def ignorer(conn: sqlite3.Connection, transaction_id: int, ignoree: bool) -> boo
     return cur.rowcount > 0
 
 
-def totaux_mois(conn: sqlite3.Connection, mois: str) -> tuple[int, int]:
-    """(débits, crédits) du mois en centimes positifs, opérations ignorées et débits déjà comptés
-    comme dépenses (`depense_id`) exclus."""
-    r = conn.execute(
-        "SELECT coalesce(sum(CASE WHEN montant_centimes < 0 AND depense_id IS NULL "
-        "THEN -montant_centimes END), 0), "
-        "coalesce(sum(CASE WHEN montant_centimes > 0 THEN montant_centimes END), 0) "
-        "FROM banque_transactions WHERE substr(date_operation, 1, 7) = ? AND ignoree = 0",
-        (mois,),
-    ).fetchone()
-    return int(r[0]), int(r[1])
-
-
-def operations_mois(conn: sqlite3.Connection, mois: str, limite: int = 8) -> list[dict]:
-    """Plus grosses opérations du mois (débits et crédits), ignorées comprises, pour repérer
-    ce qui n'est pas une vraie dépense ou un vrai revenu."""
+def operations_entre(conn: sqlite3.Connection, debut: str, fin: str) -> list[dict]:
+    """Opérations du `debut` au `fin` inclus (AAAA-MM-JJ), sauf les débits déjà comptés comme
+    dépenses (`depense_id`, ancienne saisie à la main)."""
     return [
         dict(r)
         for r in conn.execute(
-            "SELECT id, date_operation, montant_centimes, libelle, ignoree FROM banque_transactions "
-            "WHERE substr(date_operation, 1, 7) = ? AND depense_id IS NULL "
-            "ORDER BY abs(montant_centimes) DESC, id DESC LIMIT ?",
-            (mois, limite),
+            "SELECT id, compte_id, date_operation, montant_centimes, libelle, ignoree "
+            "FROM banque_transactions WHERE date_operation BETWEEN ? AND ? AND depense_id IS NULL "
+            "ORDER BY date_operation, id",
+            (debut, fin),
         )
     ]

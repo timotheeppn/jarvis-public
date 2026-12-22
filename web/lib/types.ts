@@ -241,7 +241,7 @@ export type TableauEcole = {
 
 export type LigneBudget = { id: number; categorie_id: number | null; nom: string; montant_centimes: number };
 export type CategorieBudget = { id: number; nom: string; plafond_centimes: number; lignes: LigneBudget[]; total_centimes: number };
-export type OperationBanque = { id: number; date_operation: string; montant_centimes: number; libelle: string; ignoree: number };
+export type OperationBanque = { id: number; date_operation: string; montant_centimes: number; libelle: string; ignoree: number; interne: boolean };
 export type TableauBudget = {
   mois: string;
   jours_restants: number;
@@ -252,6 +252,8 @@ export type TableauBudget = {
   revenus_centimes: number;
   depense_totale_centimes: number;
   epargne_centimes: number;
+  /** Virements entre ses propres comptes (et vers ses livrets) : ni revenu ni dépense. */
+  virements_internes_centimes: number;
   operations_banque: OperationBanque[];
 };
 
@@ -261,24 +263,51 @@ export type ProjetEpargne = {
   cible_centimes: number;
   date_cible: string | null;
   mis_de_cote_centimes: number;
+  /** Part prise sur les livrets au-dessus du seuil (plan d'épargne). */
+  pris_sur_livrets_centimes: number;
+  /** Mis de côté + pris sur les livrets. */
+  couvert_centimes: number;
   reste_centimes: number;
   par_mois_centimes: number | null;
   mois_restants: number | null;
   mois_pour_atteindre: number | null;
   atteint_le: string | null;
   en_retard: boolean;
+  /** En plus de la capacité mensuelle pour tenir la date (0 si elle est tenue). */
+  manque_par_mois_centimes: number;
+  /** Où ranger cet argent selon le temps avant d'en avoir besoin ; null si atteint. */
+  placement: string | null;
   mouvements: { id: number; jour: string; montant_centimes: number; note: string | null }[];
 };
 export type EtatEpargne = {
   revenus_mensuels_centimes: number;
   source_revenus: string;
   frais_fixes_centimes: number;
+  /** Revenus − frais fixes, avant la limite d'épargne possible. */
+  reste_apres_frais_centimes: number;
+  /** Épargne possible par mois ; null : pas de limite. */
+  epargne_max_centimes: number | null;
   capacite_mensuelle_centimes: number;
   livrets: { id: number; nom: string; solde_centimes: number; maj_le: string }[];
   total_livrets_centimes: number;
   projets: ProjetEpargne[];
   total_projets_centimes: number;
   effort_mensuel_centimes: number;
+  plan: PlanEpargne;
+};
+/** Plan d'épargne calculé par règles (src/services/plan_epargne.py), sans IA. */
+export type PlanEpargne = {
+  seuil_centimes: number;
+  livrets_connus: boolean;
+  au_dessus_seuil_centimes: number;
+  manque_matelas_centimes: number;
+  mois_matelas: number | null;
+  libre_centimes: number;
+  /** Ce qu'il faut verser ce mois-ci, et où. */
+  ce_mois_ci: { nom: string; centimes: number }[];
+  faisable: boolean;
+  tout_atteint_le: string | null;
+  messages: { niveau: "ok" | "attention" | "alerte" | "info"; texte: string }[];
 };
 
 export type EtatBanque = {
@@ -298,7 +327,7 @@ export type Bilan = {
   totaux: TotauxBilan;
   precedent: TotauxBilan;
   objectifs: { actifs: number; en_retard: number; depasses: number; avancement_moyen: number | null; liste: { id: number; titre: string; avancement: number; etat: string }[] };
-  budget: { mois: string; depense_totale_centimes: number; frais_fixes_centimes: number; epargne_centimes: number; revenus_centimes: number; projets: { nom: string; cible_centimes: number; mis_de_cote_centimes: number; atteint_le: string | null }[] };
+  budget: { mois: string; depense_totale_centimes: number; frais_fixes_centimes: number; epargne_centimes: number; revenus_centimes: number; projets: { nom: string; cible_centimes: number; couvert_centimes: number; atteint_le: string | null }[] };
 };
 
 export type EtatSysteme = {

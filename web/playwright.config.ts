@@ -62,6 +62,9 @@ export default defineConfig({
       url: `http://127.0.0.1:${WEB}`,
       env: {
         NEXT_DIST_DIR: ".next-e2e",
+        // Le rendu serveur calcule aussi « aujourd'hui » : même fuseau que le navigateur et l'API,
+        // sinon entre minuit et 1 h (CI en UTC) la page et le navigateur ne sont pas le même jour.
+        TZ: "Europe/Paris",
         JARVIS_API_URL: `http://127.0.0.1:${API}`,
         JARVIS_API_TOKEN: JETON,
         JARVIS_HOTES: `127.0.0.1:${WEB},localhost:${WEB}`,

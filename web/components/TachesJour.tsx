@@ -513,12 +513,14 @@ function LigneTache({ t, retard, finissante, masquerDate, cocher, reporter, supp
 const JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 
 const COULEUR_GENRE = { examen: "var(--alerte)", devoir: "#3f78b8" } as const; // devoir en bleu : distinct de l'accent des tâches
+// Texte du badge : blanc sur le bleu, --sur-alerte sur --alerte (foncé en mode sombre : contraste AA).
+const TEXTE_GENRE = { examen: "var(--sur-alerte)", devoir: "#ffffff" } as const;
 
 /** « Examen · AI03 » devant le titre d'un devoir ou d'un examen. */
 function BadgeEcole({ t }: { t: Tache }) {
   if (!t.genre) return null;
   return (
-    <span className="mr-1.5 inline-block rounded-md px-1.5 py-px align-[1px] text-[11px] font-bold text-white" style={{ background: COULEUR_GENRE[t.genre] }}>
+    <span className="mr-1.5 inline-block rounded-md px-1.5 py-px align-[1px] text-[11px] font-bold" style={{ background: COULEUR_GENRE[t.genre], color: TEXTE_GENRE[t.genre] }}>
       {t.genre === "examen" ? "Examen" : "Devoir"}
       {t.cours ? ` · ${t.cours}` : ""}
     </span>
@@ -597,9 +599,9 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
             ))}
           </p>
         )}
-        <div className="grid grid-cols-7 gap-0.5 text-center text-sm sm:gap-1" role="grid" aria-label="Calendrier des tâches">
+        <div className="grid grid-cols-7 gap-0.5 text-center text-sm sm:gap-1" role="group" aria-label="Calendrier des tâches">
           {JOURS_COURTS.map((j) => (
-            <span key={j} role="columnheader" className="texte-doux pb-1 text-xs font-semibold">
+            <span key={j} aria-hidden className="texte-doux pb-1 text-xs font-semibold">
               {j}
             </span>
           ))}
@@ -613,14 +615,13 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
               <button
                 key={d}
                 type="button"
-                role="gridcell"
-                aria-selected={actif}
+                aria-pressed={actif}
                 aria-label={`${fmt(d, { weekday: "long", day: "numeric", month: "long" })} : ${n ? `${n} tâche${n > 1 ? "s" : ""}` : "aucune tâche"}${r ? `, ${r} rendez-vous` : ""}`}
                 onClick={() => {
                   setChoisi(d);
                   if (horsMois) setMois(d.slice(0, 7));
                 }}
-                className={`flex flex-col items-center gap-0.5 rounded-xl tabular-nums transition-colors ${grand ? "aspect-square justify-center sm:aspect-auto sm:min-h-28 sm:items-stretch sm:justify-start sm:border sm:border-[var(--bord-verre)] sm:p-1.5 sm:text-left" : "aspect-square justify-center"} ${actif ? "bg-[var(--accent)] font-extrabold text-[var(--sur-accent)]" : "hover:bg-[var(--verre)]"} ${horsMois && !actif ? "opacity-40" : ""} ${d === jour && !actif ? "ring-2 ring-[var(--accent)]" : ""}`}
+                className={`flex flex-col items-center gap-0.5 rounded-xl tabular-nums transition-colors ${grand ? "aspect-square justify-center sm:aspect-auto sm:min-h-28 sm:items-stretch sm:justify-start sm:border sm:border-[var(--bord-verre)] sm:p-1.5 sm:text-left" : "aspect-square justify-center"} ${actif ? "bg-[var(--accent)] font-extrabold text-[var(--sur-accent)]" : "hover:bg-[var(--verre)]"} ${horsMois && !actif ? "texte-doux" : ""} ${d === jour && !actif ? "ring-2 ring-[var(--accent)]" : ""}`}
               >
                 <span className={grand ? "sm:text-xs sm:font-bold" : ""}>{Number(d.slice(8))}</span>
                 {grand && <ApercuJour rdv={rdv(d)} taches={ouvertes} actif={actif} />}

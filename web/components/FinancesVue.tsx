@@ -3,9 +3,10 @@
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import BanqueVue from "@/components/BanqueVue";
 import { appel, envoyer, ErreurApi } from "@/lib/client";
 import { enCentimes, euros, versSaisie } from "@/lib/argent";
-import type { CategorieBudget, TableauBudget } from "@/lib/types";
+import type { CategorieBudget, EtatBanque, TableauBudget } from "@/lib/types";
 
 const nomMois = (mois: string) =>
   new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${mois}-01T00:00:00Z`));
@@ -54,7 +55,7 @@ function LigneCategorie({ c, agir }: { c: CategorieBudget; agir: (chemin: string
   );
 }
 
-export default function FinancesVue({ initial }: { initial: TableauBudget }) {
+export default function FinancesVue({ initial, banque }: { initial: TableauBudget; banque: EtatBanque }) {
   const [t, setT] = useState(initial);
   const [erreur, setErreur] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -174,6 +175,14 @@ export default function FinancesVue({ initial }: { initial: TableauBudget }) {
           <span className="texte-doux text-xs">épargne placée (soldes saisis dans tes comptes)</span>
         </p>
       </div>
+
+      <BanqueVue
+        initial={banque}
+        categories={t.categories}
+        budgetChange={() => {
+          appel<TableauBudget>(`finances?mois=${t.mois}`).then(setT, () => {});
+        }}
+      />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
         <section aria-labelledby="titre-categories" className="verre bloc flex flex-col gap-3 p-5">

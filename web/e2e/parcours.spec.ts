@@ -269,7 +269,7 @@ test("créer un objectif, ajouter et cocher des tâches fait avancer la barre", 
   // La carte Objectifs de l'accueil reflète les objectifs (elle affichait « — » en dur).
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: /^Objectifs : \d+ actifs?$/ }),
+    page.getByRole("link", { name: /^Objectifs : \d+ actifs?( ·|$)/ }),
   ).toBeVisible();
 });
 
@@ -577,6 +577,8 @@ test("finances : dépense en centimes, reste par catégorie", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Finances et budget" }),
   ).toBeVisible();
+  // Banque pas configurée (tests sans BANQUE_*) : la section le dit, sans erreur
+  await expect(page.getByRole("region", { name: "Banque" })).toContainText("Aucune banque reliée");
   const plafond = page.getByLabel("Plafond Sorties (€)");
   await plafond.fill("100");
   await plafond.press("Enter");
@@ -654,7 +656,7 @@ test("accueil : concentration ajoutée à la main, champs du jour et to-do NLH",
       .first(),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /^Projet perso : NLH \d+\/12$/ }),
+    page.getByRole("link", { name: /^Projet perso : NLH \d+\/12( ·|$)/ }),
   ).toBeVisible();
 });
 

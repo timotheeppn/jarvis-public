@@ -182,7 +182,7 @@ export default function SemaineAgenda({ version = 0 }: { version?: number }) {
         ))}
       </p>
 
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="-mx-1 overflow-x-auto px-1" tabIndex={0} role="region" aria-label="Semaine heure par heure">
         <div className="grid min-w-[42rem] grid-cols-[2.75rem_repeat(7,minmax(0,1fr))]">
           {/* En-têtes des jours */}
           <span />

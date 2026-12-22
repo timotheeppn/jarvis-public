@@ -46,15 +46,15 @@ test("tâches : ajouter une tâche sur un jour du calendrier", async ({ page }, 
   const nom = info.project.name;
   const jour = dans(nom === "iphone" ? 4 : 3);
   await page.goto("/agenda");
-  const calendrier = page.getByRole("grid", { name: "Calendrier des tâches" });
+  const calendrier = page.getByRole("group", { name: "Calendrier des tâches" });
   if (jour.slice(0, 7) !== dans(0).slice(0, 7)) await page.getByRole("button", { name: "Mois suivant" }).click();
-  await calendrier.getByRole("gridcell", { name: new RegExp(`^${libelleJour(jour)} :`) }).click();
+  await calendrier.getByRole("button", { name: new RegExp(`^${libelleJour(jour)} :`) }).click();
 
   await page.getByLabel("Nouvelle tâche", { exact: true }).fill(`dentiste ${nom}`);
   await expect(page.getByLabel("Échéance de la nouvelle tâche")).toHaveValue(jour);
   await page.getByRole("button", { name: "Ajouter la tâche" }).click();
   await expect(page.getByRole("region", { name: `Tâches du ${libelleJour(jour)}` }).getByRole("checkbox", { name: `dentiste ${nom}` })).toBeVisible();
-  await expect(calendrier.getByRole("gridcell", { name: `${libelleJour(jour)} : 1 tâche` })).toBeVisible();
+  await expect(calendrier.getByRole("button", { name: `${libelleJour(jour)} : 1 tâche` })).toBeVisible();
 });
 
 test("objectifs : la note du jour est à côté des tâches sur ordinateur seulement", async ({ page }, info) => {

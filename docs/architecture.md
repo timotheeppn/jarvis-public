@@ -65,7 +65,7 @@ SQLite, un seul fichier (`db/jarvis.db`, ou `JARVIS_DB`). Les tables principales
 | Agenda (Radicale) | `rendez_vous`, `agenda_rendez_vous`, `agenda_taches` |
 | École | `cours_ecole`, `revisions_taches` |
 | Savoirs (index des fichiers de cours) | `savoirs_fichiers`, `savoirs_racines`, recherche FTS5 `savoirs_recherche` |
-| Projets, Pilote, Finances | `projets`, `projet_*`, `pilote_*`, `budget_*`, `comptes`, `soldes_comptes` |
+| Projets, Pilote, Finances | `projets`, `projet_*`, `pilote_*`, `budget_*`, `banque_*` (Enable Banking, `docs/banque.md`), `comptes`, `soldes_comptes` |
 | Héritées de DynaStasis (lignes gardées, plus lues) | `semaines_audit`, `score_config`, `modes_config`, `logos_gpa` |
 
 La liste exacte est `db/schema.sql`.

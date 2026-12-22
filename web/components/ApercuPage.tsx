@@ -73,11 +73,11 @@ export default function ApercuPage({ slug, a, maintenant }: { slug: string; a: A
     case "finances": {
       const f = a.finances;
       if (!f) return null;
-      const part = f.plafond_total_centimes ? f.depense_totale_centimes / f.plafond_total_centimes : 0;
+      const part = f.revenus_centimes ? f.depense_totale_centimes / f.revenus_centimes : 0;
       return (
         <>
-          <Chiffre valeur={euros(f.depense_totale_centimes)} detail={f.plafond_total_centimes ? `sur ${euros(f.plafond_total_centimes)} ce mois` : "dépensés ce mois"} />
-          <Barre part={part} alerte={part > 1} libelle={`${Math.round(part * 100)} % du budget du mois dépensé`} />
+          <Chiffre valeur={euros(f.depense_totale_centimes)} detail={f.revenus_centimes ? `dépensés sur ${euros(f.revenus_centimes)} de revenus` : "dépensés ce mois"} />
+          <Barre part={part} alerte={part > 1} libelle={`${Math.round(part * 100)} % des revenus du mois dépensés`} />
           <span className="texte-doux text-xs">
             {pluriel(f.jours_restants, "jour")} restant{f.jours_restants > 1 ? "s" : ""} · épargne {euros(f.epargne_centimes)}
           </span>

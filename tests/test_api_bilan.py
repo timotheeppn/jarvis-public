@@ -45,15 +45,23 @@ def test_bilan_mois_objectifs_et_budget(client):
     t1 = client.post(f"/api/v1/objectifs/{oid}/taches", headers=H, json={"titre": "A"}).json()
     client.post(f"/api/v1/objectifs/{oid}/taches", headers=H, json={"titre": "B"})
     client.patch(f"/api/v1/taches/{t1['id']}", headers=H, json={"fait": True})
-    cat = client.get("/api/v1/finances", headers=H).json()["categories"][0]["id"]
     client.post(
-        "/api/v1/finances/depenses", headers=H, json={"montant_centimes": 1250, "categorie_id": cat}
+        "/api/v1/finances/epargne/projets",
+        headers=H,
+        json={"nom": "Permis moto", "cible_centimes": 120000},
     )
     r = client.get("/api/v1/bilan?periode=mois", headers=H).json()
     assert len(r["serie"]) == 30 and r["debut"] == "2026-11-11"
     assert r["objectifs"]["actifs"] == 1 and r["objectifs"]["avancement_moyen"] == 0.5
-    assert r["budget"]["depense_totale_centimes"] == 1250
-    assert r["budget"]["categories"] == [{"nom": "Logement", "depense_centimes": 1250}]
+    assert r["budget"]["depense_totale_centimes"] == 0  # aucune banque reliée
+    assert r["budget"]["projets"] == [
+        {
+            "nom": "Permis moto",
+            "cible_centimes": 120000,
+            "mis_de_cote_centimes": 0,
+            "atteint_le": None,
+        }
+    ]  # sans revenus, pas de date estimée
 
 
 def test_periode_inconnue(client):

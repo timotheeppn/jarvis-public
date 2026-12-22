@@ -40,7 +40,7 @@ export const PAGES: PageJarvis[] = [
   { slug: "sport", onglet: "Santé", cote: "gauche", titre: "Santé", icone: HeartPulse, resume: "Sport par catégorie, kiné, poids et sommeil." },
   { slug: "ecole", cote: "gauche", titre: "École", icone: BookOpen, resume: "Cours, notions apprises, devoirs, examens et notes." },
   { slug: "cours", cote: "bas", titre: "Base de connaissance", icone: Library, resume: "Tes fichiers de cours (dossiers, recherche, galaxie) et les pochettes de révision de Jarvis." },
-  { slug: "finances", cote: "bas", titre: "Finances et budget", icone: Wallet, resume: "Budget mensuel par catégorie, dépenses et épargne." },
+  { slug: "finances", cote: "bas", titre: "Finances et projets", icone: Wallet, resume: "Projets d'épargne et quand tu les atteindras, salaire, frais fixes, livrets." },
   { slug: "pilote", cote: "bas", titre: "Pilote", icone: Plane, resume: "Programmes cadets, parcours et liens utiles." },
   { slug: "revue", cote: "bas", titre: "Revue du dimanche", icone: ClipboardCheck, resume: "Bilan de la semaine, mode P.A.C.E. et 3 priorités pour la suivante." },
   { slug: "bilan", cote: "bas", titre: "Bilan", icone: BarChart3, resume: "Résumé de la semaine et du mois, courbes et tendances." },

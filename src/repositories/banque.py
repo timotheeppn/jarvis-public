@@ -135,42 +135,37 @@ def ajouter_transaction(
     return int(cur.lastrowid) if cur.rowcount else None
 
 
-def transaction(conn: sqlite3.Connection, transaction_id: int) -> sqlite3.Row | None:
-    return conn.execute(
-        "SELECT * FROM banque_transactions WHERE id = ?", (transaction_id,)
-    ).fetchone()
-
-
-def categorie_connue(conn: sqlite3.Connection, marchand: str) -> int | None:
-    """Catégorie de la dernière dépense classée pour ce marchand, si elle est encore active."""
-    r = conn.execute(
-        "SELECT d.categorie_id FROM banque_transactions t JOIN budget_depenses d ON d.id = t.depense_id "
-        "JOIN budget_categories c ON c.id = d.categorie_id "
-        "WHERE t.marchand = ? AND c.actif = 1 ORDER BY t.date_operation DESC, t.id DESC LIMIT 1",
-        (marchand,),
-    ).fetchone()
-    return r[0] if r else None
-
-
-def lier_depense(conn: sqlite3.Connection, transaction_id: int, depense_id: int) -> None:
-    conn.execute(
-        "UPDATE banque_transactions SET depense_id = ? WHERE id = ?", (depense_id, transaction_id)
+def ignorer(conn: sqlite3.Connection, transaction_id: int, ignoree: bool) -> bool:
+    """Marque (ou démarque) une opération qui n'est ni une dépense ni un revenu : virement entre
+    ses comptes, vers un livret, remboursement… False si elle n'existe pas."""
+    cur = conn.execute(
+        "UPDATE banque_transactions SET ignoree = ? WHERE id = ?", (int(ignoree), transaction_id)
     )
+    return cur.rowcount > 0
 
 
-def ignorer(conn: sqlite3.Connection, transaction_id: int) -> None:
-    conn.execute("UPDATE banque_transactions SET ignoree = 1 WHERE id = ?", (transaction_id,))
+def totaux_mois(conn: sqlite3.Connection, mois: str) -> tuple[int, int]:
+    """(débits, crédits) du mois en centimes positifs, opérations ignorées et débits déjà comptés
+    comme dépenses (`depense_id`) exclus."""
+    r = conn.execute(
+        "SELECT coalesce(sum(CASE WHEN montant_centimes < 0 AND depense_id IS NULL "
+        "THEN -montant_centimes END), 0), "
+        "coalesce(sum(CASE WHEN montant_centimes > 0 THEN montant_centimes END), 0) "
+        "FROM banque_transactions WHERE substr(date_operation, 1, 7) = ? AND ignoree = 0",
+        (mois,),
+    ).fetchone()
+    return int(r[0]), int(r[1])
 
 
-def a_classer(conn: sqlite3.Connection, limite: int = 50) -> list[dict]:
-    """Débits ni classés ni ignorés, les plus récents d'abord."""
+def operations_mois(conn: sqlite3.Connection, mois: str, limite: int = 8) -> list[dict]:
+    """Plus grosses opérations du mois (débits et crédits), ignorées comprises, pour repérer
+    ce qui n'est pas une vraie dépense ou un vrai revenu."""
     return [
         dict(r)
         for r in conn.execute(
-            "SELECT t.id, t.date_operation, t.montant_centimes, t.libelle, c.nom AS compte "
-            "FROM banque_transactions t JOIN banque_comptes c ON c.id = t.compte_id "
-            "WHERE t.montant_centimes < 0 AND t.depense_id IS NULL AND t.ignoree = 0 "
-            "ORDER BY t.date_operation DESC, t.id DESC LIMIT ?",
-            (limite,),
+            "SELECT id, date_operation, montant_centimes, libelle, ignoree FROM banque_transactions "
+            "WHERE substr(date_operation, 1, 7) = ? AND depense_id IS NULL "
+            "ORDER BY abs(montant_centimes) DESC, id DESC LIMIT ?",
+            (mois, limite),
         )
     ]

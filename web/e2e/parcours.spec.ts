@@ -567,44 +567,65 @@ test("école : un cours, un devoir pour aujourd'hui, coché", async ({
   ).toContainText(titre);
 });
 
-test("finances : dépense en centimes, reste par catégorie", async ({
+test("finances : revenus et frais fixes détaillés donnent la date d'un projet", async ({
   page,
 }) => {
+  const nom = `Permis ${test.info().project.name}`;
   await page.goto("/");
   await page.getByRole("button", { name: /ouvrir le menu/i }).click();
   await page.getByRole("combobox", { name: "Aller à la page" }).fill("finan");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Finances et budget" }),
+    page.getByRole("heading", { level: 1, name: "Finances et projets" }),
   ).toBeVisible();
   // Banque pas configurée (tests sans BANQUE_*) : la section le dit, sans erreur
   await expect(page.getByRole("region", { name: "Banque" })).toContainText("Aucune banque reliée");
-  const plafond = page.getByLabel("Plafond Sorties (€)");
-  await plafond.fill("100");
-  await plafond.press("Enter");
-  await expect(
-    page.getByRole("img", { name: /^Sorties : .* sur 100,00 €$/ }),
-  ).toBeVisible();
-  const avant = await page.getByLabel("Reste Sorties").textContent();
-  const form = page.getByRole("form", { name: "Ajouter une dépense" });
-  await form.getByLabel("Montant (€)").fill("12,3x");
-  await form.getByRole("button", { name: "Ajouter la dépense" }).click();
-  await expect(
-    page.getByRole("alert").filter({ hasText: "Montant" }),
-  ).toBeVisible();
-  await form.getByLabel("Montant (€)").fill("19,99");
-  await form.getByLabel("Catégorie").selectOption({ label: "Sorties" });
-  await form
-    .getByLabel("Libellé (facultatif)")
-    .fill(`Cinéma ${test.info().project.name}`);
-  await form.getByRole("button", { name: "Ajouter la dépense" }).click();
-  await expect(
-    page.getByRole("list", { name: "Dépenses du mois" }),
-  ).toContainText(`Cinéma ${test.info().project.name}`);
-  await expect(page.getByLabel("Reste Sorties")).not.toHaveText(avant ?? "");
-  await expect(page.getByLabel("Reste Sorties")).toContainText(
-    /reste \d+,\d{2} €/,
-  );
+  // 2 000 € de salaire − 500 € de loyer : 1 500 € à mettre de côté chaque mois
+  const salaire = page.getByLabel("Salaire par mois (€)");
+  await salaire.fill("2000");
+  await salaire.press("Enter");
+  const loyer = page.getByLabel("Logement par mois (€)");
+  await loyer.fill("500");
+  await loyer.press("Enter");
+  await expect(page.getByTestId("capacite")).toContainText("1 500,00 €");
+  // Un frais fixe se détaille en lignes (ici à 0 € : le total des autres tests ne bouge pas)
+  const mutuelle = `Mutuelle ${test.info().project.name}`;
+  await page.getByRole("button", { name: /^Santé/ }).click();
+  const ajout = page.getByRole("form", { name: "Ajouter une ligne à Santé" });
+  await ajout.getByRole("textbox", { name: "Nouvelle ligne de Santé", exact: true }).fill(mutuelle);
+  await ajout.getByRole("button", { name: "Ajouter à Santé" }).click();
+  await expect(page.getByRole("list", { name: "Détail de Santé" }).getByLabel(`Nom de la ligne ${mutuelle}`)).toBeVisible();
+
+  const nouveau = page.getByRole("form", { name: "Nouveau projet" });
+  await nouveau.getByLabel("Nom").fill(nom);
+  await nouveau.getByLabel("Montant visé (€)").fill("3000");
+  await nouveau.getByRole("button", { name: "Ajouter" }).click();
+  const carte = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: nom }) });
+  await expect(carte).toContainText(/Atteint (ce mois-ci|en .* · dans \d+ mois)/);
+
+  const cote = carte.getByRole("form", { name: `Mettre de côté pour ${nom}` });
+  await cote.getByRole("textbox").fill("abc");
+  await cote.getByRole("button", { name: "Mettre de côté" }).click();
+  await expect(carte.getByRole("alert")).toContainText("montant");
+  await cote.getByRole("textbox").fill("500");
+  await cote.getByRole("button", { name: "Mettre de côté" }).click();
+  await expect(carte).toContainText("500,00 € sur 3 000,00 €");
+  await expect(carte.getByRole("img", { name: `${nom} : 17 % mis de côté` })).toBeVisible();
+
+  // Livret : ajouté, puis son solde se met à jour dans la liste
+  const livret = `Livret ${test.info().project.name}`;
+  const nouveauLivret = page.getByRole("form", { name: "Nouveau livret" });
+  await nouveauLivret.getByLabel("Nom").fill(livret);
+  await nouveauLivret.getByLabel("Solde (€)").fill("1000");
+  await nouveauLivret.getByRole("button", { name: "Ajouter" }).click();
+  const solde = page.getByLabel(`Solde ${livret} (€)`);
+  await expect(solde).toHaveValue("1000");
+  await solde.fill("1200");
+  await solde.press("Enter");
+  await expect(page.getByRole("list", { name: "Livrets" })).toContainText(livret);
+
+  await carte.getByRole("button", { name: `Archiver le projet ${nom}` }).click();
+  await expect(page.getByRole("heading", { name: nom })).toHaveCount(0);
 });
 
 test("bilan : résumé texte, graphiques accessibles, 7 et 30 jours", async ({
@@ -853,7 +874,7 @@ test("bouton Menu : les grandes cartes reviennent sur les cartes, les autres pag
   await expect(cartes.getByRole("link", { name: /Système/ })).toContainText(/bonne santé|À vérifier/);
   await expect(cartes.getByRole("link", { name: /Logs/ })).toContainText(/erreur/i);
   await cartes.getByRole("link", { name: /Finances/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Finances et budget" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Finances et projets" })).toBeVisible();
   // Ouverte depuis le bas : le retour pointe vers le haut
   await expect(page.getByRole("link", { name: /^Retour au menu/ })).toHaveText("↑ Menu");
   await page.getByRole("link", { name: /^Retour au menu/ }).click();

@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 
 from src.services import budget as budget_svc
+from src.services import epargne as epargne_svc
 from src.services import journal as journal_svc
 from src.services import objectifs as objectifs_svc
 
@@ -85,13 +86,12 @@ def bilan(periode: str, jour: dt.date) -> dict:
         "budget": {
             "mois": budget["mois"],
             "depense_totale_centimes": budget["depense_totale_centimes"],
-            "plafond_total_centimes": budget["plafond_total_centimes"],
+            "frais_fixes_centimes": budget["frais_fixes_centimes"],
             "epargne_centimes": budget["epargne_centimes"],
-            "objectif_epargne_centimes": budget["objectif_epargne_centimes"],
-            "categories": [
-                {"nom": c["nom"], "depense_centimes": c["depense_centimes"]}
-                for c in budget["categories"]
-                if c["depense_centimes"]
+            "revenus_centimes": budget["revenus_centimes"],
+            "projets": [
+                {k: p[k] for k in ("nom", "cible_centimes", "mis_de_cote_centimes", "atteint_le")}
+                for p in epargne_svc.etat(jour)["projets"]
             ],
         },
     }

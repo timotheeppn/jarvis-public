@@ -647,6 +647,15 @@ CREATE TABLE epargne_mouvements (
 );
 CREATE INDEX idx_epargne_mouvements_projet ON epargne_mouvements(projet_id);
 
+-- Épargne possible (src/services/epargne.py) : le maximum qu'on veut mettre de côté chaque mois
+-- pour ses projets. Une seule ligne ; absente ou NULL : tout ce qui reste après les frais fixes.
+-- seuil_centimes (src/services/plan_epargne.py) : sous ce montant on ne touche plus aux livrets.
+CREATE TABLE epargne_reglages (
+    id                    INTEGER PRIMARY KEY CHECK (id = 1),
+    max_mensuel_centimes  INTEGER CHECK (max_mensuel_centimes IS NULL OR max_mensuel_centimes >= 0),
+    seuil_centimes        INTEGER NOT NULL DEFAULT 100000 CHECK (seuil_centimes >= 0)
+);
+
 -- Lignes détaillées de la page Finances (src/services/budget.py), en centimes entiers :
 -- revenus mensuels par source (categorie_id NULL : salaire, autres activités, aides…) et détail
 -- d'un frais fixe (Logement → loyer, électricité ; Abonnements → Canal+, banque…). Une catégorie

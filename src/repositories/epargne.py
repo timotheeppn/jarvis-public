@@ -1,4 +1,4 @@
-"""Requêtes sur `epargne_livrets`, `epargne_projets` et `epargne_mouvements` (src/services/epargne.py)."""
+"""Requêtes sur `epargne_livrets`, `epargne_projets`, `epargne_mouvements` et `epargne_reglages` (src/services/epargne.py)."""
 
 from __future__ import annotations
 
@@ -76,3 +76,30 @@ def mouvements(conn: sqlite3.Connection, projet_id: int, limite: int = 5) -> lis
             (projet_id, limite),
         )
     ]
+
+
+SEUIL_DEFAUT = 100_000  # 1 000 €, même valeur que le DEFAULT de la colonne
+
+
+def reglages(conn: sqlite3.Connection) -> tuple[int | None, int]:
+    """Épargne possible par mois (None : pas de limite) et seuil des livrets."""
+    r = conn.execute(
+        "SELECT max_mensuel_centimes, seuil_centimes FROM epargne_reglages WHERE id = 1"
+    ).fetchone()
+    return (r[0], r[1]) if r else (None, SEUIL_DEFAUT)
+
+
+def regler_seuil(conn: sqlite3.Connection, centimes: int) -> None:
+    conn.execute(
+        "INSERT INTO epargne_reglages (id, seuil_centimes) VALUES (1, ?) "
+        "ON CONFLICT(id) DO UPDATE SET seuil_centimes = excluded.seuil_centimes",
+        (centimes,),
+    )
+
+
+def regler_epargne_max(conn: sqlite3.Connection, centimes: int | None) -> None:
+    conn.execute(
+        "INSERT INTO epargne_reglages (id, max_mensuel_centimes) VALUES (1, ?) "
+        "ON CONFLICT(id) DO UPDATE SET max_mensuel_centimes = excluded.max_mensuel_centimes",
+        (centimes,),
+    )

@@ -503,3 +503,13 @@ def test_deux_arrets_croises_ne_comptent_la_seance_qu_une_fois(db, monkeypatch):
     with pytest.raises(conc.ConcentrationImpossible):
         conc.arreter(fin)
     assert croise and journal_svc.lire("2026-12-10")["focus_min"] == 25
+
+
+def test_domaines_des_pages_cachees_ne_sont_plus_proposes(monkeypatch):
+    monkeypatch.setenv("JARVIS_PAGES_MASQUEES", "pilote,projet-perso")
+    assert "pilote" not in obj_svc.domaines_visibles([])
+    # un objectif déjà rangé dans un domaine caché garde son domaine
+    visibles = obj_svc.domaines_visibles([{"domaine": "projet-perso"}])
+    assert "projet-perso" in visibles and "pilote" not in visibles and "sport" in visibles
+    monkeypatch.delenv("JARVIS_PAGES_MASQUEES")
+    assert len(obj_svc.domaines_visibles([])) == len(obj_svc.DOMAINES)

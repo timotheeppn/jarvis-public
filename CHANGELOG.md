@@ -4,7 +4,26 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Corrigé (finances)
+- Boutons des cartes projet (modifier, archiver, supprimer) à 44 px au doigt sur iPhone et iPad.
+
+## 1.0.0 — 22 décembre 2026
+
+Première version publiée. Points forts : la **nouvelle page Finances** (plan d'épargne par règles, sans IA), la **galaxie des cours** avec les **pochettes de révision**, et une **navigation plus fluide**. Captures : `docs/images/release/` (données factices, `npx playwright test -c playwright.captures.config.ts`).
+
+### Changé (domaines)
+- **Les domaines des pages cachées ne sont plus proposés** (chrono, nouvel objectif) : avec `JARVIS_PAGES_MASQUEES=pilote`, la pastille « Pilote » disparaît. Un domaine déjà utilisé par un objectif reste.
+
+### Ajouté (captures)
+- **Captures de la release** sur ordinateur et iPhone, avec des données factices : accueil Jarvis et ses pages, vue des cartes, Finances, Galaxie, Pochettes, Bilan, Agenda, Concentration. Les cours de démonstration sont dans `web/captures/savoirs/`.
+
 ### Changé (finances)
+- **Supprimer un frais fixe** (la catégorie entière, après confirmation ; la recréer avec le même nom la fait revenir avec son détail).
+- **Grosses opérations filtrées** : toutes les opérations du mois, les plus grosses d'abord, avec les filtres *Dépenses seulement* et *Virements entre mes comptes* (affichés ou masqués), et *Voir les N opérations* au-delà des 8 premières.
+- **Plan d'épargne**, calculé par règles écrites en dur, sans IA : un **seuil** sous lequel on ne touche plus aux livrets (1 000 € par défaut) ; ce qui le dépasse finance tout de suite les projets, puis ce qui reste chaque mois, projet après projet. Sous le seuil, les livrets sont remis à niveau d'abord. Le plan dit quoi mettre de côté ce mois-ci et où, estime une date pour les projets **sans date**, dit combien il manque par mois quand une date ne tient pas (et si relever l'épargne possible suffit), conseille où placer chaque projet selon son horizon (livret, fonds en euros, actions) et prévient des plafonds du Livret A, du LDDS et du LEP.
+- **Virements entre ses comptes repérés seuls** : un même montant qui sort d'un compte relié et arrive sur un autre en quelques jours, ou un virement vers soi (vers un livret), n'est plus compté à la fois en revenu et en dépense. Les tuiles du mois disent *Entré*, *Sorti*, *Reste* et *Sur tes comptes*, et le total des virements internes laissés de côté est indiqué. La moyenne des revenus lus à la banque en tient compte aussi.
+- **Modifier un projet** (nom, montant visé, date) depuis sa carte.
+- **Épargne possible** : un maximum mis de côté chaque mois pour les projets ; vide, tout ce qui reste après les frais fixes.
 - **Revenus et frais fixes détaillés** : les revenus mensuels se détaillent par source (salaire, autres activités, aides, et toute ligne ajoutée) ; chaque frais fixe peut se déplier en lignes (Logement → loyer, électricité ; Abonnements → Canal+, banque…), dont la somme remplace son montant unique. Le salaire du mois saisi à la main disparaît : revenus et dépenses du mois sont ceux lus à la banque.
 - **Page Finances et projets**, tournée vers les objectifs : des **projets** (permis moto, voyage…) avec montant visé et date facultative, ce qui y est mis de côté (ou repris), et surtout **quand chacun sera atteint** avec ce qui reste chaque mois (salaire − frais fixes), les projets étant financés l'un après l'autre. Le calcul indique aussi combien mettre de côté par mois pour tenir une date, et prévient quand elle ne sera pas tenue.
 - **Salaire et frais fixes** : le salaire du mois se saisit (sinon les crédits lus à la banque ; pour les projets, la moyenne des 3 derniers mois) ; les catégories deviennent les frais fixes mensuels (loyer, abonnements, courses prévues…).

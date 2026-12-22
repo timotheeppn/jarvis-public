@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from src.core import profil
 from src.database.connection import db_session
 from src.jarvis import compagnon
 from src.repositories import objectifs as repo
@@ -20,6 +21,14 @@ DOMAINES: dict[str, tuple[str, str]] = {
 }
 _DOMAINE_DU_PILIER = {"FORGE": "projet-perso", "VIGUEUR": "sport", "LOGOS": "ecole"}
 STATUTS = ("actif", "en_pause", "termine", "abandonne")
+
+
+def domaines_visibles(objectifs: list[dict]) -> dict[str, str]:
+    """Libellés des domaines proposés (objectifs, chrono) : sans ceux dont la page est cachée
+    (`JARVIS_PAGES_MASQUEES`, ex. pilote), sauf si un objectif y est déjà rangé."""
+    masquees = set(profil.pages_masquees())
+    pris = {o.get("domaine") for o in objectifs}
+    return {k: lib for k, (lib, _) in DOMAINES.items() if k not in masquees or k in pris}
 
 
 class ObjectifInvalide(ValueError):

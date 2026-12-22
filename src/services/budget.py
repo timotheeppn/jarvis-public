@@ -1,7 +1,8 @@
 """Budget mensuel de Jarvis, en centimes entiers : revenus, dépenses, frais fixes prévus.
 
 Revenus et dépenses du mois viennent des comptes reliés (src/services/banque.py : crédits et
-débits, sauf opérations écartées). Les revenus prévus se détaillent par source (salaire,
+débits, sauf opérations écartées et virements entre ses propres comptes, repérés par
+`virements_internes`). Les revenus prévus se détaillent par source (salaire,
 activités, aides…) et chaque frais fixe en lignes (Logement → loyer, électricité) : revenus
 prévus moins frais fixes, c'est ce que les projets peuvent recevoir (src/services/epargne.py). Le détail des
 achats triés reste dans l'appli Bankin' (choix du 22/12/2026). Aucun calcul en nombres à virgule.
@@ -12,6 +13,7 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import re
+import unicodedata
 
 from src.database.connection import db_session
 from src.repositories import banque as banque_depot
@@ -53,6 +55,83 @@ def _mois_precedent(mois: str, n: int = 1) -> str:
     return f"{annee:04d}-{m:02d}"
 
 
+MARGE_VIREMENT_JOURS = 4  # un virement met au plus quelques jours à arriver sur l'autre compte
+_CIVILITES = {"m", "mr", "mme", "mlle", "monsieur", "madame"}
+# Contrepartie d'un libellé : « POUR: X 15 12… », « DE: X MOTIF: … », « Payment from X »
+_CONTREPARTIE = re.compile(
+    r"\b(?:pour|de)\s*:\s*(.+?)(?=\s+(?:motif|ref|date|id)\b|\s+\d|$)|\bfrom\s+(.+)$", re.I
+)
+
+
+def _contrepartie(libelle: str) -> str:
+    """Qui envoie ou reçoit l'argent, sans le motif : le nom du titulaire dans le motif d'un
+    prélèvement (« EDF … MOTIF: NOM PRÉNOM ») ne fait pas un virement vers soi."""
+    m = _CONTREPARTIE.search(libelle)
+    return (m.group(1) or m.group(2)) if m else ""
+
+
+def _mots(texte: str) -> set[str]:
+    texte = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().lower()
+    return set(re.findall(r"[a-z]{2,}", texte)) - _CIVILITES
+
+
+def virements_internes(operations: list[dict], titulaires: list[str]) -> set[int]:
+    """Identifiants des opérations qui sont des virements entre ses propres comptes : ni revenu
+    ni dépense. Deux cas :
+    - un débit et un crédit du même montant sur deux comptes reliés différents, à moins de
+      `MARGE_VIREMENT_JOURS` jours d'écart (compte courant → néobanque) ;
+    - une contrepartie (« POUR: … », « DE: … », « from … ») qui contient tout le nom d'un
+      titulaire (prénom et nom, au moins deux mots) : virement vers soi, par exemple vers un
+      livret que la banque ne partage pas. Un virement de la famille, qui ne porte que le nom de
+      famille, reste un revenu ; un nom cité dans le motif ne compte pas."""
+    noms = [m for m in (_mots(x) for x in titulaires) if len(m) >= 2]
+    internes = {
+        o["id"] for o in operations if any(n <= _mots(_contrepartie(o["libelle"])) for n in noms)
+    }
+    credits = [o for o in operations if o["montant_centimes"] > 0]
+    pris: set[int] = set()
+    for d in (o for o in operations if o["montant_centimes"] < 0):
+        jour = dt.date.fromisoformat(d["date_operation"][:10])
+        for c in credits:
+            if (
+                c["id"] not in pris
+                and c["compte_id"] != d["compte_id"]
+                and c["montant_centimes"] == -d["montant_centimes"]
+                and abs((dt.date.fromisoformat(c["date_operation"][:10]) - jour).days)
+                <= MARGE_VIREMENT_JOURS
+            ):
+                internes |= {d["id"], c["id"]}
+                pris.add(c["id"])
+                break
+    return internes
+
+
+def _banque_mois(conn, mois: str) -> dict:
+    """Crédits et débits du mois lus à la banque, sans les opérations écartées ni les virements
+    entre ses comptes (qui seraient comptés deux fois : sortie d'un compte, entrée sur l'autre)."""
+    annee, m = int(mois[:4]), int(mois[5:])
+    marge = dt.timedelta(days=MARGE_VIREMENT_JOURS)
+    debut = dt.date(annee, m, 1)
+    fin = dt.date(annee, m, calendar.monthrange(annee, m)[1])
+    ops = banque_depot.operations_entre(
+        conn, (debut - marge).isoformat(), (fin + marge).isoformat()
+    )
+    titulaires = [c["nom"] for c in banque_depot.comptes(conn)]
+    internes = virements_internes(ops, titulaires)
+    du_mois = [o for o in ops if o["date_operation"][:7] == mois]
+    for o in du_mois:
+        o["interne"] = o["id"] in internes
+    comptees = [o for o in du_mois if not o["ignoree"] and not o["interne"]]
+    return {
+        "credits": sum(o["montant_centimes"] for o in comptees if o["montant_centimes"] > 0),
+        "debits": -sum(o["montant_centimes"] for o in comptees if o["montant_centimes"] < 0),
+        "internes": -sum(
+            o["montant_centimes"] for o in du_mois if o["interne"] and o["montant_centimes"] < 0
+        ),
+        "operations": sorted(du_mois, key=lambda o: (-abs(o["montant_centimes"]), -o["id"])),
+    }
+
+
 def _lignes(conn) -> list[dict]:
     return [
         dict(r)
@@ -63,9 +142,11 @@ def _lignes(conn) -> list[dict]:
 
 
 def tableau(mois: str, aujourd_hui: dt.date) -> dict:
-    """Tableau d'un mois : revenus et dépenses lus à la banque (sauf opérations écartées), revenus
+    """Tableau d'un mois : revenus et dépenses lus à la banque (sauf opérations écartées et
+    virements entre ses comptes, dont le total est rendu à part), revenus
     prévus (lignes : salaire, activités, aides…), frais fixes par catégorie (somme de leurs lignes,
-    ou montant unique sans ligne), reste du mois, plus grosses opérations, jours restants."""
+    ou montant unique sans ligne), reste du mois, toutes ses opérations (les plus grosses
+    d'abord ; la page les filtre), jours restants."""
     mois = mois_valide(mois)
     with db_session() as conn:
         cats = [
@@ -76,8 +157,7 @@ def tableau(mois: str, aujourd_hui: dt.date) -> dict:
             )
         ]
         lignes = _lignes(conn)
-        debits, credits = banque_depot.totaux_mois(conn, mois)
-        operations = banque_depot.operations_mois(conn, mois)
+        b = _banque_mois(conn, mois)
     revenus_lignes = [x for x in lignes if x["categorie_id"] is None]
     for c in cats:
         c["lignes"] = [x for x in lignes if x["categorie_id"] == c["id"]]
@@ -99,10 +179,24 @@ def tableau(mois: str, aujourd_hui: dt.date) -> dict:
         "revenus_lignes": revenus_lignes,
         "revenus_prevus_centimes": sum(x["montant_centimes"] for x in revenus_lignes),
         "frais_fixes_centimes": sum(c["total_centimes"] for c in cats),
-        "revenus_centimes": credits,
-        "depense_totale_centimes": debits,
-        "epargne_centimes": credits - debits,
-        "operations_banque": operations,
+        "revenus_centimes": b["credits"],
+        "depense_totale_centimes": b["debits"],
+        "epargne_centimes": b["credits"] - b["debits"],
+        "virements_internes_centimes": b["internes"],
+        "operations_banque": [
+            {
+                k: o[k]
+                for k in (
+                    "id",
+                    "date_operation",
+                    "montant_centimes",
+                    "libelle",
+                    "ignoree",
+                    "interne",
+                )
+            }
+            for o in b["operations"]
+        ],
     }
 
 
@@ -117,11 +211,11 @@ def revenus_mensuels(aujourd_hui: dt.date) -> tuple[int, str]:
         ).fetchone()[0]
         if prevus:
             return int(prevus), "détaillés"
-        passes = [banque_depot.totaux_mois(conn, _mois_precedent(mois, n))[1] for n in (1, 2, 3)]
+        passes = [_banque_mois(conn, _mois_precedent(mois, n))["credits"] for n in (1, 2, 3)]
         connus = [c for c in passes if c > 0]
         if connus:
             return sum(connus) // len(connus), f"moyenne banque sur {len(connus)} mois"
-        return banque_depot.totaux_mois(conn, mois)[1], "banque, mois en cours"
+        return _banque_mois(conn, mois)["credits"], "banque, mois en cours"
 
 
 def ajouter_ligne(categorie_id: int | None, nom: str, montant_centimes: int) -> int:

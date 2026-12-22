@@ -588,6 +588,13 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   await loyer.fill("500");
   await loyer.press("Enter");
   await expect(page.getByTestId("capacite")).toContainText("1 500,00 €");
+  // Seuil des livrets très haut : les livrets des autres appareils (même base) ne financent
+  // aucun projet de ce test, et le plan dit qu'ils sont sous le seuil
+  const seuil = page.getByLabel("Seuil des livrets (€)");
+  await seuil.fill("1000000");
+  await seuil.press("Enter");
+  await expect(page.getByLabel("Seuil des livrets (€)")).toHaveValue("1000000");
+  await expect(page.getByRole("list", { name: "Constats du plan" })).toBeVisible();
   // Un frais fixe se détaille en lignes (ici à 0 € : le total des autres tests ne bouge pas)
   const mutuelle = `Mutuelle ${test.info().project.name}`;
   await page.getByRole("button", { name: /^Santé/ }).click();
@@ -595,6 +602,18 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   await ajout.getByRole("textbox", { name: "Nouvelle ligne de Santé", exact: true }).fill(mutuelle);
   await ajout.getByRole("button", { name: "Ajouter à Santé" }).click();
   await expect(page.getByRole("list", { name: "Détail de Santé" }).getByLabel(`Nom de la ligne ${mutuelle}`)).toBeVisible();
+
+  // Un frais fixe ajouté (à 0 €) se supprime après confirmation
+  const forfait = `Forfait ${test.info().project.name}`;
+  const ajoutFrais = page.getByRole("form", { name: "Ajouter un frais fixe" });
+  await ajoutFrais.getByLabel("Nom du nouveau frais fixe").fill(forfait);
+  await ajoutFrais.getByLabel("Montant du nouveau frais fixe (€)").fill("0");
+  await ajoutFrais.getByRole("button", { name: /Ajouter/ }).click();
+  const supprimerFrais = page.getByRole("button", { name: `Supprimer le frais fixe ${forfait}` });
+  await expect(supprimerFrais).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await supprimerFrais.click();
+  await expect(supprimerFrais).toHaveCount(0);
 
   const nouveau = page.getByRole("form", { name: "Nouveau projet" });
   await nouveau.getByLabel("Nom").fill(nom);
@@ -612,6 +631,25 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   await expect(carte).toContainText("500,00 € sur 3 000,00 €");
   await expect(carte.getByRole("img", { name: `${nom} : 17 % mis de côté` })).toBeVisible();
 
+  // Modifier le projet : nouveau montant visé
+  await carte.getByRole("button", { name: `Modifier le projet ${nom}` }).click();
+  const edition = carte.getByRole("form", { name: `Modifier ${nom}` });
+  await edition.getByLabel("Montant visé (€)").fill("2000");
+  await edition.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(carte).toContainText("500,00 € sur 2 000,00 €");
+  await expect(edition).toHaveCount(0);
+
+  // Épargne possible : enregistrée (au-dessus de 1 500 € pour ne pas gêner les autres appareils)
+  // L'enregistrement se lit dans la réponse, pas après un rechargement : les autres appareils
+  // tournent en même temps sur la même base et remettent ce réglage à vide
+  const max = page.getByLabel("Épargne possible par mois (€)");
+  await max.fill("5000");
+  const [reponse] = await Promise.all([page.waitForResponse((r) => r.url().includes("finances/epargne/max")), max.press("Enter")]);
+  expect((await reponse.json()).epargne_max_centimes).toBe(500000);
+  await expect(page.getByTestId("capacite")).toContainText("1 500,00 €");
+  await page.getByLabel("Épargne possible par mois (€)").fill("");
+  await page.getByLabel("Épargne possible par mois (€)").press("Enter");
+
   // Livret : ajouté, puis son solde se met à jour dans la liste
   const livret = `Livret ${test.info().project.name}`;
   const nouveauLivret = page.getByRole("form", { name: "Nouveau livret" });
@@ -623,6 +661,8 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   await solde.fill("1200");
   await solde.press("Enter");
   await expect(page.getByRole("list", { name: "Livrets" })).toContainText(livret);
+  await expect(page.getByTestId("plan-epargne")).toContainText("sous ton seuil");
+  await expect(page.getByTestId("plan-epargne")).toContainText("Matelas (livrets)");
 
   await carte.getByRole("button", { name: `Archiver le projet ${nom}` }).click();
   await expect(page.getByRole("heading", { name: nom })).toHaveCount(0);

@@ -58,7 +58,7 @@ def test_bilan_mois_objectifs_et_budget(client):
         {
             "nom": "Permis moto",
             "cible_centimes": 120000,
-            "mis_de_cote_centimes": 0,
+            "couvert_centimes": 0,
             "atteint_le": None,
         }
     ]  # sans revenus, pas de date estimée

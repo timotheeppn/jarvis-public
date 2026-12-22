@@ -175,9 +175,9 @@ export default function BilanVue({ initial }: { initial: Bilan }) {
                 <li key={p.nom} className="grid grid-cols-[7rem_1fr_7rem] items-center gap-3 text-sm">
                   <span className="truncate">{p.nom}</span>
                   <span className="h-2 overflow-hidden rounded-full bg-[var(--bord-verre)]" aria-hidden>
-                    <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.min(100, Math.max(0, (100 * p.mis_de_cote_centimes) / p.cible_centimes))}%` }} />
+                    <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.min(100, Math.max(0, (100 * p.couvert_centimes) / p.cible_centimes))}%` }} />
                   </span>
-                  <span className="texte-doux text-right text-xs">{p.mis_de_cote_centimes >= p.cible_centimes ? "atteint" : p.atteint_le ? `prévu ${moisCourt(p.atteint_le)}` : "sans date"}</span>
+                  <span className="texte-doux text-right text-xs">{p.couvert_centimes >= p.cible_centimes ? "atteint" : p.atteint_le ? `prévu ${moisCourt(p.atteint_le)}` : "sans date"}</span>
                 </li>
               ))}
             </ul>

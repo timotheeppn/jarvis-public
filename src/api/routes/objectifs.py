@@ -53,11 +53,9 @@ class TacheIn(BaseModel):
 @router.get("/objectifs")
 def objectifs() -> dict:
     """Objectifs non abandonnés, avec avancement et état (ok / retard / depasse) calculés par
-    les mêmes règles que le compagnon, et la liste des domaines."""
-    return {
-        "domaines": {k: lib for k, (lib, _) in objectifs_svc.DOMAINES.items()},
-        "objectifs": objectifs_svc.liste_jarvis(commun.today_local()),
-    }
+    les mêmes règles que le compagnon, et les domaines proposés (sans ceux des pages cachées)."""
+    liste = objectifs_svc.liste_jarvis(commun.today_local())
+    return {"domaines": objectifs_svc.domaines_visibles(liste), "objectifs": liste}
 
 
 @router.post("/objectifs", status_code=201)

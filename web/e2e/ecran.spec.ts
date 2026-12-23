@@ -87,7 +87,7 @@ test("écran du ScreenPad : lavande clair, touche lune gardée, raccourcis vers 
   for (const lien of await page.getByRole("navigation", { name: "Raccourcis" }).getByRole("link").all()) {
     await expect(lien).toHaveAttribute("target", "_blank");
   }
-  // Le choix de la bande ne change pas les couleurs du reste de Jarvis.
+  // Le choix de la bande ne change pas le mode du reste de Jarvis.
   await page.goto("/concentration");
-  await expect(html).not.toHaveAttribute("data-theme", "lavande");
+  await expect(html).toHaveAttribute("data-mode", "clair");
 });

@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas
 
 ## Non publié
 
+### Changé (thème)
+- **Blanc et bleu lavande par défaut** : sans choix gardé, Jarvis s'ouvre en mode clair avec les couleurs « Graphite et lavande », même sur un appareil en sombre. Un choix déjà fait dans Personnalisation est gardé ; ambre, sauge, sombre et automatique restent disponibles. L'app installée et la page « Jarvis est éteint » suivent.
+
+### Changé (logo)
+- **Coins arrondis** : l'orbe violette est maintenant dans un carré aux coins arrondis et transparents (onglet, menu, app installée, lanceur PC, ScreenPad, README). L'icône iPhone et iPad reste un carré plein : iOS l'arrondit lui-même.
+
 ### Corrigé (finances)
 - Boutons des cartes projet (modifier, archiver, supprimer) à 44 px au doigt sur iPhone et iPad.
 

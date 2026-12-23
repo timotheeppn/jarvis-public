@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#0e0e10" />
+    <meta name="theme-color" content="#fafafa" />
     <title>Jarvis est éteint</title>
     <!--
       Page servie par sw.js quand le serveur de Jarvis (le PC) ne répond pas. Autonome : aucune
@@ -14,28 +14,28 @@
     -->
     <style>
       :root {
-        --fond: #0e0e10;
+        --fond: #0f1012;
         --verre: rgba(31, 31, 35, 0.92);
         --bord: rgba(255, 255, 255, 0.08);
         --texte: #f4f4f5;
         --doux: #8b8b94;
-        --accent: #d4a373;
-        --accent-doux: rgba(212, 163, 115, 0.16);
-        --sur-accent: #1a130c;
+        --accent: #7c84ea;
+        --accent-doux: rgba(124, 132, 234, 0.16);
+        --sur-accent: #0d0f24;
         --piste: rgba(255, 255, 255, 0.08);
         --repos: #7fb3a3;
         --alerte: #e07a6d;
         color-scheme: dark;
       }
       :root[data-mode="clair"] {
-        --fond: #f7f5f2;
+        --fond: #fafafa;
         --verre: rgba(255, 255, 255, 0.92);
         --bord: rgba(0, 0, 0, 0.1);
-        --texte: #1c1b19;
-        --doux: #6b6862;
-        --accent: #a86f3d;
-        --accent-doux: rgba(168, 111, 61, 0.12);
-        --sur-accent: #fff8f0;
+        --texte: #18181b;
+        --doux: #52525b;
+        --accent: #4f5bc4;
+        --accent-doux: rgba(79, 91, 196, 0.12);
+        --sur-accent: #ffffff;
         --piste: rgba(0, 0, 0, 0.08);
         --repos: #3f7f6d;
         --alerte: #b4483b;
@@ -156,8 +156,9 @@
     <script>
       try {
         var o = localStorage.getItem("jarvis:mode");
-        var clair = o === "clair" || (o !== "sombre" && matchMedia("(prefers-color-scheme: light)").matches);
+        var clair = o === "auto" ? matchMedia("(prefers-color-scheme: light)").matches : o !== "sombre";
         document.documentElement.dataset.mode = clair ? "clair" : "sombre";
+        if (!clair) document.querySelector('meta[name="theme-color"]').content = "#0f1012";
       } catch (e) {}
     </script>
     <script src="/notes-en-attente.js"></script>

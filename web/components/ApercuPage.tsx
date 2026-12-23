@@ -176,12 +176,12 @@ export default function ApercuPage({ slug, a, maintenant }: { slug: string; a: A
     case "personnalisation":
       // Les trois couleurs de Jarvis, en pastilles ; le choix actuel vit dans le navigateur.
       return (
-          <span className="flex items-center gap-2" role="img" aria-label="Couleurs disponibles : ambre, sauge, lavande">
-            {["#d4a373", "#84a98c", "#7c84ea"].map((c) => (
+          <span className="flex items-center gap-2" role="img" aria-label="Couleurs disponibles : lavande, ambre, sauge">
+            {["#7c84ea", "#d4a373", "#84a98c"].map((c) => (
               <span key={c} className="h-6 w-6 rounded-full border border-[var(--bord-verre)]" style={{ background: c }} />
             ))}
             <span className="ml-1 h-6 w-12 overflow-hidden rounded-full border border-[var(--bord-verre)]" aria-hidden>
-              <span className="inline-block h-full w-1/2 bg-[#f7f5f2]" />
+              <span className="inline-block h-full w-1/2 bg-[#fafafa]" />
               <span className="inline-block h-full w-1/2 bg-[#0e0e10]" />
             </span>
           </span>

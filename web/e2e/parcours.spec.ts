@@ -753,11 +753,15 @@ test("projet perso : la to-do NLH importée se coche", async ({ page }) => {
   await expect(nlh.getByText(/\d+\/12 faites/)).not.toHaveText(avant ?? "");
 });
 
-test("thème : passer en sauge depuis Ctrl+K, garder le choix, revenir à l'ambre depuis Personnalisation", async ({
+test("thème : lavande clair par défaut, passer en sauge depuis Ctrl+K, garder le choix, revenir à l'ambre depuis Personnalisation", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   await page.getByRole("heading", { level: 1, name: "Aujourd'hui" }).waitFor();
+  // Sans choix gardé : blanc et bleu lavande, même sur un appareil en sombre.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "lavande");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "clair");
   await page.keyboard.press("Control+k");
   await page
     .getByRole("combobox", { name: "Aller à la page" })
@@ -769,6 +773,7 @@ test("thème : passer en sauge depuis Ctrl+K, garder le choix, revenir à l'ambr
   await page.goto("/personnalisation");
   await page.getByRole("radio", { name: "Obsidienne et ambre" }).check();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "sauge");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "lavande");
   // Mode clair ou sombre, indépendant des couleurs, gardé après rechargement
   await page.getByRole("radio", { name: "Clair" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-mode", "clair");

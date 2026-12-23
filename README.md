@@ -12,16 +12,16 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 
 <table>
   <tr>
+    <td align="center"><img src="docs/images/accueil-ordinateur-clair-lavande.png" alt="Accueil de Jarvis sur ordinateur, thème clair Graphite et lavande"><br><sub>Graphite et lavande (clair, par défaut)</sub></td>
     <td align="center"><img src="docs/images/accueil-ordinateur-sombre-ambre.png" alt="Accueil de Jarvis sur ordinateur, thème sombre Obsidienne et ambre"><br><sub>Obsidienne et ambre (sombre)</sub></td>
-    <td align="center"><img src="docs/images/accueil-ordinateur-clair-lavande.png" alt="Accueil de Jarvis sur ordinateur, thème clair Graphite et lavande"><br><sub>Graphite et lavande (clair)</sub></td>
   </tr>
 </table>
 <p align="center">
-  <img src="docs/images/accueil-iphone-sombre-ambre.png" alt="Accueil de Jarvis sur iPhone, thème sombre" width="240">
-  &nbsp;&nbsp;
   <img src="docs/images/accueil-iphone-clair-lavande.png" alt="Accueil de Jarvis sur iPhone, thème clair lavande" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/images/accueil-iphone-sombre-ambre.png" alt="Accueil de Jarvis sur iPhone, thème sombre" width="240">
 </p>
-<p align="center"><img src="docs/images/tableau-ordinateur-sombre-ambre.png" alt="Accueil « Tableau de bord » : maintenant, minuteur, journée en ruban, tâches, échéances et domaines" width="820"><br><sub>L'autre accueil au choix : le tableau de bord</sub></p>
+<p align="center"><img src="docs/images/tableau-ordinateur-clair-lavande.png" alt="Accueil « Tableau de bord » : maintenant, minuteur, journée en ruban, tâches, échéances et domaines" width="820"><br><sub>L'autre accueil au choix : le tableau de bord</sub></p>
 
 <p align="center"><img src="docs/images/screenpad-ordinateur-clair-lavande.png" alt="Bande du ScreenPad : maintenant, minuteur, tâches, échéances et journée en ruban" width="820"><br><sub>La bande du ScreenPad, le tableau de bord du deuxième écran</sub></p>
 

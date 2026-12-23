@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { test } from "../e2e/outils";
 
-// Deux thèmes : sombre « Obsidienne et ambre » (défaut) et clair « Graphite et lavande ».
+// Deux thèmes : sombre « Obsidienne et ambre » et clair « Graphite et lavande » (défaut).
 const THEMES = [
   { nom: "sombre-ambre", theme: "ambre", mode: "sombre" },
   { nom: "clair-lavande", theme: "lavande", mode: "clair" },
@@ -86,7 +86,7 @@ async function remplirDemo(
   });
 }
 
-// Pages de la release, thème sombre : les 6 pages autour de Jarvis (menu 1), la vue des cartes
+// Pages de la release, thème par défaut (clair lavande) : les 6 pages autour de Jarvis (menu 1), la vue des cartes
 // (menu 2), et les nouveautés. `vue2` : l'accueil basculé sur les cartes (Page suivante).
 const RELEASE = [
   { nom: "menu-jarvis", adresse: "/" },
@@ -104,10 +104,6 @@ const RELEASE = [
 ];
 
 test("captures de la release", async ({ page }, info) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("jarvis:theme", "ambre");
-    localStorage.setItem("jarvis:mode", "sombre");
-  });
   const pc = info.project.name === "ordinateur";
   if (pc) await page.setViewportSize({ width: 1440, height: 900 });
   await page.context().addCookies([{ name: "jarvis_accueil", value: "jarvis", url: info.project.use.baseURL! }]);

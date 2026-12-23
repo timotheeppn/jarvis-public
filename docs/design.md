@@ -1,10 +1,10 @@
 # Design de Jarvis — mémoire
 
-Thème par défaut **Obsidienne & Ambre** (décembre 2026), inspiré de Linear, Raycast et Teenage Engineering : sombre, éditorial, mat. La structure ne change pas d'un thème à l'autre : grille 1 : 1,618 : 1, six domaines latéraux (du texte et de petits graphes, sans cartes ni icônes ; toute la zone est cliquable), Jarvis au centre, discussion en bas.
+Thème par défaut : **Graphite & Lavande en mode clair**, blanc `#FAFAFA` et bleu lavande `#4F5BC4` (depuis le 23 décembre 2026, demande de Tim). Le thème d'origine, **Obsidienne & Ambre**, reste au choix ; il est inspiré de Linear, Raycast et Teenage Engineering : sombre, éditorial, mat. La structure ne change pas d'un thème à l'autre : grille 1 : 1,618 : 1, six domaines latéraux (du texte et de petits graphes, sans cartes ni icônes ; toute la zone est cliquable), Jarvis au centre, discussion en bas.
 
 ## Jetons (web/app/globals.css)
 
-| Jeton | Ambre (défaut) | Sauge | Rôle |
+| Jeton | Ambre (base, dans `:root`) | Sauge | Rôle |
 |---|---|---|---|
 | `--fond-1` | `#0E0E10` | `#0F1110` | fond de page, neutre |
 | `--verre` | `rgba(21,21,24,.85)` + flou 12 px | `rgba(22,25,23,.85)` | cartes |
@@ -26,7 +26,7 @@ Contrastes mesurés sur les cartes : texte 16,6:1, labels 5,4:1, accent 8,1:1 (a
 - **Grandes cartes de la vue 2** (`CartesPages.tsx`, `ApercuPage.tsx`) : titre, puis un aperçu poussé en bas (chiffre clé en chasse fixe, mini-courbe, barre ou courte liste) ; sans données, le résumé de la page. Elles ouvrent leur page en glissant depuis le bas (`cote: "bas"` dans `lib/pages.ts`) ; le bouton retour du navigateur ramène à la vue 2 (`sessionStorage` `jarvis:vue-accueil`), le bouton « Menu » aussi depuis une grande carte, et toujours à Jarvis (vue 1) depuis une autre page.
 - **Bouton « Menu »** (`RetourAujourdhui`) : ramène à l'accueil, sur Jarvis. La flèche pointe vers l'accueil, selon `cote` : « Menu → » aligné à droite pour la colonne de gauche, « ↑ Menu » pour les grandes cartes, « ← Menu » sinon. Nom accessible constant : « Retour au menu ».
 - **Mouvement** : lent et rare (dérive de la brume, fondu des carrousels toutes les 5 s, transitions de page). Tout s'arrête avec « moins d'animations ».
-- **Thème** : deux réglages indépendants, choisis dans la page Personnalisation ou par Ctrl+K. Les **couleurs** : ambre, sauge ou lavande (« Thème lavande », reprise de Second Brain), posées dans `data-theme`. Le **mode** : automatique (comme l'appareil), clair ou sombre (« Thème clair »…), résolu en `data-mode="clair|sombre"`. Chaque couleur a sa version claire, à l'accent assombri pour rester AA : cuivre `#8A5A32`, sauge `#3F6B4A`, lavande `#4F5BC4`. Les deux choix sont gardés dans le navigateur (`localStorage`) et appliqués avant l'affichage par un petit script dans `<head>` (`lib/theme.ts`), qui recale aussi la couleur de la barre d'état de l'iPhone.
+- **Thème** : deux réglages indépendants, choisis dans la page Personnalisation ou par Ctrl+K. Les **couleurs** : lavande (par défaut, reprise de Second Brain), ambre ou sauge, posées dans `data-theme`. Le **mode** : clair (par défaut), sombre ou automatique (comme l'appareil) (« Thème clair »…), résolu en `data-mode="clair|sombre"`. Chaque couleur a sa version claire, à l'accent assombri pour rester AA : cuivre `#8A5A32`, sauge `#3F6B4A`, lavande `#4F5BC4`. Les deux choix sont gardés dans le navigateur (`localStorage`) et appliqués avant l'affichage par un petit script dans `<head>` (`lib/theme.ts`), qui recale aussi la couleur de la barre d'état de l'iPhone.
 
 ## Écrans et toucher (décembre 2026)
 

@@ -40,8 +40,8 @@ function Choix<T extends string>({
 
 /** Les trois réglages, indépendants : visuel de l'accueil, mode (automatique, clair, sombre), couleurs. */
 export default function PersonnalisationVue() {
-  const [theme, setTheme] = useState<Theme>("ambre");
-  const [mode, setMode] = useState<Mode>("auto");
+  const [theme, setTheme] = useState<Theme>("lavande");
+  const [mode, setMode] = useState<Mode>("clair");
   const [accueil, setAccueil] = useState<Accueil>("jarvis");
   useEffect(() => {
     setTheme(themeActuel());

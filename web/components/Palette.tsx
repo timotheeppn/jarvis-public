@@ -148,7 +148,7 @@ export default function Palette() {
         <div className="flex flex-col gap-2 p-3">
           {/* Marque, discrète : le logo de Jarvis en tête du menu. */}
           <p className="texte-doux flex items-center gap-2 px-1 text-xs font-semibold tracking-wide uppercase">
-            <Image src="/brand/jarvis-logo-64.png" unoptimized alt="" width={20} height={20} className="rounded-md" />
+            <Image src="/brand/jarvis-logo-64.png" unoptimized alt="" width={20} height={20} />
             Jarvis
           </p>
           <input

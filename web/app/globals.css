@@ -34,7 +34,8 @@
    iPad Air 13" en paysage (1366 × 1024) et ordinateur, pas l'iPad en portrait (1024 de large). */
 @custom-variant hud (@media (min-width: 80rem) and (min-height: 43rem));
 
-/* Design tokens Jarvis — thème « Obsidienne & Ambre » (par défaut).
+/* Design tokens Jarvis — couleurs « Obsidienne & Ambre », la base que les autres redéfinissent.
+   Par défaut, lib/theme.ts pose « Graphite & Lavande » en mode clair (blanc et bleu lavande).
    Esthétique sobre et éditoriale : fond neutre, cartes mates, un seul accent chaud, aucune lueur.
    Une seule définition par couleur ; les autres thèmes redéfinissent les mêmes noms.
    Contrastes WCAG AA vérifiés sur les cartes (#151518) : texte 16,6:1, labels 5,4:1,
@@ -106,7 +107,7 @@
   --nebuleuse-3: 180, 182, 200;
 }
 
-/* Mode clair (choisi, ou « automatique » sur un appareil en clair : data-mode est posé par
+/* Mode clair (par défaut, ou « automatique » sur un appareil en clair : data-mode est posé par
    le script de lib/theme.ts) : papier chaud, encre, accent cuivre assombri (AA 5,5:1) */
 :root[data-mode="clair"] {
   --fond-1: #f7f5f2;

@@ -31,10 +31,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // Le clavier iOS réduit la page au lieu de la recouvrir : le champ en cours reste visible.
   interactiveWidget: "resizes-content",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0e0e10" },
-    { media: "(prefers-color-scheme: light)", color: "#f7f5f2" },
-  ],
+  themeColor: "#fafafa",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

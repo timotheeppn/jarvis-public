@@ -402,6 +402,8 @@ test("chrono : pause et reprise suivies par un second appareil", async ({ page, 
 });
 
 test("plein écran : rien n'est coupé au-delà d'une heure", async ({ page }) => {
+  // Sans le vrai plein écran du navigateur (absent sur iPhone) : une fenêtre agrandie ne se redimensionne pas.
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, "requestFullscreen", { value: undefined }));
   let ecoule = 0;
   // Chrono factice en cours depuis `ecoule` secondes, servi à la place du vrai état.
   await page.route("**/api/jarvis/minuteur", async (route) => {

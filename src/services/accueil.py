@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 
 from src.database.connection import db_session
+from src.repositories.objectifs import IMPORTANTE
 from src.services import mesures as mesures_svc
 from src.services import projets as projets_svc
 from src.services import sport as sport_svc
@@ -20,14 +21,19 @@ def cartes(jour: dt.date) -> dict:
         devoirs = [
             dict(r)
             for r in conn.execute(
-                "SELECT t.id, t.titre, t.genre, substr(t.date_echeance, 1, 10) AS date, c.code AS cours "
+                f"SELECT t.id, t.titre, t.genre, {IMPORTANTE} AS important, "
+                "substr(t.date_echeance, 1, 10) AS date, c.code AS cours "
                 "FROM taches t LEFT JOIN cours_ecole c ON c.id = t.cours_id "
                 "WHERE t.date_echeance IS NOT NULL AND t.statut NOT IN ('fait', 'annule') "
                 "AND (t.genre IS NOT NULL OR t.objectif_id IS NULL) "
-                "ORDER BY t.date_echeance, t.id"  # du plus proche au plus lointain
+                "AND t.id NOT IN (SELECT tache_id FROM revisions_taches) "
+                "AND NOT (coalesce(t.genre, '') = 'examen' AND substr(t.date_echeance, 1, 10) < ?) "
+                "ORDER BY t.date_echeance, t.id",  # du plus proche au plus lointain
+                (jour.isoformat(),),
             )
         ]
     for d in devoirs:
+        d["important"] = bool(d["important"])
         d["jours_restants"] = (dt.date.fromisoformat(d["date"]) - jour).days
     todo = projets_svc.details(projets_svc.NLH)["todo"]
     return {

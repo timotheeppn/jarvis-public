@@ -36,6 +36,12 @@ class TravailMaj(BaseModel):
     note_obtenue: str | None = Field(default=None, max_length=20)
 
 
+class RevisionIn(BaseModel):
+    uv: str = Field(min_length=1, max_length=20)
+    date: str = Field(max_length=10)
+    minutes: int = Field(ge=0, le=720)
+
+
 def _ecole(action, *args):
     """Traduit les erreurs de saisie de l'école en 422."""
     try:
@@ -90,3 +96,12 @@ def supprimer_travail(travail_id: int) -> dict:
     if not ecole_svc.supprimer_travail(travail_id):
         raise HTTPException(404, "Devoir ou examen introuvable")
     return ecole_svc.tableau(commun.today_local())
+
+
+@router.post("/ecole/revisions")
+def noter_revision(saisie: RevisionIn) -> dict:
+    """Temps révisé un jour pour une UV du plan (total du jour, 0 l'efface). 422 si l'UV n'est pas
+    dans un plan ou si la date est hors du plan."""
+    aujourdhui = commun.today_local()
+    _ecole(ecole_svc.noter_revision, saisie.uv, saisie.date, saisie.minutes, aujourdhui)
+    return ecole_svc.tableau(aujourdhui)

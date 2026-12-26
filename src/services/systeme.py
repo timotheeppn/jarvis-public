@@ -18,7 +18,6 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
-from src.cerveau import regles
 from src.config import get_secret
 from src.core.tz import tz
 from src.database import connection
@@ -85,11 +84,6 @@ def etat() -> dict:
         "fuseau": str(tz()),
         "python": platform.python_version(),
         "sqlite": sqlite3.sqlite_version,
-        # Règles de Jarvis (src/cerveau/regles.py) : ce que l'analyse et le plan appliquent
-        "regles": [
-            {"code": r.code, "nom": r.nom, "quand": r.quand, "alors": r.alors}
-            for r in regles.REGLES
-        ],
     }
 
 
@@ -150,7 +144,7 @@ def machine() -> dict:
 
 
 def commandes() -> list[dict]:
-    """Commandes à copier depuis l'ordinateur de développement (page Logs). Le PC de Jarvis
+    """Commandes à copier depuis l'ordinateur de développement (Système, onglet Logs). Le PC de Jarvis
     s'appelle `JARVIS_SSH` (défaut : utilisateur@machine) et le dépôt de dev est dans
     `JARVIS_DEV_DOSSIER` (défaut ~/Projets/jarvis)."""
     ssh = get_secret("jarvis", "ssh", "") or f"{getpass.getuser()}@{socket.gethostname()}"

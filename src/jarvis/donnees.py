@@ -7,6 +7,7 @@ import datetime as dt
 from src.database.connection import db_session
 from src.repositories import journal as journal_repo
 from src.repositories import pilote as pilote_repo
+from src.repositories.objectifs import IMPORTANTE
 
 
 def charger(jour: dt.date) -> dict:
@@ -27,8 +28,8 @@ def charger(jour: dt.date) -> dict:
         taches = [
             dict(r)
             for r in conn.execute(
-                "SELECT id, titre, statut, date_echeance FROM taches "
-                "WHERE date_echeance IS NOT NULL AND statut NOT IN ('fait', 'annule') "
+                f"SELECT t.id, t.titre, t.statut, t.date_echeance, {IMPORTANTE} AS important "
+                "FROM taches t WHERE date_echeance IS NOT NULL AND statut NOT IN ('fait', 'annule') "
                 "AND substr(date_echeance, 1, 10) <= ?",
                 (jour.isoformat(),),
             )

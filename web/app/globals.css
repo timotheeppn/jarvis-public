@@ -698,7 +698,11 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
   background: var(--verre);
 }
 
-.segment [role="radio"] {
+.segment [role="radio"],
+.segment a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   padding: 0 16px;
   border-radius: 999px;
@@ -707,12 +711,14 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
   color: var(--texte-doux);
 }
 
-.segment [role="radio"][aria-checked="true"] {
+.segment [role="radio"][aria-checked="true"],
+.segment a[aria-current="page"] {
   background: var(--accent);
   color: var(--sur-accent);
 }
 
-.segment [role="radio"]:focus-visible {
+.segment [role="radio"]:focus-visible,
+.segment a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -851,7 +857,8 @@ h3 {
   .bouton,
   .champ,
   .pastille-choix,
-  .segment [role="radio"] {
+  .segment [role="radio"],
+  .segment a {
     min-height: 44px;
   }
   /* Cases à cocher et boutons radio : case plus grande, et toute la ligne de 44 px se touche. */

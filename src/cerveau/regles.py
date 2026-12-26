@@ -10,8 +10,12 @@ sont écrites ici une fois, et servent à trois endroits.
 2. **Pour Claude** (`consigne`) : les mêmes règles, en clair, ajoutées à sa consigne de tri.
 3. **Après Claude** (`corriger`) : sa proposition est rectifiée si elle enfreint une règle.
 
-Le planificateur applique les règles de planning (`R-TRAJET`, `R-CONFLIT`), voir
-`src/services/planificateur.py` et `src/services/journee.py`.
+Les règles de planning (`R-TRAJET`, `R-CONFLIT`, `R-MATIN`, `R-COUVRE-FEU`,
+`R-REVISIONS`) sont appliquées par
+`src/services/planificateur.py`, `journee.py` et `revisions.py`.
+
+Les heures et délais que Tim peut changer sont dans `REGLAGES`, ses choix dans la table
+`regles_valeurs` (discussion : « rien avant midi »).
 
 Ajouter une règle : l'écrire dans REGLES (texte montré à Claude et dans Système), la coder ici
 (ou dans le planificateur), et la tester dans tests/test_regles.py.
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import sqlite3
 from dataclasses import dataclass
 
 HEURE_NUIT = 5  # avant 5 h, la journée d'avant n'est pas finie pour Tim
@@ -83,12 +88,40 @@ REGLES: tuple[Regle, ...] = (
         "Le plan du jour est refait aussitôt (les sessions passées restent, celles retirées "
         "ne reviennent pas).",
     ),
+    Regle(
+        "R-MATIN",
+        "Pas de session avant l'heure de début",
+        "Une session de travail dans le plan du jour.",
+        "Jamais placée avant 8 h, ou l'heure choisie.",
+    ),
+    Regle(
+        "R-COUVRE-FEU",
+        "Pas de révision le soir",
+        "Une séance de révision dans le plan du jour.",
+        "Jamais placée après 20 h 30, ou l'heure choisie.",
+    ),
+    Regle(
+        "R-REVISIONS",
+        "Le plan de révisions suit ce qui est vraiment fait",
+        "Chaque matin à 6 h, si des séances n'ont pas été faites.",
+        "Elles ne s'empilent pas : les créneaux restants vont d'abord aux UV les plus en retard "
+        "sur le plan, et ce qui ne rentre plus est affiché dans École.",
+    ),
+    Regle(
+        "R-RETARD",
+        "Une alerte de retard seulement pour ce qui compte",
+        "Une échéance passée sans être faite.",
+        "Alerte pour un devoir, un examen ou une priorité 1. Une séance de révision ratée ressort "
+        "dans les tendances du Bilan, une petite tâche attend dans « Pas faites ».",
+    ),
 )
+
+_PLANNING = ("R-TRAJET", "R-CONFLIT", "R-MATIN", "R-COUVRE-FEU", "R-REVISIONS", "R-RETARD")
 
 
 def consigne() -> str:
     """Règles pour la consigne de tri de Claude (celles qui concernent le tri)."""
-    utiles = [r for r in REGLES if r.code not in ("R-TRAJET", "R-CONFLIT")]
+    utiles = [r for r in REGLES if r.code not in _PLANNING]
     return "Règles de Jarvis (prioritaires) :\n" + "\n".join(
         f"- {r.nom} : {r.quand} → {r.alors}" for r in utiles
     )
@@ -209,3 +242,85 @@ def corriger(p: dict, jour: dt.date) -> dict:
 def marge(titre: str | None) -> int:
     """Minutes à garder libres avant et après un rendez-vous (R-TRAJET), au-delà du battement."""
     return TRAJET_MIN if titre and TRAJET.search(titre) else 0
+
+
+# ── Règles que Tim peut changer ────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Reglage:
+    nom: str
+    genre: str  # « heure » (HH:MM), « jours » ou « minutes » (nombre entier)
+    defaut: str
+
+
+REGLAGES: dict[str, Reglage] = {
+    "debut_plan": Reglage("Pas de session de travail avant", "heure", "08:00"),
+    "fin_plan": Reglage("Pas de session de travail après", "heure", "22:00"),
+    "couvre_feu": Reglage("Pas de révision après", "heure", "20:30"),
+    "session_max": Reglage("Session de travail de", "minutes", "120"),
+    "silence_jours": Reglage("Relance si rien n'est noté depuis", "jours", "3"),
+    "sommeil_jours": Reglage("Relance si le sommeil manque depuis", "jours", "3"),
+}
+
+
+class ReglageInvalide(ValueError):
+    """Saisie refusée ; le message est montré tel quel."""
+
+
+def lire_reglage(cle: str, brut: str) -> str:
+    """Valeur vérifiée et mise en forme (« 12h » → « 12:00 »)."""
+    if cle not in REGLAGES:
+        raise ReglageInvalide("Cette règle ne se règle pas.")
+    texte = brut.strip().lower()
+    if REGLAGES[cle].genre == "heure":
+        m = re.fullmatch(r"([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)?", texte)
+        if not m:
+            raise ReglageInvalide("Heure attendue, par exemple 12:00.")
+        return _hh(m[1], m[2])
+    m = re.fullmatch(r"(\d{1,3})\s*(?:jours?|min(?:utes)?)?", texte)
+    bas, haut = (1, 30) if REGLAGES[cle].genre == "jours" else (25, 240)
+    if not m or not bas <= int(m[1]) <= haut:
+        raise ReglageInvalide(f"Nombre de {REGLAGES[cle].genre} attendu, de {bas} à {haut}.")
+    return str(int(m[1]))
+
+
+def en_clair(cle: str, valeur: str) -> str:
+    """« Pas de session de travail avant 12:00 », « Session de travail de 45 min au plus »."""
+    r = REGLAGES[cle]
+    if r.genre == "minutes":
+        return f"{r.nom} {valeur} min au plus"
+    if r.genre == "jours":
+        return f"{r.nom} {valeur} jour{'s' if int(valeur) > 1 else ''}"
+    return f"{r.nom} {valeur}"
+
+
+def reglage(conn: sqlite3.Connection, cle: str) -> str:
+    """Valeur choisie par Tim, sinon celle par défaut."""
+    r = conn.execute("SELECT valeur FROM regles_valeurs WHERE cle = ?", (cle,)).fetchone()
+    return r[0] if r else REGLAGES[cle].defaut
+
+
+def regler(conn: sqlite3.Connection, cle: str, brut: str) -> tuple[str, bool]:
+    """Change une règle (vide : retour à la valeur par défaut). (valeur, si elle a changé)."""
+    avant = reglage(conn, cle) if cle in REGLAGES else None
+    if cle in REGLAGES and not brut.strip():
+        conn.execute("DELETE FROM regles_valeurs WHERE cle = ?", (cle,))
+        return REGLAGES[cle].defaut, avant != REGLAGES[cle].defaut
+    valeur = lire_reglage(cle, brut)
+    bornes = {c: reglage(conn, c) for c in ("debut_plan", "fin_plan")} | {cle: valeur}
+    if bornes["debut_plan"] >= bornes["fin_plan"]:
+        raise ReglageInvalide("Le plan doit commencer avant de finir.")
+    conn.execute(
+        "INSERT INTO regles_valeurs (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET "
+        "valeur = excluded.valeur, maj_le = datetime('now', 'localtime')",
+        (cle, valeur),
+    )
+    return valeur, valeur != avant
+
+
+def reglages(conn: sqlite3.Connection) -> list[dict]:
+    return [
+        {"cle": c, "nom": r.nom, "genre": r.genre, "valeur": reglage(conn, c), "defaut": r.defaut}
+        for c, r in REGLAGES.items()
+    ]

@@ -52,6 +52,7 @@ API = "https://api.enablebanking.com"
 JOURS_PREMIERE_RELEVE = 90  # historique lu à la première relève d'un compte
 JOURS_RECOUVREMENT = 7  # relèves suivantes : on relit la dernière semaine (opérations tardives)
 VALIDITE_JOURS = 180  # consentement demandé (la banque peut imposer moins)
+RELEVE_RECENTE_MIN = 15  # relève demandée dans la discussion : pas deux fois de suite
 DUREE_JWT_S = 3600  # Enable Banking refuse plus de 24 h
 
 _releve = threading.Lock()
@@ -404,6 +405,28 @@ def relever(maintenant: dt.datetime | None = None) -> Counter:
         return bilan
     finally:
         _releve.release()
+
+
+def relever_bientot(conn, maintenant: dt.datetime) -> str:
+    """Relève demandée dans la discussion, faite en arrière-plan (la banque répond lentement).
+    Renvoie « lancee », « recente » (moins d'un quart d'heure) ou « aucune » banque reliée."""
+    connexions = depot.connexions(conn) if configuree() else []
+    if not connexions:
+        return "aucune"
+    limite = (maintenant - dt.timedelta(minutes=RELEVE_RECENTE_MIN)).strftime("%Y-%m-%dT%H:%M")
+    if all((c["releve_le"] or "")[:16] > limite for c in connexions):
+        return "recente"
+
+    def releve() -> None:
+        try:
+            relever()
+        except ReleveEnCours:
+            pass  # celle qui tourne déjà suffit
+        except Exception as exc:  # réseau, base occupée : la prochaine relève prendra le relais
+            log.warning("Banque : relève impossible (%s)", exc.__class__.__name__)
+
+    threading.Thread(target=releve, name="banque-discussion", daemon=True).start()
+    return "lancee"
 
 
 # ── Classement et état ───────────────────────────────────────────────────────

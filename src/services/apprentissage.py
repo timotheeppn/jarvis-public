@@ -1,9 +1,11 @@
-"""Ce que Jarvis apprend de Tim : méthodes à suivre, et demandes d'évolution pour Claude Code.
+"""Ce que Jarvis apprend de Tim : méthodes à suivre, faits à connaître, et demandes d'évolution pour Claude Code.
 
 - **Méthode** : une façon de faire (« quand je parle de révision, prévois 45 min »). Jarvis la
   propose quand Tim le corrige ou répète une demande ; elle n'est suivie qu'une fois acceptée. Une
   méthode refusée est gardée pour ne pas être reproposée. Ce n'est que du texte donné à Claude :
   elle n'ouvre aucun droit de plus.
+- **Fait** : une phrase vraie sur Tim (« il préfère les réponses courtes »). Proposé le soir par la
+  relecture des discussions, ou dit par Tim (« retiens que… ») ; donné à Claude une fois accepté.
 - **Demande d'évolution** : ce que Jarvis ne sait pas faire, ou un bug, avec un texte prêt à coller
   dans Claude Code. Jarvis ne modifie jamais son propre code.
 """
@@ -17,8 +19,9 @@ import sqlite3
 from src.cerveau.analyse import sans_accents
 from src.repositories import automatisations as depot
 
-TITRE_MAX, TEXTE_MAX, BESOIN_MAX = 80, 600, 3000
-METHODES_MAX = 40  # toutes partent à chaque question : au-delà, Claude s'y perd
+TITRE_MAX, TEXTE_MAX, BESOIN_MAX, FAIT_MAX = 80, 600, 3000, 200
+ACTIFS_MAX = 40  # par table : tous partent à chaque question : au-delà, Claude s'y perd
+NOMS = {"methodes": "Méthode", "faits": "Fait", "demandes": "Demande"}
 GENRES = {"evolution": "évolution", "correctif": "correctif"}
 
 
@@ -37,7 +40,7 @@ def _propre(texte: object, maxi: int) -> str:
 def _trouver(conn: sqlite3.Connection, table: str, ligne_id: int) -> dict:
     ligne = depot.lire(conn, table, ligne_id)
     if ligne is None:
-        raise Introuvable("Méthode introuvable." if table == "methodes" else "Demande introuvable.")
+        raise Introuvable(f"{NOMS[table]} introuvable.")
     return ligne
 
 
@@ -58,21 +61,19 @@ def proposer(conn: sqlite3.Connection, brut: object, jour: dt.date) -> dict | No
     return depot.lire(conn, "methodes", nouvel_id) if nouvel_id else None
 
 
-def accepter(conn: sqlite3.Connection, methode_id: int) -> dict:
-    m = _trouver(conn, "methodes", methode_id)
+def accepter(conn: sqlite3.Connection, ligne_id: int, table: str = "methodes") -> dict:
+    """Méthode ou fait accepté."""
+    m = _trouver(conn, table, ligne_id)
     if m["statut"] != "active":
-        actives = [x for x in depot.liste(conn, "methodes") if x["statut"] == "active"]
-        if len(actives) >= METHODES_MAX:
-            raise ApprentissageInvalide(
-                f"{METHODES_MAX} méthodes au plus : oublies-en une d'abord."
-            )
-        depot.modifier(conn, "methodes", methode_id, {"statut": "active"})
+        if sum(x["statut"] == "active" for x in depot.liste(conn, table)) >= ACTIFS_MAX:
+            raise ApprentissageInvalide(f"{ACTIFS_MAX} au plus : oublies-en d'abord.")
+        depot.modifier(conn, table, ligne_id, {"statut": "active"})
     return m
 
 
-def refuser(conn: sqlite3.Connection, methode_id: int) -> dict:
-    m = _trouver(conn, "methodes", methode_id)
-    depot.modifier(conn, "methodes", methode_id, {"statut": "refusee"})
+def refuser(conn: sqlite3.Connection, ligne_id: int, table: str = "methodes") -> dict:
+    m = _trouver(conn, table, ligne_id)
+    depot.modifier(conn, table, ligne_id, {"statut": "refusee"})
     return m
 
 
@@ -101,6 +102,65 @@ def methodes_a_valider(conn: sqlite3.Connection) -> list[str]:
         if m["statut"] == "proposee"
     ]
     return ["Méthodes proposées, en attente de son accord (#id) :", *lignes] if lignes else []
+
+
+def connus(conn: sqlite3.Connection, table: str) -> list[dict]:
+    """Méthodes ou faits acceptés et à valider, pour la page « Ce que Jarvis sait »."""
+    champs = ("titre", "quand", "faire") if table == "methodes" else ("texte",)
+    return [
+        {c: m[c] for c in ("id", *champs, "statut")}
+        for m in depot.liste(conn, table)
+        if m["statut"] != "refusee"
+    ]
+
+
+# ── Faits ──────────────────────────────────────────────────────────────────────
+
+
+def proposer_fait(conn: sqlite3.Connection, brut: object, jour: dt.date) -> dict | None:
+    """Fait proposé par Claude → ligne à valider ; None s'il est vide ou déjà connu (même refusé)."""
+    texte = _propre(brut if isinstance(brut, str) else "", FAIT_MAX)
+    if not texte:
+        return None
+    champs = {"texte": texte, "cle": sans_accents(texte), "cree_le": jour.isoformat()}
+    nouvel_id = depot.creer(conn, "faits", champs)
+    return depot.lire(conn, "faits", nouvel_id) if nouvel_id else None
+
+
+def retenir(conn: sqlite3.Connection, texte: str, jour: dt.date) -> dict:
+    """Fait dit par Tim lui-même : accepté tout de suite, même s'il l'avait refusé avant."""
+    propre = _propre(texte, FAIT_MAX)
+    if not propre:
+        raise ApprentissageInvalide("Écris une phrase.")
+    connu = depot.par_cle(conn, "faits", sans_accents(propre))
+    ligne = connu or proposer_fait(conn, propre, jour)
+    return accepter(conn, ligne["id"], "faits")
+
+
+def corriger_fait(conn: sqlite3.Connection, fait_id: int, texte: str) -> None:
+    _trouver(conn, "faits", fait_id)
+    texte = _propre(texte, FAIT_MAX)
+    if not texte:
+        raise ApprentissageInvalide("Écris une phrase.")
+    autre = depot.par_cle(conn, "faits", sans_accents(texte))
+    if autre and autre["id"] != fait_id:
+        raise ApprentissageInvalide("Ce fait existe déjà.")
+    depot.modifier(conn, "faits", fait_id, {"texte": texte, "cle": sans_accents(texte)})
+
+
+def faits_pour_claude(conn: sqlite3.Connection) -> str:
+    """Bloc donné à Claude avec chaque question ; "" sans fait accepté."""
+    lignes = [
+        f"- #{f['id']} {f['texte']}" for f in connus(conn, "faits") if f["statut"] == "active"
+    ]
+    return "\n".join(["<faits>", *lignes, "</faits>"]) if lignes else ""
+
+
+def faits_a_valider(conn: sqlite3.Connection) -> list[str]:
+    lignes = [
+        f"- #{f['id']} {f['texte']}" for f in connus(conn, "faits") if f["statut"] == "proposee"
+    ]
+    return ["Faits proposés, en attente de son accord (#id) :", *lignes] if lignes else []
 
 
 # ── Demandes d'évolution ───────────────────────────────────────────────────────
@@ -137,7 +197,7 @@ def cloturer(conn: sqlite3.Connection, demande_id: int, faite: bool) -> None:
 
 
 def oublier(conn: sqlite3.Connection, table: str, ligne_id: int) -> dict:
-    """Supprime une méthode ou une demande."""
+    """Supprime une méthode, un fait ou une demande."""
     ligne = _trouver(conn, table, ligne_id)
     depot.supprimer(conn, table, ligne_id)
     return ligne
@@ -160,20 +220,13 @@ def texte_pour_claude_code(d: dict) -> str:
     )
 
 
-def etat(conn: sqlite3.Connection) -> dict:
-    """Méthodes (sauf refusées) et demandes, pour la page Automatisations."""
-    return {
-        "methodes": [
-            {c: m[c] for c in ("id", "titre", "quand", "faire", "statut")}
-            for m in depot.liste(conn, "methodes")
-            if m["statut"] != "refusee"
-        ],
-        "demandes": [
-            {
-                **{c: d[c] for c in ("id", "titre", "genre", "besoin", "cree_le")},
-                "faite": bool(d["faite"]),
-                "texte": texte_pour_claude_code(d),
-            }
-            for d in reversed(depot.liste(conn, "demandes"))
-        ],
-    }
+def demandes(conn: sqlite3.Connection) -> list[dict]:
+    """Demandes, les plus récentes d'abord, pour la page Automatisations."""
+    return [
+        {
+            **{c: d[c] for c in ("id", "titre", "genre", "besoin", "cree_le")},
+            "faite": bool(d["faite"]),
+            "texte": texte_pour_claude_code(d),
+        }
+        for d in reversed(depot.liste(conn, "demandes"))
+    ]

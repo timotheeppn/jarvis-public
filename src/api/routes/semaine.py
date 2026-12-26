@@ -8,8 +8,10 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from src.api.routes import commun
+from src.database.connection import db_session
 from src.services import bilan as bilan_svc
 from src.services import semaine as semaine_svc
+from src.services import tendances as tendances_svc
 
 router = APIRouter()
 
@@ -86,3 +88,10 @@ def bilan(periode: str = Query(default="semaine")) -> dict:
         return bilan_svc.bilan(periode, commun.today_local())
     except bilan_svc.BilanInvalide as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/tendances")
+def tendances() -> dict:
+    """Semaine en cours et 4 dernières face aux cibles, constats, habitudes et règles proposées."""
+    with db_session() as conn:
+        return tendances_svc.analyse(conn, commun.today_local())

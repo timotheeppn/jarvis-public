@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from src.api.main import app
 from src.api.routes import commun
+from src.database.connection import db_session
 from src.services import banque, budget
 
 H = {"Authorization": "Bearer secret"}
@@ -291,3 +292,32 @@ def test_api_banque(client, api):
         == []
     )
     assert ("DELETE", "/sessions/s1", {}) in api.appels
+
+
+def test_releve_demandee_dans_la_discussion(api, monkeypatch):
+    lancees = []
+
+    class Fil:
+        def __init__(self, target, **_):
+            self.target = target
+
+        def start(self):
+            lancees.append(self.target())
+
+    monkeypatch.setattr(banque.threading, "Thread", Fil)
+    midi = dt.datetime(2026, 12, 10, 12, 0)
+    with db_session() as conn:
+        assert banque.relever_bientot(conn, midi) == "aucune"
+        conn.execute(
+            "INSERT INTO banque_connexions (banque, pays, etat, session_id) "
+            "VALUES ('Banque', 'FR', 'e', 's')"
+        )
+        conn.commit()
+        monkeypatch.setattr(
+            banque, "relever", lambda: (_ for _ in ()).throw(banque.ReleveEnCours("déjà"))
+        )
+        assert banque.relever_bientot(conn, midi) == "lancee" and len(lancees) == 1
+        conn.execute("UPDATE banque_connexions SET releve_le = '2026-12-10T11:50+01:00'")
+        assert banque.relever_bientot(conn, midi) == "recente" and len(lancees) == 1
+        conn.execute("UPDATE banque_connexions SET releve_le = '2026-12-10T11:40+01:00'")
+        assert banque.relever_bientot(conn, midi) == "lancee"

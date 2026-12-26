@@ -166,14 +166,14 @@ La barre de discussion de la page Aujourd'hui pose la question à Claude (Haiku,
   sinon, les morceaux qui partagent des mots avec la question, puis les plus récents ;
 - **l'état du moment** : tâches ouvertes (P1 à P3, échéance), rendez-vous à venir, cours de
   l'emploi du temps et plan d'aujourd'hui et de demain, objectifs, projets et cours,
-  projets financiers (nom, montant visé, date, descriptif ; ni soldes, ni opérations bancaires) ;
+  projets financiers (nom, montant visé, date, descriptif) et noms des livrets (ni soldes, ni opérations bancaires) ;
 - **le coffre Obsidian** : les sections (`#`, `##`) des notes `.md` du dossier parent de
   `JARVIS_OBSIDIAN` qui partagent des mots avec la question (40 000 caractères au plus ; dossiers
   cachés et propriétés exclus) ;
 - **les 3 documents de la méthode** (Boussole, Unfair Advantage, PAO, `docs/methode/README.md`) : il garde ton objectif en tête et rappelle une limite rouge franchie ;
 - **les 6 derniers échanges** de la discussion.
 
-Il peut aussi **agir** : ajouter un rendez-vous ou une tâche, créer ou compléter un projet financier (« ajoute un projet voyage, train et hôtel, 200 € pour le 15 juin » → page Finances ; sans montant, il le demande), refaire le plan d'un jour, écrire une valeur du journal (« note que je me suis levé à midi » → lever, et le sommeil est recalculé) et valider la note du jour (« valide ma note » : ce qui demande une retouche reste sur la page Note). « Fais le boulot de ma note » : il lit la note du jour et crée lui-même mesures, tâches et rendez-vous. Il ne modifie pas le programme de Jarvis : pour un bug, il corrige la donnée et note une demande pour Claude Code. Le compte rendu (« ✓ … ») s'affiche sous sa réponse.
+Il peut aussi **agir** : ajouter un rendez-vous ou une tâche, créer ou compléter un projet financier (« ajoute un projet voyage, train et hôtel, 200 € pour le 15 juin » → page Finances ; sans montant, il le demande), changer le solde d'un livret (« j'ai viré 150 € vers mon Livret A », « j'ai 2 500 € sur mon LDDS ») et faire relire les comptes reliés à la banque (« actualise mes comptes »), refaire le plan d'un jour, écrire une valeur du journal (« note que je me suis levé à midi » → lever, et le sommeil est recalculé) et valider la note du jour (« valide ma note » : ce qui demande une retouche reste sur la page Note). « Fais le boulot de ma note » : il lit la note du jour et crée lui-même mesures, tâches et rendez-vous. Il ne modifie pas le programme de Jarvis : pour un bug, il corrige la donnée et note une demande pour Claude Code. Le compte rendu (« ✓ … ») s'affiche sous sa réponse.
 
 **Suivis libres** : il crée les champs que tu inventes, sans code (`src/services/suivis.py`). « Suis mon nombre de cafés par jour » crée le suivi, « 3 cafés aujourd'hui » le remplit, « encore un café » ajoute 1, « arrête de suivre mes cafés » le cache sans rien effacer. Quatre genres : nombre (avec une unité), durée, oui/non, texte ; une valeur par jour. Ils se remplissent aussi dans la page Journal, et leurs courbes sont dans le Bilan. La note du jour, elle, ne les remplit pas encore.
 

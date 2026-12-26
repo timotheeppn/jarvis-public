@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 
 import MiniCourbe from "@/components/MiniCourbe";
 import { isoJour } from "@/lib/ecran";
-import type { Bilan, EtatSavoirs, EtatSemaine, EtatSysteme, JournalLogs, TableauBudget, TableauPilote } from "@/lib/types";
+import type { Bilan, EtatMemoire, EtatSavoirs, EtatSemaine, EtatSysteme, TableauBudget, TableauPilote } from "@/lib/types";
 
 /** Données des aperçus de la vue 2 ; chacune peut manquer (API en erreur) : la carte garde alors son résumé. */
 export type Apercus = {
   finances: TableauBudget | null;
   bilan: Bilan | null;
-  logs: JournalLogs | null;
+  memoire: EtatMemoire | null;
   semaine: EtatSemaine | null;
   pilote: TableauPilote | null;
   systeme: EtatSysteme | null;
@@ -85,21 +85,15 @@ export default function ApercuPage({ slug, a, maintenant }: { slug: string; a: A
         </>
       );
     }
-    case "logs": {
-      const l = a.logs;
-      if (!l) return null;
-      const depuis = maintenant.getTime() - 24 * 3600 * 1000;
-      const recentes = l.entrees.filter((e) => Date.parse(e.date.replace(" ", "T")) >= depuis);
-      const erreurs = recentes.filter((e) => e.niveau === "ERROR" || e.niveau === "CRITICAL");
-      const avert = recentes.filter((e) => e.niveau === "WARNING").length;
+    case "memoire": {
+      const m = a.memoire;
+      if (!m) return null;
+      const retenus = [...m.faits, ...m.methodes].filter((x) => x.statut === "active").length;
+      const attente = m.faits.length + m.methodes.length - retenus + m.proposees.length;
       return (
         <>
-          <Chiffre
-            valeur={erreurs.length ? pluriel(erreurs.length, "erreur") : "Aucune erreur"}
-            detail={`${avert ? `${pluriel(avert, "avertissement")} · ` : ""}24 h`}
-            couleur={erreurs.length ? "var(--alerte)" : "var(--ok)"}
-          />
-          <span className="texte-doux line-clamp-2 text-xs">{erreurs.at(-1)?.message ?? "Rien à signaler : API, agenda et dictée tournent normalement."}</span>
+          <Chiffre valeur={`${retenus} retenu${retenus > 1 ? "s" : ""}`} detail={`${pluriel(m.reglages.length, "règle")} à ta main`} />
+          <span className="texte-doux text-xs">{attente ? `${attente} à valider` : "Rien à valider."}</span>
         </>
       );
     }

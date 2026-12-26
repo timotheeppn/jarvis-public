@@ -93,14 +93,17 @@ def test_objectif_en_retard_ou_depasse():
 def test_taches_du_jour_et_retard():
     base = {"hier": COMPLET, "seances": [seance("2026-12-09")]}
     taches = [
-        {"titre": "a", "statut": "todo", "date_echeance": "2026-12-10"},
-        {"titre": "b", "statut": "en_cours", "date_echeance": "2026-12-08"},
-        {"titre": "c", "statut": "fait", "date_echeance": "2026-12-10"},
+        {"titre": "a", "statut": "todo", "date_echeance": "2026-12-10", "important": 0},
+        {"titre": "b", "statut": "en_cours", "date_echeance": "2026-12-08", "important": 1},
+        {"titre": "c", "statut": "fait", "date_echeance": "2026-12-10", "important": 0},
     ]
     msg = c.messages({**base, "taches": taches}, MIDI)[0]
     assert (
         msg.niveau == "alerte" and msg.texte == "2 tâche(s) à faire aujourd'hui, dont 1 en retard."
     )
+    taches[1]["important"] = 0  # révision ou petite tâche ratée : pas d'alerte
+    msg = c.messages({**base, "taches": taches}, MIDI)[0]
+    assert msg.niveau == "info" and msg.texte == "1 tâche(s) à faire aujourd'hui."
 
 
 def test_pilote_date_limite_proche():
@@ -118,7 +121,14 @@ def test_ordre_alerte_avant_info_et_reponse():
         {
             "hier": None,
             "seances": [],
-            "taches": [{"titre": "a", "statut": "todo", "date_echeance": "2026-12-01"}],
+            "taches": [
+                {
+                    "titre": "a",
+                    "statut": "todo",
+                    "date_echeance": "2026-12-01",
+                    "important": 1,
+                }
+            ],
         },
         MIDI,
     )

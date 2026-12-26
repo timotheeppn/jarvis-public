@@ -1,4 +1,4 @@
-"""Routes /api/v1 : page Automatisations (routines, méthodes apprises, demandes d'évolution).
+"""Routes /api/v1 : page Automatisations (routines, demandes d'évolution).
 
 Conventions : voir `src/api/jarvis.py`. Chaque écriture renvoie l'état complet de la page."""
 
@@ -37,14 +37,6 @@ class ActiveIn(BaseModel):
     active: bool
 
 
-class MethodeMaj(BaseModel):
-    """`statut` : accepter ou refuser ; `quand` et `faire` (ensemble) : corriger le texte."""
-
-    statut: Literal["active", "refusee"] | None = None
-    quand: str | None = Field(default=None, max_length=2000)
-    faire: str | None = Field(default=None, max_length=2000)
-
-
 class DemandeMaj(BaseModel):
     faite: bool
 
@@ -57,7 +49,7 @@ def _faire(action: Callable | None = None) -> dict:
                 action(conn)
             return {
                 "routines": [routines.en_clair(r) for r in depot.liste(conn, routines.TABLE)],
-                **apprentissage.etat(conn),
+                "demandes": apprentissage.demandes(conn),
             }
     except (routines.RoutineIntrouvable, apprentissage.Introuvable) as exc:
         raise HTTPException(404, str(exc)) from exc
@@ -100,24 +92,6 @@ def essayer_routine(routine_id: int) -> dict:
 @router.delete("/routines/{routine_id}")
 def supprimer_routine(routine_id: int) -> dict:
     return _faire(lambda conn: routines.supprimer(conn, routine_id))
-
-
-@router.patch("/methodes/{methode_id}")
-def modifier_methode(methode_id: int, saisie: MethodeMaj) -> dict:
-    def modifier(conn) -> None:
-        if saisie.quand is not None or saisie.faire is not None:
-            apprentissage.corriger(conn, methode_id, saisie.quand or "", saisie.faire or "")
-        if saisie.statut == "active":
-            apprentissage.accepter(conn, methode_id)
-        elif saisie.statut == "refusee":
-            apprentissage.refuser(conn, methode_id)
-
-    return _faire(modifier)
-
-
-@router.delete("/methodes/{methode_id}")
-def oublier_methode(methode_id: int) -> dict:
-    return _faire(lambda conn: apprentissage.oublier(conn, "methodes", methode_id))
 
 
 @router.patch("/demandes/{demande_id}")

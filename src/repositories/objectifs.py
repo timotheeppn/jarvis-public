@@ -67,14 +67,22 @@ def inserer(
     return cur.lastrowid
 
 
+# Tâche `t` dont le retard mérite une alerte : devoir, examen ou priorité 1, jamais une séance de
+# révision (une séance ratée est redistribuée, et comptée dans les tendances).
+IMPORTANTE = (
+    "(t.genre IN ('devoir', 'examen') OR t.priorite = 1) "
+    "AND t.id NOT IN (SELECT tache_id FROM revisions_taches)"
+)
+
+
 def taches_libres(conn: sqlite3.Connection) -> list[dict]:
     """Tâches rattachées à aucun objectif, devoirs et examens compris (`genre`, `cours` = code de
-    l'UV) : à faire, puis faites depuis moins de 7 jours. Les plus proches échéances d'abord,
+    l'UV, `important` : IMPORTANTE) : à faire, puis faites depuis moins de 7 jours. Les plus proches échéances d'abord,
     les tâches sans date ensuite."""
     return [
-        dict(r)
+        {**dict(r), "important": bool(r["important"])}
         for r in conn.execute(
-            "SELECT t.*, c.code AS cours FROM taches t LEFT JOIN cours_ecole c ON c.id = t.cours_id "
+            f"SELECT t.*, c.code AS cours, {IMPORTANTE} AS important FROM taches t LEFT JOIN cours_ecole c ON c.id = t.cours_id "
             "WHERE t.objectif_id IS NULL AND (t.genre IS NULL OR t.genre IN ('devoir', 'examen')) "
             "AND (t.statut IN ('todo', 'en_cours') "
             "     OR (t.statut = 'fait' AND t.completed_at >= datetime('now', 'localtime', '-7 days'))) "

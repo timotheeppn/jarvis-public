@@ -187,12 +187,17 @@ def _objectifs(objectifs: list[dict], jour: dt.date) -> list[Message]:
 def _taches_du_jour(taches: list[dict], jour: dt.date) -> list[Message]:
     """Tâches avec échéance aujourd'hui ou avant, non faites (devoirs et examens compris).
 
-    Un seul message ; niveau « alerte » dès qu'une tâche est en retard.
+    Un seul message ; niveau « alerte » dès qu'une tâche importante est en retard (devoir, examen,
+    priorité 1). Le retard des autres (révisions, petites tâches) ne se signale pas ici.
     """
     a_faire = [
         t
         for t in taches
-        if t.get("date_echeance", "")[:10] <= jour.isoformat() and t["statut"] != "fait"
+        if t["statut"] != "fait"
+        and (
+            t["date_echeance"][:10] == jour.isoformat()
+            or (t["important"] and t["date_echeance"][:10] < jour.isoformat())
+        )
     ]
     if not a_faire:
         return []

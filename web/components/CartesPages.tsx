@@ -4,7 +4,7 @@ import { pagesMasquees } from "@/lib/api";
 import { PAGES } from "@/lib/pages";
 
 // Pages sans carte sur l'accueil
-const AUTRES = ["cours", "finances", "logs", "bilan", "revue", "pilote", "systeme", "personnalisation"];
+const AUTRES = ["cours", "finances", "memoire", "bilan", "revue", "pilote", "systeme", "personnalisation"];
 
 /**
  * Vue 2 de l'accueil Jarvis (DeuxVues), en plein écran : les pages sans carte sur l'accueil, en

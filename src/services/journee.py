@@ -1,13 +1,15 @@
 """Préparation automatique de la journée : séances de révision, puis plan du jour.
 
 Toutes les 10 minutes (et au démarrage de l'API) :
-- au changement de date, les séances de révision du jour deviennent des tâches (`revisions`) ;
-- à partir de 6 h, la journée est planifiée **une fois** si elle ne l'est pas encore : le
+- à partir de 6 h, le plan de révisions est recalculé d'après ce qui a été fait la veille, et les
+  séances du jour deviennent des tâches (`revisions`) ;
+- à partir de 6 h aussi, la journée est planifiée **une fois** si elle ne l'est pas encore : le
   planificateur place les tâches ouvertes entre les cours et les rendez-vous du Calendrier,
   comme le bouton « Planifier ma journée ». Un plan déjà fait ou retouché à la main (sessions
   prévues, retirées) n'est jamais refait ici ;
 - à chaque tour, si un rendez-vous ajouté depuis chevauche une session à venir, le plan du jour
   est refait (règle R-CONFLIT, `replanifier_si_conflit`) ;
+- la veille (`veille.py`) envoie les notifications du jour : rien noté, sommeil manquant, cibles ;
 - si quelque chose a changé, l'agenda est prévenu (`apres`) : les sessions partent aussitôt dans
   le Calendrier.
 
@@ -25,7 +27,7 @@ import threading
 from src.core.tz import now_local
 from src.database.connection import db_session
 from src.services import agenda as agenda_svc
-from src.services import emploi_du_temps, planificateur, revisions
+from src.services import emploi_du_temps, habitudes, planificateur, revisions, veille
 
 log = logging.getLogger(__name__)
 
@@ -109,9 +111,10 @@ def demarrer(apres=None, intervalle: float = 600) -> bool:
             jour = maintenant.date()
             change = False
             try:
-                if jour != revisions_faites:
+                if jour != revisions_faites and maintenant.hour >= HEURE_PLAN:
                     with db_session() as conn:
                         n = revisions.creer_taches_du_jour(conn, jour)
+                        habitudes.proposer(conn, jour)
                     revisions_faites = jour
                     if n:
                         log.info("Révisions : %d séance(s) créée(s) pour le %s", n, jour)
@@ -124,6 +127,12 @@ def demarrer(apres=None, intervalle: float = 600) -> bool:
                 change = replanifier_si_conflit(jour, maintenant) is not None or change
             except Exception:  # base occupée, agenda en panne… : on réessaie au tour suivant
                 log.exception("Préparation de la journée impossible")
+            try:
+                with db_session() as conn:
+                    if envoyes := veille.passer(conn, maintenant):
+                        log.info("Veille : %s", ", ".join(envoyes))
+            except Exception:
+                log.exception("Veille impossible")
             if change and apres:
                 apres()
             _arret.wait(intervalle)

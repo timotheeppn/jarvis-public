@@ -1,7 +1,7 @@
 """Planificateur : place les tâches ouvertes dans les créneaux libres d'une journée.
 
 Inspiré du « scheduler » de second-brain (jonathan-is-working) : on part des heures de travail
-(8 h – 22 h, sans les repas), on enlève les rendez-vous (agenda Radicale et table `rendez_vous`)
+(8 h – 22 h, sans les repas ; début réglable, règle R-MATIN), on enlève les rendez-vous (agenda Radicale et table `rendez_vous`)
 et les tâches déjà à heure fixe, puis on remplit les trous avec des sessions de travail, les
 tâches les plus urgentes d'abord :
 
@@ -16,6 +16,11 @@ règle R-TRAJET). Les examens ne sont pas placés (ce sont des rendez-vous, pas 
 
 Un rendez-vous ajouté après coup qui chevauche une session à venir fait refaire le plan (règle
 R-CONFLIT, `en_conflit`, vérifiée par src/services/journee.py et à la validation d'une note).
+
+Les moments de la journée les mieux tenus sont remplis d'abord (`habitudes.py`), et les heures et la
+durée des sessions suivent les règles que Tim a choisies (`regles.py`, REGLAGES).
+
+Une révision n'est jamais placée après le couvre-feu (20 h 30, réglable ; règle R-COUVRE-FEU).
 
 Refaire le plan remplace les sessions à venir du jour ; celles déjà commencées restent. Une
 session retirée par Tim empêche de replacer sa tâche ce jour-là. Les sessions vont dans l'agenda
@@ -33,9 +38,8 @@ from dataclasses import dataclass
 
 from src.cerveau import regles
 from src.cerveau.analyse import _DUREES
+from src.services import habitudes
 
-DEBUT_JOURNEE = dt.time(8, 0)
-FIN_JOURNEE = dt.time(22, 0)
 PAUSES = ((dt.time(12, 0), dt.time(13, 0)), (dt.time(19, 0), dt.time(20, 0)))
 BATTEMENT = 10  # minutes, entre deux sessions et autour d'un rendez-vous
 SESSION_MIN = 25
@@ -119,11 +123,16 @@ def libres(debut: int, fin: int, occupes: list[Intervalle]) -> list[Intervalle]:
 
 
 def placer(
-    taches: list[dict], trous: list[Intervalle], jour: dt.date, deja: dict[int, int] | None = None
+    taches: list[dict],
+    trous: list[Intervalle],
+    jour: dt.date,
+    deja: dict[int, int] | None = None,
+    session_max: int = SESSION_MAX,
 ) -> list[Session]:
     """Remplit les trous dans l'ordre avec les tâches triées par urgence : une session dure au plus
-    SESSION_MAX, et au moins SESSION_MIN (sauf s'il reste moins que ça de la tâche) ; une tâche
-    n'est coupée que si le reste fait encore SESSION_MIN, sinon elle attend un trou plus grand.
+    `session_max`, et au moins SESSION_MIN (sauf s'il reste moins que ça de la tâche). Une coupure
+    laisse toujours au moins SESSION_MIN : 1 h dans un trou de 50 min devient 35 min puis 25 min.
+    Une tâche avec `avant` (minute de la journée) n'est pas placée au-delà.
     `deja` : minutes déjà prévues par tâche (sessions gardées), retirées de ce qu'il reste à placer."""
     deja = deja or {}
     reste = {t["id"]: max(0, duree_tache(t) - deja.get(t["id"], 0)) for t in taches}
@@ -133,10 +142,11 @@ def placer(
         curseur = a
         for t in file:
             while reste[t["id"]] > 0:
-                voulu = min(reste[t["id"]], SESSION_MAX, b - curseur)
-                apres = reste[t["id"]] - voulu
-                # trop court, ou coupure qui laisserait un reliquat de moins de SESSION_MIN
-                if voulu < min(reste[t["id"]], SESSION_MIN) or 0 < apres < SESSION_MIN:
+                total = reste[t["id"]]
+                voulu = min(total, session_max, min(b, t.get("avant") or b) - curseur)
+                if 0 < total - voulu < SESSION_MIN:  # pas de reliquat trop court
+                    voulu = total - SESSION_MIN
+                if voulu < min(total, SESSION_MIN):
                     break
                 sessions.append(Session(t["id"], t["titre"], curseur, curseur + voulu))
                 reste[t["id"]] -= voulu
@@ -149,16 +159,18 @@ def placer(
 
 def taches_a_placer(conn: sqlite3.Connection, jour: dt.date) -> list[dict]:
     """Tâches ouvertes, sans heure fixe, commencées (ou sans début), hors examens et hors tâches
-    retirées du plan ce jour-là."""
+    retirées du plan ce jour-là. Une révision porte `avant`, la minute du couvre-feu."""
+    limite = _min(regles.reglage(conn, "couvre_feu"))
     lignes = conn.execute(
-        """SELECT id, titre, description, priorite, date_echeance FROM taches
+        """SELECT id, titre, description, priorite, date_echeance,
+                  id IN (SELECT tache_id FROM revisions_taches) AS revision FROM taches
            WHERE statut IN ('todo', 'en_cours') AND heure_debut IS NULL
              AND coalesce(genre, '') != 'examen'
              AND (date_debut IS NULL OR substr(date_debut, 1, 10) <= :jour)
              AND id NOT IN (SELECT tache_id FROM plan_creneaux WHERE date = :jour AND statut = 'retire')""",
         {"jour": jour.isoformat()},
     )
-    return [dict(r) for r in lignes]
+    return [{**dict(r), "avant": limite if r["revision"] else None} for r in lignes]
 
 
 def occupations(
@@ -234,26 +246,34 @@ def planifier(
     """Refait le plan du jour (`maintenant` : heure locale naïve) et le renvoie. Les sessions déjà
     commencées sont gardées ; les autres sont remplacées."""
     iso = jour.isoformat()
-    debut = _min(DEBUT_JOURNEE)
+    debut = _min(regles.reglage(conn, "debut_plan"))
+    passe = 0  # les sessions commencées avant cette minute restent
     if jour == maintenant.date():
-        debut = max(debut, -(-(maintenant.hour * 60 + maintenant.minute) // 15) * 15)
+        passe = -(-(maintenant.hour * 60 + maintenant.minute) // 15) * 15
+        debut = max(debut, passe)
     elif jour < maintenant.date():
         return plan(conn, jour)
     gardees: list[Intervalle] = []
     deja: dict[int, int] = {}  # une session gardée compte pour sa tâche : elle n'est pas replacée
     for r in conn.execute(
         "SELECT tache_id, debut, fin FROM plan_creneaux WHERE date = ? AND statut = 'prevu' AND debut < ?",
-        (iso, _hhmm(debut)),
+        (iso, _hhmm(passe)),
     ):
         a, b = _min(r["debut"]), _min(r["fin"])
         gardees.append((a, b))
         deja[r["tache_id"]] = deja.get(r["tache_id"], 0) + b - a
     conn.execute(
         "UPDATE plan_creneaux SET statut = 'efface' WHERE date = ? AND statut = 'prevu' AND debut >= ?",
-        (iso, _hhmm(debut)),
+        (iso, _hhmm(passe)),
     )
-    trous = libres(debut, _min(FIN_JOURNEE), [*occupations(conn, jour, evenements), *gardees])
-    for s in placer(taches_a_placer(conn, jour), trous, jour, deja):
+    trous = libres(
+        debut,
+        _min(regles.reglage(conn, "fin_plan")),
+        [*occupations(conn, jour, evenements), *gardees],
+    )
+    trous = habitudes.trier_trous(trous, habitudes.sessions_tenues(conn, jour))
+    session_max = int(regles.reglage(conn, "session_max"))
+    for s in placer(taches_a_placer(conn, jour), trous, jour, deja, session_max):
         conn.execute(
             "INSERT INTO plan_creneaux (tache_id, date, debut, fin, titre) VALUES (?, ?, ?, ?, ?)",
             (s.tache_id, iso, _hhmm(s.debut), _hhmm(s.fin), s.titre[:200]),

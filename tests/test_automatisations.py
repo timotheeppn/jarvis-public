@@ -296,13 +296,13 @@ def test_demande_d_evolution(conn):
     champs = {"titre": "Export PDF", "champ": "evolution", "valeur": "Exporter le bilan."}
     assert _dire(conn, "demande_evolution", **champs)[0].startswith("✓ Demande notée")
     assert _dire(conn, "demande_evolution", **champs) == []
-    d = apprentissage.etat(conn)["demandes"][0]
+    d = apprentissage.demandes(conn)[0]
     assert "Ajoute ceci à Jarvis : Export PDF" in d["texte"] and "Exporter le bilan." in d["texte"]
     apprentissage.cloturer(conn, d["id"], True)
     assert _dire(conn, "demande_evolution", **champs)[0].startswith("✓")  # revient : rouverte
-    assert [x["faite"] for x in apprentissage.etat(conn)["demandes"]] == [False]
+    assert [x["faite"] for x in apprentissage.demandes(conn)] == [False]
     _dire(conn, "demande_evolution", titre="Bug", champ="correctif", valeur="Rien ne s'affiche.")
-    assert "un test qui échoue" in apprentissage.etat(conn)["demandes"][0]["texte"]
+    assert "un test qui échoue" in apprentissage.demandes(conn)[0]["texte"]
 
 
 # ─── Relecture du soir ───────────────────────────────────────────────────────
@@ -334,7 +334,7 @@ def test_relecture_des_discussions(db, monkeypatch, tmp_path):
 
 def test_api(client):
     base = "/api/v1/automatisations"
-    assert client.get(base, headers=H).json() == {"routines": [], "methodes": [], "demandes": []}
+    assert client.get(base, headers=H).json() == {"routines": [], "demandes": []}
     saisie = {"nom": "Sport", "heure": "18:00", "jours": "tous", "etapes": [RAPPEL]}
     r = client.post(f"{base}/routines", json=saisie, headers=H).json()["routines"][0]
     assert r["quand"] == "chaque jour à 18:00" and r["active"]
@@ -352,7 +352,7 @@ def test_api(client):
         brut = {"titre": "T", "quand": "Q", "faire": "F"}
         m = apprentissage.proposer(conn, brut, MERCREDI.date())
         d = apprentissage.demander(conn, "D", "correctif", "B", MERCREDI.date())
-    url = f"{base}/methodes/{m['id']}"
+    url = f"/api/v1/memoire/methodes/{m['id']}"
     corps = {"quand": "Q2", "faire": "F2", "statut": "active"}
     lue = client.patch(url, json=corps, headers=H).json()["methodes"][0]
     assert (lue["quand"], lue["faire"], lue["statut"]) == ("Q2", "F2", "active")
@@ -361,6 +361,40 @@ def test_api(client):
     url = f"{base}/demandes/{d['id']}"
     assert client.patch(url, json={"faite": True}, headers=H).json()["demandes"][0]["faite"]
     assert client.delete(url, headers=H).json()["demandes"] == []
+
+
+def test_faits_proposes_dits_corriges_et_oublies(conn, client):
+    jour = MERCREDI.date()
+    f = apprentissage.proposer_fait(conn, "Il préfère les réponses courtes.", jour)
+    assert apprentissage.proposer_fait(conn, "il prefere les reponses courtes.", jour) is None
+    assert apprentissage.faits_pour_claude(conn) == ""  # rien sans accord
+    assert f"#{f['id']}" in "\n".join(apprentissage.faits_a_valider(conn))
+    action = {"type": "gerer_fait", "id": f["id"], "valeur": "accepter"}
+    executer = lambda a: discussion.executer(conn, [a], jour, MERCREDI, lambda d: [])  # noqa: E731
+    assert executer(action) == ["✓ Fait retenu : Il préfère les réponses courtes."]
+    assert "<faits>" in question.message(conn, "bonjour", jour, [])
+    executer({**action, "valeur": "refuser"})
+    assert (
+        "Je retiens"
+        in executer({"type": "noter_fait", "titre": "Il préfère les réponses courtes."})[0]
+    )
+    conn.commit()
+
+    base = "/api/v1/memoire"
+    url = f"{base}/faits/{f['id']}"
+    etat = client.patch(
+        url, json={"texte": "Il préfère les réponses détaillées."}, headers=H
+    ).json()
+    assert etat["faits"] == [
+        {"id": f["id"], "texte": "Il préfère les réponses détaillées.", "statut": "active"}
+    ]
+    assert client.post(f"{base}/faits", json={"texte": " "}, headers=H).status_code == 422
+    assert client.delete(url, headers=H).json()["faits"] == []
+    assert client.delete(url, headers=H).status_code == 404
+    etat = client.put(f"{base}/reglages/debut_plan", json={"valeur": "12:00"}, headers=H).json()
+    assert etat["reglages"][0]["valeur"] == "12:00"
+    r = client.put(f"{base}/reglages/debut_plan", json={"valeur": "23:00"}, headers=H)
+    assert r.status_code == 422
 
 
 def test_api_discussion_propose_une_methode(client, monkeypatch):

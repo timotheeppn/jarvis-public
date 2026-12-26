@@ -1,0 +1,223 @@
+"""Plan de révisions adapté à ce qui est vraiment fait (plan_revisions.py, revisions.py)."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+
+from src.cerveau import discussion, regles
+from src.repositories import objectifs as repo
+from src.services import plan_revisions as calcul
+from src.services import planificateur as pl
+from src.services import revisions
+
+# 4 jours : MA10 a le plus d'heures ; repos le 9 ; 15 min d'anglais chaque jour ; une démarche unique
+E = lambda i, uv, titre, h: {"id": i, "uv": uv, "titre": titre, "heures": h}  # noqa: E731
+PLAN = {
+    "nom": "Révisions",
+    "jours": [
+        {
+            "date": "2026-03-07",
+            "taches": [
+                E("a", "MA10", "Fiche", 1),
+                E("mail", "MA10", "Demander le corrigé", 0.25),
+                E("en7", "LA10", "15 min d'anglais", 0.25),
+            ],
+        },
+        {
+            "date": "2026-03-08",
+            "taches": [E("b", "PH10", "Fiche", 1), E("en8", "LA10", "15 min d'anglais", 0.25)],
+        },
+        {"date": "2026-03-09", "taches": []},
+        {
+            "date": "2026-03-10",
+            "taches": [
+                E("c", "MA10", "Annale", 2),
+                E("d", "PH10", "Annale", 1),
+                E("en10", "LA10", "15 min d'anglais", 0.25),
+            ],
+        },
+    ],
+}
+PLANS = {"p": PLAN}
+J7, J8, J9, J10 = (dt.date(2026, 3, j) for j in (7, 8, 9, 10))
+
+
+def _titres(conn, jour, statut="todo"):
+    return [
+        r[0]
+        for r in conn.execute(
+            "SELECT titre FROM taches WHERE date_echeance = ? AND statut = ? ORDER BY id",
+            (jour.isoformat(), statut),
+        )
+    ]
+
+
+def _cocher(conn, element):
+    tid = conn.execute(
+        "SELECT tache_id FROM revisions_taches WHERE element = ?", (element,)
+    ).fetchone()[0]
+    repo.maj_statut_tache(conn, tid, True)
+
+
+def _faits(conn, jour):
+    return revisions.bilan(conn, "p", PLAN, jour).faits
+
+
+# ─── Calcul pur ───────────────────────────────────────────────────────────────
+
+
+def test_a_jour_le_plan_est_suivi_tel_quel():
+    p = calcul.projeter(PLAN, {"MA10": 60}, J8)
+    assert p.a_jour and p.laisse == {}
+    assert [e["id"] for e in p.jours["2026-03-08"]] == ["b", "en8"]
+    assert [e["id"] for e in p.jours["2026-03-10"]] == ["c", "d", "en10"]
+
+
+def test_en_retard_les_creneaux_restants_sont_redistribues():
+    p = calcul.projeter(PLAN, {}, J8)
+    assert not p.a_jour
+    # Même nombre de créneaux qu'au départ, repos gardé, anglais inchangé
+    assert sorted(p.jours) == ["2026-03-08", "2026-03-10"]
+    # UV la plus chargée d'abord, par sa première étape ; puis la moins avancée
+    assert [(e["uv"], e["titre"], e["heures"]) for e in p.jours["2026-03-08"]] == [
+        ("MA10", "Fiche", 1),
+        ("LA10", "15 min d'anglais", 0.25),
+    ]
+    assert [(e["uv"], e["titre"]) for e in p.jours["2026-03-10"]] == [
+        ("MA10", "Annale"),
+        ("PH10", "Fiche"),
+        ("LA10", "15 min d'anglais"),
+    ]
+    assert p.laisse == {"PH10": 60}
+
+
+def test_une_uv_couverte_laisse_sa_place():
+    p = calcul.projeter(PLAN, {"MA10": 180, "PH10": 0}, J10)
+    assert [e["uv"] for e in p.jours["2026-03-10"]] == ["PH10", "LA10"]
+    assert p.laisse == {}
+
+
+# ─── En base ──────────────────────────────────────────────────────────────────
+
+
+def test_seances_ratees_retirees_et_plan_recalcule_chaque_matin(conn):
+    assert revisions.creer_taches_du_jour(conn, J7, PLANS) == 3
+    # Rien de coché : le lendemain, la séance et l'anglais disparaissent, la démarche unique reste
+    assert revisions.creer_taches_du_jour(conn, J8, PLANS) == 2
+    assert _titres(conn, J7) == ["MA10 · Demander le corrigé (15 min)"]
+    assert _titres(conn, J8) == ["MA10 · Fiche (1 h)", "LA10 · 15 min d'anglais"]
+    assert revisions.creer_taches_du_jour(conn, J8, PLANS) == 0
+    _cocher(conn, "2026-03-08+0")
+    assert _faits(conn, J8) == {"MA10": 60}
+    assert revisions.creer_taches_du_jour(conn, J9, PLANS) == 0  # jour de repos
+    revisions.creer_taches_du_jour(conn, J10, PLANS)
+    assert _titres(conn, J10)[0] == "MA10 · Annale (2 h)"
+
+
+def test_seance_repoussee_par_tim_reste(conn):
+    revisions.creer_taches_du_jour(conn, J7, PLANS)
+    tid = conn.execute("SELECT tache_id FROM revisions_taches WHERE element = 'a'").fetchone()[0]
+    repo.maj_echeance_tache(conn, tid, "2026-03-09")
+    revisions.creer_taches_du_jour(conn, J8, PLANS)
+    assert repo.tache(conn, tid)["statut"] == "todo"
+
+
+def test_temps_declare_compte_une_seule_fois_avec_les_seances_cochees(conn):
+    revisions.creer_taches_du_jour(conn, J7, PLANS)
+    assert revisions.noter(conn, "ma10", J7, 90, J7, PLANS)
+    assert _titres(conn, J7, "fait") == ["MA10 · Fiche (1 h)"]  # la séance du jour est cochée
+    assert _faits(conn, J7) == {"MA10": 90}
+    assert not revisions.noter(conn, "MA10", J7, 90, J7, PLANS)  # déjà noté
+    assert revisions.noter(conn, "MA10", J7, 0, J7, PLANS)  # effacé : reste la séance cochée
+    assert _faits(conn, J7) == {"MA10": 60}
+
+
+@pytest.mark.parametrize(
+    ("uv", "jour", "minutes"),
+    [("ZZ99", J7, 60), ("MA10", J8, 60), ("MA10", dt.date(2026, 3, 1), 60), ("MA10", J7, 900)],
+)
+def test_declaration_refusee(conn, uv, jour, minutes):
+    with pytest.raises(revisions.RevisionInvalide):
+        revisions.noter(conn, uv, jour, minutes, J7, PLANS)
+
+
+def _chrono(conn, jour, minutes, domaine="ecole"):
+    conn.execute(
+        "INSERT INTO focus_sessions (date_session, heure_debut, duree_min, domaine, source) "
+        "VALUES (?, '10:00', ?, ?, 'manual')",
+        (jour.isoformat(), minutes, domaine),
+    )
+
+
+def test_chrono_et_journal_servent_de_signe(conn):
+    _chrono(conn, J7, 80)
+    _chrono(conn, J8, 50)
+    _chrono(conn, J9, 60, "projet-perso")
+    conn.execute(
+        "INSERT INTO journal_quotidien (date_entry, travail_redige) VALUES (?, 'Avancé MA10 et ph10')",
+        (J7.isoformat(),),
+    )
+    b = revisions.bilan(conn, "p", PLAN, J9)
+    assert b.faits == {"MA10": 40, "PH10": 40}  # partagé entre les UV citées
+    assert b.a_preciser == [{"date": "2026-03-08", "minutes": 50}]  # laquelle ?
+    revisions.noter(conn, "PH10", J8, 50, J9, PLANS)
+    b = revisions.bilan(conn, "p", PLAN, J9)
+    assert (b.faits, b.a_preciser) == ({"MA10": 40, "PH10": 90}, [])
+
+
+def test_resume_et_etat_pour_claude(conn, monkeypatch):
+    monkeypatch.setattr(revisions, "plans", lambda: PLANS)
+    revisions.creer_taches_du_jour(conn, J7)
+    revisions.creer_taches_du_jour(conn, J8)
+    (r,) = revisions.resume(conn, J8)
+    assert not r["a_jour"]
+    assert [s["titre"] for s in r["aujourdhui"]] == [
+        "MA10 · Fiche (1 h)",
+        "LA10 · 15 min d'anglais",
+    ]
+    assert [j["date"] for j in r["prochains"]] == ["2026-03-10"]
+    assert r["laisse"] == [{"uv": "PH10", "minutes": 60}]
+    texte = "\n".join(revisions.pour_claude(conn, J8))
+    assert "en retard" in texte and "MA10 0 min / 3 h" in texte and "Ne rentre plus" in texte
+    assert revisions.pour_claude(conn, dt.date(2026, 4, 1)) == []  # plan fini
+
+
+def test_noter_une_revision_depuis_la_discussion(conn, monkeypatch):
+    monkeypatch.setattr(revisions, "plans", lambda: PLANS)
+    midi = dt.datetime(2026, 3, 8, 12, 0)
+
+    def dire(titre, valeur, date="2026-03-07"):
+        a = {"type": "noter_revision", "titre": titre, "valeur": valeur, "date": date}
+        return discussion.executer(conn, [a], J8, midi, lambda d: [])
+
+    assert dire("MA10", "1h30") == ["✓ Révision notée : MA10, samedi 7 mars, 1 h 30."]
+    assert dire("MA10", "1h30") == []
+    assert dire("ZZ99", "1h")[0].startswith("✗ Révision « ZZ99 » : UV inconnue")
+    assert dire("MA10", "")[0].startswith("✗ Révision « MA10 » : durée manquante")
+    assert dire("MA10", "0") == ["✓ Révision effacée : MA10, samedi 7 mars."]
+
+
+# ─── Couvre-feu ───────────────────────────────────────────────────────────────
+
+
+def test_aucune_revision_apres_le_couvre_feu(conn):
+    revisions.creer_taches_du_jour(conn, J7, PLANS)
+    repo.inserer_tache(conn, None, "Projet ~1h", 3, None)
+    occupe = [{"debut": "2026-03-07T08:00", "fin": "2026-03-07T18:00", "titre": "Travail"}]
+
+    def plan():
+        return [
+            (s["debut"], s["fin"], s["titre"])
+            for s in pl.planifier(conn, J7, dt.datetime(2026, 3, 7, 7, 0), occupe)
+        ]
+
+    sessions = plan()
+    # 50 min avant le repas : 1 h devient 35 min + 25 min, la suite avant 20 h 30
+    assert sessions[0] == ("18:10", "18:45", "MA10 · Fiche (1 h)")
+    assert ("20:00", "20:25", "MA10 · Fiche (1 h)") in sessions
+    assert all(f <= "20:30" for _, f, t in sessions if "·" in t)
+    assert any(f > "20:30" for _, f, t in sessions if t.startswith("Projet"))
+    regles.regler(conn, "couvre_feu", "19h")
+    assert all(f <= "19:00" for _, f, t in plan() if "·" in t)

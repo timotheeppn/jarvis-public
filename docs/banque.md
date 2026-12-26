@@ -68,7 +68,8 @@ juillet 2025.
   *Grosses opérations du mois* → *Écarter* ce qui n'est ni une dépense ni un revenu.
 - **Livrets** : la DSP2 n'oblige les banques à partager que les comptes de paiement. Beaucoup
   présentent le livret sans le rendre lisible (le journal note « compte … ignoré ») : son solde se
-  saisit dans la section *Livrets* de la page Finances.
+  saisit dans la section *Livrets* de la page Finances, ou se dit à Jarvis dans la discussion
+  (« j'ai viré 150 € vers mon Livret A »), ce qui relance aussi une relève des comptes reliés.
 - **Renouveler** : l'accord donné à la banque dure 180 jours au plus (moins si la banque l'impose ;
   la date s'affiche). À l'échéance, la relève signale une erreur : relie de nouveau la banque, les
   comptes et l'historique sont gardés.

@@ -4,6 +4,36 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Cha
 
 ## Non publié
 
+### Ajouté (discussion, finances)
+- **Virements vers un livret, dits à Jarvis** : « j'ai viré 150 € vers mon Livret A » met à jour son solde et le plan d'épargne, « j'ai 2 500 € sur mon LDDS » le fixe. Jarvis relit ensuite tes comptes à la banque ; « actualise mes comptes » le fait aussi.
+
+### Ajouté (notifications)
+- **Jarvis te relance** dans les notifications de l'iPhone (Scriptable) : rien noté depuis 3 jours, sommeil pas saisi, heures de concentration, séances de sport ou sessions Pilotest qui manquent pour tenir ta semaine. Peu de messages : un genre revient au plus tous les 2 ou 3 jours. Ce qui est importé tout seul ne compte pas comme une saisie.
+- Le rappel de 21 h 45 devient « Rien noté depuis 2 jours : raconte-moi en une phrase » quand Jarvis reste vide.
+
+### Ajouté (ce que Jarvis sait)
+- **Page « Ce que Jarvis sait »** : ce qu'il a retenu sur toi, tes règles (heures, durées, délais) à changer d'un geste, ses méthodes et tes documents. Tout se corrige et s'efface.
+- **« Retiens que… »** dans la discussion ajoute un fait. Le soir, Jarvis peut en proposer d'après tes discussions ; rien n'est utilisé sans ton accord. Migration 052.
+- **Logs dans Système**, en onglet. Les méthodes apprises quittent Automatisations.
+
+### Ajouté (tendances et habitudes)
+- **Tes cibles et tes tendances** dans le Bilan : la semaine face à ton mode P.A.C.E., ce qui baisse ou monte sur les 4 dernières semaines, et une seule chose à corriger d'abord. La même analyse arrive en notification le dimanche à 17 h. Tout est compté, sans IA.
+- **Le plan apprend de tes habitudes** : il remplit d'abord les moments de la journée où tu tiens le plus tes sessions.
+- **Règles proposées** : quand une habitude est nette (« Le matin, tu tiens 2 sessions sur 10 »), Jarvis propose une règle. Elle ne s'applique que si tu l'acceptes, dans le Bilan ou la discussion ; refusée, elle ne revient pas. Migration 051.
+- **Alertes de retard seulement pour ce qui compte** : devoir, examen ou priorité 1. Les séances de révision ratées ne gonflent plus « à rendre » ni « En retard » : elles ressortent dans les tendances du Bilan et l'analyse du dimanche. Les petites tâches passées attendent, repliées, dans « Pas faites ».
+- Autres règles au choix dans la discussion : fin du plan, durée des sessions, délais des relances.
+
+### Changé (révisions)
+- **Le plan de révisions suit ce que tu fais vraiment** : une séance ratée ne s'empile plus. Chaque matin, les créneaux restants vont d'abord aux UV en danger (peu avancées, beaucoup d'heures prévues), sans ajouter d'heures ni toucher aux jours de repos. La page École montre la suite et ce qui ne rentre plus.
+- **Dis ce que tu as révisé** : « j'ai fait 1 h de MA10 hier » dans la discussion, ou dans la page École. Le chrono École et le journal comptent aussi. Migration 050.
+- **Heures du plan au choix** : aucune révision après 20 h 30, aucune session avant 8 h. « Rien avant midi » dans la discussion change la règle.
+- Une tâche trop longue pour un trou du plan est coupée au lieu d'être oubliée.
+
+### Changé (notifications iPhone)
+- **Liste Scriptable refaite** aux couleurs de Jarvis, en clair et en sombre : le titre dit la chose à faire, plus rien ne se chevauche, un rond marque comme lu et « Tout marquer lu » vide la liste.
+- **GitHub ne noie plus le reste** : un groupe par dépôt dans la liste, un compteur dans le widget, une seule notification iOS par passage. Les messages de Jarvis passent en premier.
+- Jarvis injoignable : un message clair et « Réessayer », au lieu d'une erreur Scriptable. À recoller dans Scriptable (`docs/mails.md`).
+
 ## 1.1.0 — 26 décembre 2026
 
 Jarvis **s'adapte à toi** : tes propres suivis, des routines qui se lancent seules et des méthodes qu'il retient avec ton accord. La **pause du chrono est commune** au PC, à l'iPhone et à l'iPad, la **météo** et les données de l'**app Santé** arrivent, et Jarvis s'ouvre en **blanc et bleu lavande** avec un nouveau logo.

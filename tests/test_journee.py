@@ -153,8 +153,8 @@ def _lancer_boucle(monkeypatch, heures, *, revisions_en_panne=False):
 def test_boucle_une_fois_par_jour_et_reprend_au_changement_de_date(db, monkeypatch):
     j1, j2 = dt.date(2026, 12, 10), dt.date(2026, 12, 11)
     heures = [
-        dt.datetime(2026, 12, 10, 5, 0),  # trop tôt : révisions oui, plan non
-        dt.datetime(2026, 12, 10, 6, 0),  # plan du jour
+        dt.datetime(2026, 12, 10, 5, 0),  # trop tôt : ni révisions ni plan
+        dt.datetime(2026, 12, 10, 6, 0),  # révisions et plan du jour
         dt.datetime(2026, 12, 10, 6, 10),  # déjà fait : rien de nouveau
         dt.datetime(2026, 12, 11, 7, 0),  # nouveau jour : tout recommence
     ]
@@ -163,7 +163,7 @@ def test_boucle_une_fois_par_jour_et_reprend_au_changement_de_date(db, monkeypat
     assert [m.date() for m in appels["plan"]] == [j1, j2]
     assert appels["plan"][0].hour == 6
     assert appels["conflit"][:4] == [j1, j1, j1, j2]  # R-CONFLIT vérifié à chaque tour
-    assert appels["apres"] == 3  # l'agenda est prévenu quand quelque chose change
+    assert appels["apres"] == 2  # l'agenda est prévenu quand quelque chose change
 
 
 def test_boucle_reessaie_au_tour_suivant_apres_une_erreur(db, monkeypatch):

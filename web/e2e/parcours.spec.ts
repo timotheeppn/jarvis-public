@@ -121,11 +121,7 @@ test("système : base en bonne santé et sauvegarde à la demande", async ({
     page.getByRole("heading", { level: 1, name: "Système" }),
   ).toBeVisible();
   await expect(page.getByText("En bonne santé")).toBeVisible();
-  // Règles de Jarvis (système expert de l'analyse et du plan), toujours là après une sauvegarde
-  const regles = page.getByRole("list", { name: "Règles de Jarvis" });
-  await expect(regles).toContainText("Un créneau à heure fixe est un rendez-vous");
   await page.getByRole("button", { name: "Sauvegarder maintenant" }).click();
-  await expect(regles.getByRole("listitem")).toHaveCount(7);
   await expect(
     page
       .getByRole("status")
@@ -990,9 +986,9 @@ test("bouton Menu : les grandes cartes reviennent sur les cartes, les autres pag
   const vues = page.locator(".deux-vues");
   await expect(vues).toHaveAttribute("data-vue", "2");
   const cartes = page.getByRole("navigation", { name: "Autres pages" });
-  // Aperçus : un chiffre clé dans les cartes (Système et Logs ont toujours des données)
+  // Aperçus : un chiffre clé dans les cartes (Système et Ce que Jarvis sait ont toujours des données)
   await expect(cartes.getByRole("link", { name: /Système/ })).toContainText(/bonne santé|À vérifier/);
-  await expect(cartes.getByRole("link", { name: /Logs/ })).toContainText(/erreur/i);
+  await expect(cartes.getByRole("link", { name: /Ce que Jarvis sait/ })).toContainText(/règles à ta main/);
   await cartes.getByRole("link", { name: /Finances/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Finances et projets" })).toBeVisible();
   // Ouverte depuis le bas : le retour pointe vers le haut

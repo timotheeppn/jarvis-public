@@ -2,11 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { expect, preparerApprentissage, test } from "./outils";
 
-/** Page Automatisations : une routine de bout en bout, une méthode acceptée, une demande copiée. */
-test("automatisations : routine, méthode apprise et demande", async ({ page }, info) => {
+/** Page Automatisations : une routine de bout en bout, une demande copiée. */
+test("automatisations : routine et demande", async ({ page }, info) => {
   const suffixe = info.project.name; // la base est partagée entre les appareils
-  const [routine, methode, demande] = [`Bouger ${suffixe}`, `Durée ${suffixe}`, `Export ${suffixe}`];
-  preparerApprentissage(methode, demande);
+  const [routine, demande] = [`Bouger ${suffixe}`, `Export ${suffixe}`];
+  preparerApprentissage(`Durée ${suffixe}`, demande);
   await page.goto("/automatisations");
 
   // Routine : créée, essayée, mise en pause, supprimée.
@@ -25,17 +25,6 @@ test("automatisations : routine, méthode apprise et demande", async ({ page }, 
   await carte.getByRole("button", { name: `Mettre en pause ${routine}` }).click();
   await expect(carte).toContainText("(en pause)");
 
-  // Méthode : corrigée puis retenue.
-  const methodes = page.getByRole("region", { name: "Méthodes apprises" });
-  const m = methodes.getByRole("listitem").filter({ hasText: methode });
-  await expect(m).toContainText("(à valider)");
-  await m.getByRole("button", { name: `Corriger ${methode}` }).click();
-  await m.getByLabel("Ce que Jarvis doit faire").fill("Compte 50 minutes.");
-  await m.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(m).toContainText("Compte 50 minutes.");
-  await m.getByRole("button", { name: `Retenir ${methode}` }).click();
-  await expect(m).not.toContainText("(à valider)");
-
   // Demande : texte prêt pour Claude Code, puis faite.
   const demandes = page.getByRole("region", { name: "Demandes pour Claude Code" });
   const d = demandes.getByRole("listitem").filter({ hasText: demande });
@@ -50,7 +39,7 @@ test("automatisations : routine, méthode apprise et demande", async ({ page }, 
 
   await d.getByRole("button", { name: `Marquer faite ${demande}` }).click();
   await expect(d).toContainText("faite");
-  for (const [zone, nom] of [[carte, routine], [m, methode], [d, demande]] as const) {
+  for (const [zone, nom] of [[carte, routine], [d, demande]] as const) {
     await zone.getByRole("button", { name: `Supprimer ${nom}` }).click();
     await zone.getByRole("button", { name: `Confirmer : supprimer ${nom}` }).click();
     await expect(zone).toHaveCount(0);

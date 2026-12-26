@@ -159,3 +159,13 @@ def supprimer_travail(travail_id: int) -> bool:
             ).rowcount
             > 0
         )
+
+
+def noter_revision(uv: str, date: str, minutes: int, aujourdhui: dt.date) -> None:
+    """Temps révisé un jour pour une UV du plan de révisions (total du jour)."""
+    jour = dt.date.fromisoformat(_date(date, "Date"))
+    with db_session() as conn:
+        try:
+            revisions.noter(conn, uv, jour, minutes, aujourdhui)
+        except revisions.RevisionInvalide as exc:
+            raise EcoleInvalide(str(exc)) from exc

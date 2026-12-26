@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import app
-from src.cerveau import analyse, ia, regles, service
+from src.cerveau import analyse, discussion, ia, regles, service
 from src.database.connection import db_session
 from src.services import journee
 from src.services import planificateur as pl
@@ -227,3 +227,30 @@ def test_valider_le_rendez_vous_de_la_note_refait_le_plan(journee_planifiee, mon
     )
     assert r.status_code == 200
     assert all(fin <= "07:50" or debut >= "11:10" for debut, fin, _ in _plan())
+
+
+# ─── Règles que Tim change ────────────────────────────────────────────────────
+
+
+def test_regler_une_heure_puis_revenir_au_defaut(conn):
+    assert regles.regler(conn, "debut_plan", "12h") == ("12:00", True)
+    assert regles.regler(conn, "debut_plan", "12:00") == ("12:00", False)
+    assert regles.reglage(conn, "debut_plan") == "12:00"
+    assert regles.regler(conn, "debut_plan", "") == ("08:00", True)
+    for cle, valeur in (("debut_plan", "bientôt"), ("debut_plan", "25:00"), ("inconnue", "1")):
+        with pytest.raises(regles.ReglageInvalide):
+            regles.regler(conn, cle, valeur)
+
+
+def test_changer_une_regle_depuis_la_discussion(conn):
+    midi = dt.datetime(2026, 3, 8, 12, 0)
+
+    def dire(cle, valeur):
+        a = {"type": "changer_regle", "titre": cle, "valeur": valeur}
+        return discussion.executer(conn, [a], midi.date(), midi, lambda d: [])
+
+    assert dire("debut_plan", "12:00") == [
+        "✓ Règle changée : pas de session de travail avant 12:00."
+    ]
+    assert dire("debut_plan", "12:00") == []
+    assert dire("debut_plan", "tard")[0].startswith("✗ Règle : Heure attendue")

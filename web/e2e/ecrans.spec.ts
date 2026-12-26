@@ -200,7 +200,7 @@ test("accueil en tableau de bord : cibles, champs et largeur", async ({ page, co
       ["cibles tactiles sous 44 × 44 px", await cibles(page)],
     ] as [string, Defaut[]][]) {
       // La vue du bas (inerte et hors écran) n'est pas comptée
-      const visibles = defauts.filter((d) => !/Finances|Logs|Bilan|Revue|Pilote|Système|Personnalisation/.test(d.quoi));
+      const visibles = defauts.filter((d) => !/Finances|Ce que Jarvis sait|Bilan|Revue|Pilote|Système|Personnalisation/.test(d.quoi));
       if (TACTILE_BLOQUANT) expect.soft(visibles, titre).toEqual([]);
     }
   }

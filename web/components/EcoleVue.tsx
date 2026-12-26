@@ -20,9 +20,24 @@ function echeance(t: TravailEcole) {
   return { texte: `${dateCourte(t.date_echeance)} · dans ${j} j`, couleur: undefined };
 }
 
-/** Plan de révisions : lien vers le plan complet, avancement et séances du jour (à cocher dans les tâches). */
-function Revisions({ p }: { p: PlanRevisions }) {
-  const pct = p.total ? Math.round((p.faites / p.total) * 100) : 0;
+const aujourdhuiLocal = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ, heure locale
+const enHeures = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
+
+/** Plan de révisions : temps fait par UV, séances du jour et suite recalculée ; on peut dire ce qu'on a révisé. */
+function Revisions({ p, agir }: { p: PlanRevisions; agir: Agir }) {
+  const [saisie, setSaisie] = useState({ uv: p.uvs[0]?.uv ?? "", date: "", duree: "60" });
+  const [note, setNote] = useState("");
+  const total = p.uvs.reduce((s, u) => s + u.prevues_min, 0);
+  const faites = p.uvs.reduce((s, u) => s + Math.min(u.faites_min, u.prevues_min), 0);
+  const pct = total ? Math.round((faites / total) * 100) : 0;
+
+  async function noter(e: React.FormEvent) {
+    e.preventDefault();
+    setNote("");
+    const date = saisie.date || aujourdhuiLocal();
+    if (await agir("ecole/revisions", "POST", { uv: saisie.uv, date, minutes: Number(saisie.duree) })) setNote(`Noté : ${saisie.uv}, ${dateCourte(date)}, ${enHeures(Number(saisie.duree))}.`);
+  }
+
   return (
     <section aria-labelledby={`plan-${p.plan}`} className="verre bloc flex flex-col gap-3 p-5">
       <div className="flex items-start justify-between gap-3">
@@ -34,19 +49,26 @@ function Revisions({ p }: { p: PlanRevisions }) {
         </div>
         {p.source && (
           <a href={p.source} target="_blank" rel="noopener noreferrer" className="bouton compact flex shrink-0 items-center gap-1.5 !px-3 text-sm pointer-coarse:min-h-11">
-            Ouvrir le plan <ExternalLink aria-hidden size={14} />
+            Plan d&apos;origine <ExternalLink aria-hidden size={14} />
           </a>
         )}
       </div>
       <div>
-        <div className="h-2 overflow-hidden rounded-full bg-[var(--verre-fort)]" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.faites} aria-label="Séances faites">
+        <div className="h-2 overflow-hidden rounded-full bg-[var(--verre-fort)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Révisions faites">
           <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
         </div>
         <p className="texte-doux mt-1 text-xs">
-          {p.faites} séance{p.faites > 1 ? "s" : ""} faite{p.faites > 1 ? "s" : ""} sur {p.total}
+          {enHeures(faites)} faites sur {enHeures(total)}
           {p.fin ? ` · jusqu'au ${dateCourte(p.fin)}` : ""}
         </p>
       </div>
+      {!p.a_jour && <p className="text-sm">Tu as pris du retard : Jarvis redistribue les créneaux restants chaque matin, les UV en danger d&apos;abord.</p>}
+      {p.a_preciser.length > 0 && (
+        <p className="text-sm" style={{ color: "var(--attention)" }}>
+          Quelle UV as-tu travaillée {p.a_preciser.map((q) => `${dateCourte(q.date)} (${enHeures(q.minutes)} de chrono École)`).join(", ")} ? Note-le ci-dessous.
+        </p>
+      )}
+      <h3 className="text-sm font-bold">Aujourd&apos;hui</h3>
       {p.aujourdhui.length > 0 ? (
         <ul className="flex flex-col gap-1" aria-label="Séances du jour">
           {p.aujourdhui.map((s) => (
@@ -60,6 +82,59 @@ function Revisions({ p }: { p: PlanRevisions }) {
         <p className="texte-doux text-sm">Pas de séance prévue aujourd&apos;hui.</p>
       )}
       <p className="texte-doux text-xs">Les séances du jour sont aussi des tâches : coche-les dans Jarvis ou dans Rappels.</p>
+      <form onSubmit={noter} className="grid grid-cols-2 gap-2" aria-label="Noter une révision">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+          J&apos;ai révisé
+          <select className="champ" value={saisie.uv} onChange={(e) => setSaisie({ ...saisie, uv: e.target.value })}>
+            {p.uvs.map((u) => (
+              <option key={u.uv}>{u.uv}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+          Temps du jour
+          <select className="champ" value={saisie.duree} onChange={(e) => setSaisie({ ...saisie, duree: e.target.value })}>
+            {[30, 45, 60, 90, 120, 150, 180, 240, 300, 360].map((m) => (
+              <option key={m} value={m}>
+                {enHeures(m)}
+              </option>
+            ))}
+            <option value={0}>Rien (effacer)</option>
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+          Le (aujourd&apos;hui si vide)
+          <input type="date" className="champ" value={saisie.date} onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
+        </label>
+        <button type="submit" className="bouton self-end">
+          Noter
+        </button>
+      </form>
+      <p role="status" className="texte-doux text-sm empty:hidden">
+        {note}
+      </p>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">Temps par UV et prochains jours</summary>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {p.uvs.map((u) => (
+            <div key={u.uv} className="contents">
+              <dt className="font-semibold">{u.uv}</dt>
+              <dd className="text-right tabular-nums">
+                {enHeures(u.faites_min)} / {enHeures(u.prevues_min)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <ul className="mt-3 flex flex-col gap-2 text-sm" aria-label="Prochains jours">
+          {p.prochains.map((j) => (
+            <li key={j.date}>
+              <span className="font-semibold">{dateCourte(j.date)}</span>
+              <span className="texte-doux"> : {j.seances.join(" ; ")}</span>
+            </li>
+          ))}
+        </ul>
+        {p.laisse.length > 0 && <p className="texte-doux mt-3 text-sm">Ne rentre plus dans le plan : {p.laisse.map((l) => `${l.uv} ${enHeures(l.minutes)}`).join(", ")}. Si tu révises plus, Jarvis en remet.</p>}
+      </details>
     </section>
   );
 }
@@ -197,7 +272,7 @@ export default function EcoleVue({ initial }: { initial: TableauEcole }) {
         </div>
 
         <div className="flex flex-col gap-5">
-          {t.revisions?.map((p) => <Revisions key={p.plan} p={p} />)}
+          {t.revisions?.map((p) => <Revisions key={p.plan} p={p} agir={agir} />)}
           <section aria-labelledby="titre-cours" className="verre bloc flex flex-col gap-3 p-5">
             <h2 id="titre-cours" className="text-xs font-bold tracking-widest uppercase texte-doux">
               Cours

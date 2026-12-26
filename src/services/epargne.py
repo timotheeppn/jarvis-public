@@ -19,6 +19,7 @@ from src.database.connection import db_session
 from src.repositories import epargne as depot
 from src.services import budget, plan_epargne
 from src.services.budget import BudgetInvalide, centimes_valides
+from src.services.savoirs import sans_accents
 
 DESCRIPTION_MAX = 500
 
@@ -122,6 +123,38 @@ def regler_livret(nom: str, solde_centimes: int, aujourd_hui: dt.date) -> None:
     solde = centimes_valides(solde_centimes, "Solde", zero_permis=True)
     with db_session() as conn:
         depot.regler_livret(conn, _nom(nom, "Livret"), solde, aujourd_hui.isoformat())
+
+
+def trouver_livret(conn: sqlite3.Connection, nom: str) -> dict | None:
+    """Livret nommé dans la discussion : même nom sans casse ni accents, sinon seul livret du même
+    type (« LDD » pour « LDDS Banque »)."""
+    tous, cle = depot.livrets(conn), sans_accents(nom).casefold().strip()
+    exact = [x for x in tous if sans_accents(x["nom"]).casefold().strip() == cle]
+    type_ = plan_epargne.type_livret(nom)
+    proches = [x for x in tous if type_ and plan_epargne.type_livret(x["nom"]) == type_]
+    return next((liste[0] for liste in (exact, proches) if len(liste) == 1), None)
+
+
+def bouger_livret(
+    conn: sqlite3.Connection, nom: str, operation: str, montant: int, aujourd_hui: dt.date
+) -> tuple[str, int | None, int]:
+    """Livret changé depuis la discussion (dans sa transaction) : `ajout`, `retrait`, ou `solde`
+    (le nouveau solde, qui crée le livret au besoin). Renvoie (nom, solde avant, solde après)."""
+    livret = trouver_livret(conn, nom)
+    avant = livret["solde_centimes"] if livret else None
+    if operation == "solde":
+        apres = centimes_valides(montant, "Solde", zero_permis=True)
+    elif avant is None:
+        raise BudgetInvalide("je ne connais pas ce livret : dis-moi d'abord son solde actuel.")
+    else:
+        centimes_valides(montant, "Montant")
+        apres = avant + montant if operation == "ajout" else avant - montant
+        if apres < 0:
+            raise BudgetInvalide(f"il n'y a que {plan_epargne.eur(avant)} dessus dans Jarvis.")
+        centimes_valides(apres, "Solde", zero_permis=True)
+    nom = livret["nom"] if livret else _nom(nom, "Livret")
+    depot.regler_livret(conn, nom, apres, aujourd_hui.isoformat())
+    return nom, avant, apres
 
 
 def supprimer_livret(livret_id: int) -> bool:

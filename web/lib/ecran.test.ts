@@ -29,10 +29,10 @@ test("moments : sessions sans doublon de l'agenda, chevauchement au second rang,
   expect(bornes([], 6 * 60 + 20)).toEqual([360, 1320]);
 });
 
-test("tâches : du jour à part des retards, examen passé écarté", () => {
+test("tâches : du jour à part des retards importants, examen passé écarté", () => {
   const t = (id: number, date_echeance: string | null, plus: Partial<Tache> = {}): Tache => ({ id, titre: `T${id}`, statut: "todo", date_echeance, ...plus });
   const { jour, retard } = trierTaches(
-    [t(1, "2026-12-12"), t(2, JOUR), t(3, "2026-12-20"), t(4, null), t(5, null, { priorite: 1 }), t(6, "2026-12-19", { genre: "examen" }), t(7, JOUR, { statut: "fait" })],
+    [t(1, "2026-12-12", { important: true }), t(2, JOUR), t(3, "2026-12-20", { important: true }), t(4, null), t(5, null, { priorite: 1 }), t(6, "2026-12-19", { genre: "examen", important: true }), t(8, "2026-12-11"), t(7, JOUR, { statut: "fait" })],
     JOUR,
   );
   expect(jour.map((x) => x.id)).toEqual([5, 2]);
@@ -40,7 +40,7 @@ test("tâches : du jour à part des retards, examen passé écarté", () => {
 });
 
 test("échéances : matière du cours, sinon lue dans le titre", () => {
-  const d = (id: number, titre: string, cours: string | null, jours_restants: number) => ({ id, titre, cours, jours_restants, genre: "examen", date: "" });
+  const d = (id: number, titre: string, cours: string | null, jours_restants: number) => ({ id, titre, cours, jours_restants, genre: "examen", date: "", important: true });
   expect(aVenir([d(1, "Final  14h", "AI05", 16), d(2, "AI38 final 17:45", null, 23), d(3, "Passé", null, -2)])).toEqual([
     { id: 1, uv: "AI05", texte: "Final 14h", jours: 16 },
     { id: 2, uv: "AI38", texte: "Final 17:45", jours: 23 },

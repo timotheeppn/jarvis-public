@@ -2,8 +2,8 @@
 
 - **Livrets** : solde saisi à la main (Livret A, LDD…). La DSP2 n'oblige les banques à partager que
   les comptes de paiement : beaucoup ne donnent pas leurs livrets à Enable Banking.
-- **Projets** (permis moto, voyage…) : un montant visé, une date facultative, et les sommes mises
-  de côté (ou reprises) à la main. Le plan (src/services/plan_epargne.py, règles en dur, sans IA)
+- **Projets** (permis moto, voyage…) : un montant visé, une date et un descriptif facultatifs, et
+  les sommes mises de côté (ou reprises) à la main. Le plan (src/services/plan_epargne.py, règles en dur, sans IA)
   prend d'abord sur les livrets au-dessus du seuil, puis ce qui reste chaque mois (revenus −
   frais fixes, src/services/budget.py), et dit **quand** chaque projet sera atteint.
 
@@ -13,11 +13,14 @@ Les montants passent par `budget.centimes_valides` : jamais de float, mêmes bor
 from __future__ import annotations
 
 import datetime as dt
+import sqlite3
 
 from src.database.connection import db_session
 from src.repositories import epargne as depot
 from src.services import budget, plan_epargne
 from src.services.budget import BudgetInvalide, centimes_valides
+
+DESCRIPTION_MAX = 500
 
 
 def mois_restants(aujourd_hui: dt.date, date_cible: dt.date) -> int:
@@ -53,6 +56,13 @@ def _nom(nom: str, quoi: str) -> str:
     if not nom or len(nom) > 60:
         raise BudgetInvalide(f"{quoi} : un nom de 60 caractères au plus.")
     return nom
+
+
+def _description(texte: str | None) -> str | None:
+    texte = (texte or "").strip()
+    if len(texte) > DESCRIPTION_MAX:
+        raise BudgetInvalide(f"Descriptif : {DESCRIPTION_MAX} caractères au plus.")
+    return texte or None
 
 
 def etat(aujourd_hui: dt.date) -> dict:
@@ -120,17 +130,68 @@ def supprimer_livret(livret_id: int) -> bool:
 
 
 def creer_projet(
-    nom: str, cible_centimes: int, date_cible: str | None, aujourd_hui: dt.date
+    nom: str,
+    cible_centimes: int,
+    date_cible: str | None,
+    aujourd_hui: dt.date,
+    description: str | None = None,
 ) -> int:
-    cible = centimes_valides(cible_centimes, "Montant visé")
     with db_session() as conn:
-        return depot.creer_projet(
-            conn, _nom(nom, "Projet"), cible, _date(date_cible), aujourd_hui.isoformat()
+        return _creer(conn, nom, cible_centimes, date_cible, aujourd_hui, description)
+
+
+def _creer(
+    conn: sqlite3.Connection,
+    nom: str,
+    cible_centimes: int,
+    date_cible: str | None,
+    aujourd_hui: dt.date,
+    description: str | None,
+) -> int:
+    return depot.creer_projet(
+        conn,
+        _nom(nom, "Projet"),
+        centimes_valides(cible_centimes, "Montant visé"),
+        _date(date_cible),
+        aujourd_hui.isoformat(),
+        _description(description),
+    )
+
+
+def noter_projet(
+    conn: sqlite3.Connection, projet_id: int | None, champs: dict, aujourd_hui: dt.date
+) -> tuple[dict, str | None]:
+    """Projet demandé dans la discussion (dans sa transaction) : crée, ou complète le projet en
+    cours visé par `projet_id`, sinon par son nom. `champs` ne contient que ce qui a été dit :
+    le reste ne change pas. Renvoie (projet, « ajouté » | « modifié » | None si rien à changer)."""
+    en_cours = depot.projets(conn)
+    if projet_id is not None:
+        projet = next((p for p in en_cours if p["id"] == projet_id), None)
+        if projet is None:
+            raise BudgetInvalide("projet à modifier introuvable.")
+    else:
+        nom = _nom(champs.get("nom", ""), "Projet").casefold()
+        projet = next((p for p in en_cours if p["nom"].casefold() == nom), None)
+        champs = champs if projet is None else {k: v for k, v in champs.items() if k != "nom"}
+    if projet is None:
+        if "cible_centimes" not in champs:
+            raise BudgetInvalide("il me faut un montant, même approximatif.")
+        projet_id = _creer(
+            conn,
+            champs["nom"],
+            champs["cible_centimes"],
+            champs.get("date_cible"),
+            aujourd_hui,
+            champs.get("description"),
         )
+        return dict(depot.projet(conn, projet_id)), "ajouté"
+    changes = {k: v for k, v in _propres(champs).items() if v != projet[k]}
+    depot.modifier_projet(conn, projet["id"], changes)
+    return {**projet, **changes}, "modifié" if changes else None
 
 
-def modifier_projet(projet_id: int, champs: dict) -> bool:
-    """Renomme, change le montant visé ou la date, ou archive (projet fini ou abandonné)."""
+def _propres(champs: dict) -> dict:
+    """Champs d'un projet vérifiés, prêts à être écrits ; BudgetInvalide sinon."""
     propres: dict = {}
     if "nom" in champs:
         propres["nom"] = _nom(champs["nom"], "Projet")
@@ -140,6 +201,15 @@ def modifier_projet(projet_id: int, champs: dict) -> bool:
         propres["date_cible"] = _date(champs["date_cible"])
     if "archive" in champs:
         propres["archive"] = int(bool(champs["archive"]))
+    if "description" in champs:
+        propres["description"] = _description(champs["description"])
+    return propres
+
+
+def modifier_projet(projet_id: int, champs: dict) -> bool:
+    """Renomme, change le montant visé, la date ou le descriptif, ou archive (projet fini ou
+    abandonné)."""
+    propres = _propres(champs)
     with db_session() as conn:
         if depot.projet(conn, projet_id) is None:
             return False

@@ -9,6 +9,7 @@ import AjoutConcentration from "@/components/AjoutConcentration";
 import Carrousel from "@/components/Carrousel";
 import TitreJour from "@/components/TitreJour";
 import { LienAnime } from "@/components/Liens";
+import Meteo from "@/components/Meteo";
 import MiniCourbe from "@/components/MiniCourbe";
 import CartesPages from "@/components/CartesPages";
 import TableauDeBord from "@/components/TableauDeBord";
@@ -250,6 +251,7 @@ export default async function PageAujourdhui({ searchParams }: Props) {
                 </p>
               )}
             </div>
+            {!choisie && <Meteo />}
             {/* Changer de jour : clic sur le titre (TitreJour) ; ici, seulement le retour au jour même. */}
             {choisie && (
               <Link

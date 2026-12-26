@@ -149,6 +149,16 @@ export type TableauSport = {
   seances: SeanceJour[];
 };
 
+export type MesureSante = {
+  cle: string;
+  nom: string;
+  unite: string;
+  decimales: number;
+  derniere: { date: string; valeur: number; source: string };
+  mois: { periode: string; valeur: number; jours: number }[];
+  annees: { periode: string; valeur: number; jours: number }[];
+};
+
 export type LienProjet = { id: number; projet: string; titre: string; url: string; ordre: number };
 export type NoteProjet = { id: number; projet: string; date_note: string; texte: string };
 type TacheProjet = { id: number; libelle: string; fait: number };
@@ -263,6 +273,8 @@ export type ProjetEpargne = {
   nom: string;
   cible_centimes: number;
   date_cible: string | null;
+  /** Ce qu'il faut acheter ou prévoir. */
+  description: string | null;
   mis_de_cote_centimes: number;
   /** Part prise sur les livrets au-dessus du seuil (plan d'épargne). */
   pris_sur_livrets_centimes: number;
@@ -319,12 +331,25 @@ export type EtatBanque = {
 
 export type PointBilan = { date: string; focus_min: number; sport_min: number; sommeil_min: number | null; poids_kg: number | null };
 export type TotauxBilan = { focus_min: number; sport_min: number; jours_sport: number; sommeil_moy_min: number | null; poids_debut: number | null; poids_fin: number | null };
+/** Suivis libres : champs créés par Tim (src/services/suivis.py). `saisie` : valeur du jour, "" si vide. */
+export type GenreSuivi = "nombre" | "duree" | "oui_non" | "texte";
+export type Suivi = { id: number; nom: string; genre: GenreSuivi; unite: string | null; saisie: string };
+export type SuivisDuJour = { date: string; suivis: Suivi[] };
+export type SerieSuivi = Omit<Suivi, "saisie"> & { serie: { date: string; valeur: number | null; texte: string | null }[] };
+
+/** Page Automatisations (src/services/routines.py et apprentissage.py). */
+export type Routine = { id: number; nom: string; quand: string; etapes: string[]; active: boolean; derniere_le: string | null; dernier_compte: string | null };
+export type Methode = { id: number; titre: string; quand: string; faire: string; statut: "proposee" | "active" };
+export type Demande = { id: number; titre: string; genre: "evolution" | "correctif"; besoin: string; cree_le: string; faite: boolean; texte: string };
+export type EtatAutomatisations = { routines: Routine[]; methodes: Methode[]; demandes: Demande[] };
+
 export type Bilan = {
   periode: "semaine" | "mois";
   jours: number;
   debut: string;
   fin: string;
   serie: PointBilan[];
+  suivis: SerieSuivi[];
   totaux: TotauxBilan;
   precedent: TotauxBilan;
   objectifs: { actifs: number; en_retard: number; depasses: number; avancement_moyen: number | null; liste: { id: number; titre: string; avancement: number; etat: string }[] };
@@ -350,6 +375,12 @@ export type CartesAccueil = {
   sport: { phrases: string[]; seances_7j: number | null; courbe: { date: string; poids_kg: number | null; sommeil_min: number | null }[] };
   devoirs: { id: number; titre: string; genre: string | null; date: string; cours: string | null; jours_restants: number }[];
   nlh_todo: { faites: number; total: number; prochaines: TodoProjet[] };
+};
+
+/** Prévisions d'une ville (GET /meteo), le premier jour est aujourd'hui. */
+export type MeteoVille = {
+  ville: string;
+  jours: { date: string; ciel: string; min: number; max: number; pluie_pct: number | null }[];
 };
 
 /** Rendez-vous de l'agenda (Radicale) : heures locales `AAAA-MM-JJTHH:MM`, ou dates `AAAA-MM-JJ` pour

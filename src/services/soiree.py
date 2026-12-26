@@ -82,26 +82,6 @@ def contenu(
     return titre[:250], "\n\n".join(notes)
 
 
-def vers_vtodo(jour: dt.date, titre: str, notes: str, url: str, maintenant: dt.datetime) -> str:
-    alerte = agenda._utc(dt.datetime.combine(jour, HEURE, tz()))
-    corps = [
-        f"UID:{agenda.PREFIXE_SOIR}{jour}@jarvis",
-        f"DTSTAMP:{agenda._utc(maintenant)}",
-        f"SUMMARY:{agenda._echapper(titre)}",
-        f"DESCRIPTION:{agenda._echapper(notes)}",
-        "STATUS:NEEDS-ACTION",
-        f"DUE:{alerte}",
-        "BEGIN:VALARM",
-        "ACTION:DISPLAY",
-        f"DESCRIPTION:{agenda._echapper(titre)}",
-        f"TRIGGER;VALUE=DATE-TIME:{alerte}",
-        "END:VALARM",
-    ]
-    if url:
-        corps.insert(4, f"URL:{url}")
-    return agenda.ics(["BEGIN:VTODO", *corps, "END:VTODO"])
-
-
 def rappel_du_soir(
     conn: sqlite3.Connection,
     liste: agenda.Depot,
@@ -137,6 +117,8 @@ def rappel_du_soir(
         if distant and distant["fait"]:  # coché sur l'iPhone : on n'y touche plus
             _ecrits[href] = empreinte
             return False
-    liste.ecrire(href, vers_vtodo(jour, titre, notes, url, maintenant))
+    alerte = dt.datetime.combine(jour, HEURE, tz())
+    uid = href.removesuffix(".ics")
+    liste.ecrire(href, agenda.vtodo_rappel(uid, titre, notes, alerte, maintenant, url))
     _ecrits[href] = empreinte
     return True

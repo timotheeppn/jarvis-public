@@ -43,7 +43,42 @@ export function preparerPochette(titre: string, matiere = "AI38") {
     "with db_session() as conn:",
     "    pochettes.regrouper(conn, sys.argv[1], sys.argv[2])",
   ].join("\n");
-  execFileSync(process.env.PYTHON ?? "python", ["-c", script, titre, matiere], {
+  python(script, titre, matiere);
+}
+
+/** Méthode proposée et demande d'évolution, que seul Claude crée d'habitude (mêmes services). */
+export function preparerApprentissage(methode: string, demande: string) {
+  const script = [
+    "import datetime as dt, sys",
+    "from src.database.connection import db_session",
+    "from src.services import apprentissage as a",
+    "jour = dt.date.today()",
+    "with db_session() as conn:",
+    "    a.proposer(conn, {'titre': sys.argv[1], 'quand': 'On parle de révision.', 'faire': 'Compte 45 minutes.'}, jour)",
+    "    a.demander(conn, sys.argv[2], 'evolution', 'Exporter le bilan en PDF.', jour)",
+  ].join("\n");
+  python(script, methode, demande);
+}
+
+/** Données de l'app Santé inventées, écrites comme le fait l'import (aucune API ne les écrit). */
+export function preparerSante() {
+  const script = [
+    "from src.database.connection import db_session",
+    "from src.repositories import sante as depot",
+    "from src.services.sante import MESURES",
+    "jours = [f'{a}-{m:02d}-15' for a in (2029, 2030) for m in range(1, 13)]",
+    "with db_session() as conn:",
+    "    depot.ecrire_jours(conn, [",
+    "        {'date': d, 'mesure': x.cle, 'valeur': (4000 if x.cle == 'pas' else 40) + (i % 12 if d < '2030' else 0),",
+    "         'unite': x.unite, 'source': 'Apple Watch', 'export_le': 0}",
+    "        for i, d in enumerate(jours) for x in MESURES.values()])",
+  ].join("\n");
+  python(script);
+}
+
+/** Lance un script Python sur la base e2e, avec les réglages de l'API de playwright.config.ts. */
+function python(script: string, ...args: string[]) {
+  execFileSync(process.env.PYTHON ?? "python", ["-c", script, ...args], {
     cwd: path.resolve(__dirname, "../.."),
     env: {
       ...process.env,

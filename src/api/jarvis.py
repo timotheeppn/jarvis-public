@@ -27,17 +27,21 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from src.api.routes import (
+    automatisations,
     concentration,
     ecole,
     finances,
     journal,
+    meteo,
     objectifs,
     pilote,
     plan,
     projets,
+    sante,
     savoirs,
     semaine,
     sport,
+    suivis,
     systeme,
 )
 
@@ -48,12 +52,16 @@ for domaine in (
     concentration,
     semaine,
     sport,
+    sante,
     projets,
     pilote,
     ecole,
     savoirs,
     finances,
     plan,
+    meteo,
+    suivis,
+    automatisations,
     systeme,
 ):
     router.include_router(domaine.router)

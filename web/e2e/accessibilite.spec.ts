@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 
-import { expect, test } from "./outils";
+import { expect, preparerSante, test } from "./outils";
 
 import { PAGES } from "../lib/pages";
 
@@ -10,6 +10,8 @@ import { PAGES } from "../lib/pages";
  * clair et en mode sombre. Une règle enfreinte fait échouer le test, avec la liste des éléments.
  * axe ne voit qu'une partie des WCAG (environ la moitié) : le reste se relit à la main.
  */
+
+test.beforeAll(() => preparerSante()); // la page Santé avec ses mesures importées
 
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const CHEMINS = ["/", ...PAGES.map((p) => `/${p.slug}`)];

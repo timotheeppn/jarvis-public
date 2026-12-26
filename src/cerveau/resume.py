@@ -26,6 +26,7 @@ from src.config import get_secret
 from src.core import methode
 from src.core.tz import now_local
 from src.database.connection import db_session
+from src.services import suivis
 
 log = logging.getLogger(__name__)
 
@@ -169,6 +170,7 @@ def matiere(conn: sqlite3.Connection, lundi: dt.date) -> str:
             )
         ],
     )
+    section("Suivis libres", [f"- [{d}] {t}" for d, t in suivis.par_jour(conn, a, b).items()])
     if not parties:
         return ""
     return f"Semaine du lundi {a} au dimanche {b}.\n\n" + "\n\n".join(parties)

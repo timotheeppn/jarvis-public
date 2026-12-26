@@ -51,6 +51,7 @@ Le fichier est servi en flux par `GET /api/v1/savoirs/fichiers/{id}/contenu`, ap
 - Une route ne contient pas de SQL ; un service ne connaît pas HTTP ; un repository reçoit `conn` en premier argument et ne fait jamais `commit`.
 - Les calculs purs (dates, planificateur, normalisation) sont des fonctions séparées, testées sans base.
 - Les appels à Claude passent tous par `src/cerveau/ia.py` (`claude -p`, sortie JSON validée par un schéma) ; `JARVIS_IA=0` les coupe (tests, CI).
+- La météo (`src/services/meteo.py`, `GET /api/v1/meteo`) vient d'Open-Meteo pour les villes de `METEO_VILLES` ; seules leurs coordonnées sortent du PC. Gardée 30 min en mémoire, lue par le navigateur après l'affichage de l'accueil ; sans réglage ou sans réseau, elle disparaît. Les tests ne l'appellent jamais.
 - La dictée vocale (`src/services/dictee.py`, `POST /api/v1/dictee`) transcrit l'audio avec Whisper (`faster-whisper`, modèle `base`, réglage `DICTEE_MODELE`) **sur le PC** : gratuit, hors ligne. Le modèle est téléchargé et chargé à la première dictée (jamais à l'ouverture de l'app), calcule sur un seul cœur (`DICTEE_COEURS`), une dictée à la fois, et quitte la mémoire après 5 minutes sans dictée (`DICTEE_LIBERER_APRES`, `0` = jamais). Avec `DICTEE_DISTANT`, l'audio part d'abord vers un PC plus puissant qui fait tourner `src/api/dictee_distante.py` (`POST /transcrire`, jeton `DICTEE_JETON`, voir `docs/installation.md`) ; s'il est éteint ou en erreur, la dictée se fait sur place. L'audio est gardé 30 jours dans `dictees/` à côté de la base, avec son texte. Avec `?note=AAAA-MM-JJ`, le texte est ajouté à la note du jour côté serveur, même si le navigateur a abandonné. `JARVIS_DICTEE=0` la coupe (tests, e2e) et cache le bouton micro.
 
 ## Base de données
@@ -59,9 +60,10 @@ SQLite, un seul fichier (`db/jarvis.db`, ou `JARVIS_DB`). Les tables principales
 
 | Domaine | Tables |
 |---|---|
-| Journal et corps | `journal_quotidien`, `journal_seances`, `focus_sessions`, `minuteur_etat` |
+| Journal et corps | `journal_quotidien`, `journal_seances`, `suivis` et `suivi_valeurs` (champs créés par Tim, `src/services/suivis.py`), `sante_jours` et `sante_journal` (export de l'app Santé, `docs/sante.md`), `focus_sessions`, `minuteur_etat` |
 | Objectifs, tâches, plan | `objectifs`, `taches`, `plan_creneaux` |
 | Note du jour (cerveau) | `notes_jour`, `note_blocs`, `propositions`, `actions`, `resumes_semaine` |
+| Automatisations | `routines`, `methodes`, `demandes` (`src/services/routines.py`, `apprentissage.py`) |
 | Agenda (Radicale) | `rendez_vous`, `agenda_rendez_vous`, `agenda_taches` |
 | École | `cours_ecole`, `revisions_taches` |
 | Savoirs (index des fichiers de cours) | `savoirs_fichiers`, `savoirs_racines`, recherche FTS5 `savoirs_recherche` |

@@ -19,6 +19,7 @@ from src.core import profil
 from src.database.connection import db_session
 from src.jarvis import compagnon, donnees
 from src.services import accueil as accueil_svc
+from src.services import apprentissage
 from src.services import journal as journal_svc
 from src.services import journee as journee_svc
 
@@ -163,6 +164,11 @@ def discuter(question: QuestionIn, taches_de_fond: BackgroundTasks) -> dict:
                 # Ce que Tim a raconté va dans sa note du jour ; ce qui vient d'être fait
                 # (mesure, tâche, rendez-vous) n'y est pas reproposé (retirer_doublons).
                 a_noter = r.pop("a_noter", "")
+                if m := apprentissage.proposer(conn, r.pop("a_retenir", None), jour):
+                    comptes.append(
+                        f"À valider : je retiens « {m['titre']} » ? Quand : {m['quand']} "
+                        f"Je ferai : {m['faire']} Réponds oui ou non, ici ou dans Automatisations."
+                    )
                 if a_noter:
                     note_svc.ajouter(
                         conn, jour.isoformat(), f"{PREFIXE_NOTE}{a_noter}", question.source

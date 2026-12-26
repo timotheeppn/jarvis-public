@@ -441,3 +441,93 @@ def test_changer_un_cours_de_salle_puis_le_retablir(conn, monkeypatch, tmp_path)
     assert edt.evenements_du_jour(dt.date(2026, 12, 10), conn)[0]["lieu"] == "FA106"
     absent = {"type": "modifier_cours", "id": "2026-12-11 08:00", "valeur": "annule"}
     assert discussion.executer(conn, [absent], JOUR, MAINTENANT, lambda d: [])[0].startswith("✗")
+
+
+def _projets(conn) -> list[tuple]:
+    return [
+        tuple(r)
+        for r in conn.execute(
+            "SELECT nom, cible_centimes, date_cible, description FROM epargne_projets ORDER BY id"
+        )
+    ]
+
+
+def test_projets_financiers_crees_puis_modifies(conn):
+    """« ajoute un projet financier ordinateur portable… 300 euros », puis « plutôt 350 »."""
+    actions = [
+        _action(
+            "projet_financier",
+            titre="Ordinateur portable",
+            valeur="300",
+            champ="16 Go, bon écran",
+        ),
+        _action(
+            "projet_financier",
+            titre="Voyage",
+            valeur="200 €",
+            date="2027-06-15",
+            champ="train et hôtel",
+        ),
+    ]
+    assert discussion.executer(conn, actions, JOUR, MAINTENANT, lambda d: []) == [
+        "✓ Projet financier ajouté : Ordinateur portable, 300 € (16 Go, bon écran). Page Finances.",
+        "✓ Projet financier ajouté : Voyage, 200 €, pour mardi 15 juin 2027 "
+        "(train et hôtel). Page Finances.",
+    ]
+    assert _projets(conn) == [
+        ("Ordinateur portable", 30000, None, "16 Go, bon écran"),
+        ("Voyage", 20000, "2027-06-15", "train et hôtel"),
+    ]
+    # renvoyés au tour suivant : ni doublon, ni compte rendu
+    assert discussion.executer(conn, actions, JOUR, MAINTENANT, lambda d: []) == []
+    # par le nom (casse et accents compris) ou par l'id : seul ce qui est dit change
+    a, b = (r[0] for r in conn.execute("SELECT id FROM epargne_projets ORDER BY id"))
+    suite = [
+        _action("projet_financier", titre="ORDINATEUR PORTABLE", valeur="1 350,50 euros"),
+        _action("projet_financier", id=f"#{b}", titre="Voyage à Lisbonne", date="2027-06-20"),
+    ]
+    comptes = discussion.executer(conn, suite, JOUR, MAINTENANT, lambda d: [])
+    assert comptes[0].startswith(
+        "✓ Projet financier modifié : Ordinateur portable, 1\u202f350,50 €"
+    )
+    assert comptes[1].startswith(
+        "✓ Projet financier modifié : Voyage à Lisbonne, 200 €, pour dimanche 20"
+    )
+    assert _projets(conn) == [
+        ("Ordinateur portable", 135050, None, "16 Go, bon écran"),
+        ("Voyage à Lisbonne", 20000, "2027-06-20", "train et hôtel"),
+    ]
+
+
+def test_projet_financier_impossible_le_dit(conn):
+    refus = [
+        _action("projet_financier", titre="Moto"),
+        _action("projet_financier", titre="Moto", valeur="beaucoup"),
+        _action("projet_financier", titre="Moto", valeur="0"),
+        _action("projet_financier", titre="Moto", valeur="-50"),
+        _action("projet_financier", titre="Moto", valeur="3000", date="2027-02-30"),
+        _action("projet_financier", titre="M" * 61, valeur="3000"),
+        _action("projet_financier", valeur="3000"),
+        _action("projet_financier", id="999", valeur="3000"),
+        _action("projet_financier", id="abc", valeur="3000"),
+    ]
+    comptes = discussion.executer(conn, refus, JOUR, MAINTENANT, lambda d: [])
+    assert len(comptes) == len(refus) and all(
+        c.startswith("✗ Projet financier") and c.endswith("Rien n'a changé.") for c in comptes
+    )
+    assert "il me faut un montant" in comptes[0]
+    assert _projets(conn) == []
+
+
+def test_claude_voit_les_projets_financiers(conn):
+    from src.cerveau import question
+
+    discussion.executer(
+        conn,
+        [_action("projet_financier", titre="Voyage", valeur="200", date="2027-06-15")],
+        JOUR,
+        MAINTENANT,
+        lambda d: [],
+    )
+    pid = conn.execute("SELECT id FROM epargne_projets").fetchone()[0]
+    assert f"- #{pid} Voyage : 200 €, pour le 2027-06-15" in question.etat_du_moment(conn, JOUR)

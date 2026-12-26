@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  Bot,
   ClipboardCheck,
   CalendarDays,
   HeartPulse,
@@ -44,6 +45,7 @@ export const PAGES: PageJarvis[] = [
   { slug: "pilote", cote: "bas", titre: "Pilote", icone: Plane, resume: "Programmes cadets, parcours et liens utiles." },
   { slug: "revue", cote: "bas", titre: "Revue du dimanche", icone: ClipboardCheck, resume: "Bilan de la semaine, mode P.A.C.E. et 3 priorités pour la suivante." },
   { slug: "bilan", cote: "bas", titre: "Bilan", icone: BarChart3, resume: "Résumé de la semaine et du mois, courbes et tendances." },
+  { slug: "automatisations", cote: "bas", titre: "Automatisations", icone: Bot, resume: "Ce que Jarvis fait seul, les façons de faire qu'il a apprises et ce que tu veux lui ajouter." },
   { slug: "logs", cote: "bas", titre: "Logs", icone: ScrollText, resume: "Les dernières lignes du journal : erreurs, lenteurs, démarrages. À copier pour Claude." },
   { slug: "personnalisation", cote: "bas", titre: "Personnalisation", icone: Palette, resume: "Accueil, mode clair ou sombre et couleurs de Jarvis." },
   { slug: "systeme", cote: "bas", titre: "Système", icone: Settings, resume: "Base, sauvegardes, versions et réglages du compagnon." },

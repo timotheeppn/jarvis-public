@@ -639,7 +639,8 @@ CREATE TABLE epargne_projets (
     cible_centimes INTEGER NOT NULL CHECK (cible_centimes > 0),
     date_cible     TEXT,                               -- AAAA-MM-JJ, facultative
     cree_le        TEXT NOT NULL,
-    archive        INTEGER NOT NULL DEFAULT 0          -- projet fini ou abandonné : caché
+    archive        INTEGER NOT NULL DEFAULT 0,         -- projet fini ou abandonné : caché
+    description    TEXT                                -- ce qu'il faut acheter ou prévoir, facultatif
 );
 CREATE TABLE epargne_mouvements (
     id               INTEGER PRIMARY KEY,
@@ -657,6 +658,85 @@ CREATE TABLE epargne_reglages (
     id                    INTEGER PRIMARY KEY CHECK (id = 1),
     max_mensuel_centimes  INTEGER CHECK (max_mensuel_centimes IS NULL OR max_mensuel_centimes >= 0),
     seuil_centimes        INTEGER NOT NULL DEFAULT 100000 CHECK (seuil_centimes >= 0)
+);
+
+-- Suivis libres (src/services/suivis.py) : champs créés par Tim en discutant, sans code.
+CREATE TABLE suivis (
+    id      INTEGER PRIMARY KEY,
+    nom     TEXT NOT NULL,
+    cle     TEXT NOT NULL UNIQUE,                      -- nom en minuscules sans accents
+    genre   TEXT NOT NULL CHECK (genre IN ('nombre', 'duree', 'oui_non', 'texte')),
+    unite   TEXT,                                      -- « tasses », « pages » (genre nombre)
+    cree_le TEXT NOT NULL,
+    archive INTEGER NOT NULL DEFAULT 0                 -- arrêté : caché, valeurs gardées
+);
+CREATE TABLE suivi_valeurs (
+    suivi_id INTEGER NOT NULL REFERENCES suivis(id) ON DELETE CASCADE,
+    date     TEXT NOT NULL,                            -- AAAA-MM-JJ
+    valeur   REAL,                                     -- nombre, minutes, ou 1 (oui) / 0 (non)
+    texte    TEXT,                                     -- genre texte
+    PRIMARY KEY (suivi_id, date),
+    CHECK ((valeur IS NULL) <> (texte IS NULL))
+);
+CREATE INDEX idx_suivi_valeurs_date ON suivi_valeurs(date);
+
+-- Page Automatisations : routines planifiées (src/services/routines.py), méthodes apprises et
+-- demandes d'évolution (src/services/apprentissage.py).
+CREATE TABLE routines (
+    id            INTEGER PRIMARY KEY,
+    nom           TEXT NOT NULL,
+    cle           TEXT NOT NULL UNIQUE,                -- nom en minuscules sans accents
+    heure         TEXT NOT NULL,                       -- HH:MM
+    jours         TEXT NOT NULL,                       -- « 0 » lundi à « 6 » dimanche, ex. « 06 » ; '' si jour_mois
+    jour_mois     INTEGER CHECK (jour_mois BETWEEN 1 AND 31),  -- 31 : dernier jour du mois
+    condition     TEXT,                                -- NULL : toujours
+    etapes        TEXT NOT NULL,                       -- JSON : [{type, texte, dans_jours}]
+    active        INTEGER NOT NULL DEFAULT 1,
+    derniere_le   TEXT,                                -- dernier jour traité : une fois par jour
+    dernier_compte TEXT,                               -- compte rendu du dernier passage
+    cree_le       TEXT NOT NULL
+);
+CREATE TABLE methodes (
+    id      INTEGER PRIMARY KEY,
+    titre   TEXT NOT NULL,
+    cle     TEXT NOT NULL UNIQUE,
+    quand   TEXT NOT NULL,                             -- dans quel cas la suivre
+    faire   TEXT NOT NULL,                             -- ce que Jarvis doit faire
+    statut  TEXT NOT NULL DEFAULT 'proposee' CHECK (statut IN ('proposee', 'active', 'refusee')),
+    cree_le TEXT NOT NULL
+);
+CREATE TABLE demandes (
+    id      INTEGER PRIMARY KEY,
+    titre   TEXT NOT NULL,
+    cle     TEXT NOT NULL UNIQUE,
+    genre   TEXT NOT NULL CHECK (genre IN ('evolution', 'correctif')),
+    besoin  TEXT NOT NULL,
+    faite   INTEGER NOT NULL DEFAULT 0,
+    cree_le TEXT NOT NULL
+);
+-- Données de l'app Santé de l'iPhone (src/services/sante.py, scripts/import_sante.py).
+-- Une valeur par jour et par mesure, calculée à partir de l'export.
+CREATE TABLE sante_jours (
+    date      TEXT NOT NULL,                           -- AAAA-MM-JJ, heure locale
+    mesure    TEXT NOT NULL,                           -- clé de MESURES (src/services/sante.py)
+    valeur    REAL NOT NULL,
+    unite     TEXT NOT NULL,
+    source    TEXT NOT NULL,                           -- « Apple Watch », « iPhone + Apple Watch »…
+    export_le INTEGER NOT NULL,                        -- date de l'export (secondes UTC) : un vieux n'écrase pas un récent
+    PRIMARY KEY (date, mesure)
+) WITHOUT ROWID;
+-- Ce que l'import a écrit dans le journal : évite les doublons et permet d'annuler.
+CREATE TABLE sante_journal (
+    genre      TEXT NOT NULL CHECK (genre IN ('seance', 'poids')),
+    debut      INTEGER NOT NULL,                       -- secondes UTC
+    fin        INTEGER NOT NULL,
+    date_entry TEXT NOT NULL,
+    categorie  TEXT,                                   -- séance, telle qu'écrite dans journal_seances
+    duree_min  INTEGER,
+    notes      TEXT,
+    poids_kg   REAL,
+    jour_cree  INTEGER NOT NULL DEFAULT 0,             -- 1 : le jour n'existait pas dans le journal
+    PRIMARY KEY (genre, debut)
 );
 
 -- Lignes détaillées de la page Finances (src/services/budget.py), en centimes entiers :

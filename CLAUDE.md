@@ -11,7 +11,7 @@ Jarvis sert à atteindre les objectifs décrits dans les **3 documents de la mé
 - `web/` : interface Next.js (App Router, React, Tailwind). Une page = `web/app/<page>/page.tsx` + une vue `web/components/<Page>Vue.tsx`. Types partagés : `web/lib/types.ts`. Appels serveur : `web/lib/api.ts` ; côté navigateur : `web/lib/client.ts` qui passe par le relais `web/app/api/jarvis/[...chemin]`.
 - `src/api/` : FastAPI. `jarvis.py` (`/api/v1/*`, conventions en tête, assemble `routes/<domaine>.py` ; horloge et aides : `routes/commun.py`), `cerveau.py` (`/api/v1/cerveau/*`), `main.py` (jeton, tâches de fond).
 - `src/services/` : règles métier par domaine. `src/repositories/` : SQL pur, un fichier par domaine.
-- `src/cerveau/` : tout appel à Claude (`ia.py` lance `claude -p` avec un schéma JSON). `discussion.py` exécute les actions du chat (rdv, tâche, replanifier) et écrit l'historique Markdown dans Obsidian.
+- `src/cerveau/` : tout appel à Claude (`ia.py` lance `claude -p` avec un schéma JSON). `discussion.py` exécute les actions du chat (rdv, tâche, projet financier, suivis libres, routines, méthodes, demandes d'évolution, replanifier) et écrit l'historique Markdown dans Obsidian. `automate.py` lance les routines et relit les discussions le soir.
 - `src/jarvis/compagnon.py` : réponses sans IA (navigation, relances).
 - `db/schema.sql` (structure), `db/donnees_initiales.sql`, `db/migrations/NNN_*.sql`. Détails : `docs/architecture.md`.
 

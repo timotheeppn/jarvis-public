@@ -176,15 +176,32 @@ def test_projet_et_livret(db):
     assert [p["nom"] for p in epargne.etat(NOEL)["projets"]] == ["Voyage en Martinique"]
 
 
+def test_descriptif_d_un_projet(db):
+    pid = epargne.creer_projet("Ordinateur", 30000, None, NOEL, "  16 Go, bon écran  ")
+    assert epargne.etat(NOEL)["projets"][0]["description"] == "16 Go, bon écran"
+    epargne.modifier_projet(pid, {"cible_centimes": 35000})  # le descriptif reste
+    assert epargne.etat(NOEL)["projets"][0]["description"] == "16 Go, bon écran"
+    epargne.modifier_projet(pid, {"description": None})
+    assert epargne.etat(NOEL)["projets"][0]["description"] is None
+    with pytest.raises(BudgetInvalide):
+        epargne.creer_projet("Trop long", 100, None, NOEL, "x" * 501)
+
+
 def test_api_epargne(db, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
     monkeypatch.setattr(commun, "today_local", lambda: NOEL)
     client = TestClient(app)
     e = client.post(
         "/api/v1/finances/epargne/projets",
-        json={"nom": "Permis moto", "cible_centimes": 120000, "date_cible": "2027-06-15"},
+        json={
+            "nom": "Permis moto",
+            "cible_centimes": 120000,
+            "date_cible": "2027-06-15",
+            "description": "20 h de conduite",
+        },
         headers=H,
     ).json()
+    assert e["projets"][0]["description"] == "20 h de conduite"
     pid = e["projets"][0]["id"]
     e = client.post(
         f"/api/v1/finances/epargne/projets/{pid}/mouvements",

@@ -190,6 +190,7 @@ class ProjetIn(BaseModel):
     nom: str = Field(min_length=1, max_length=60)
     cible_centimes: int
     date_cible: str | None = Field(default=None, max_length=10)
+    description: str | None = Field(default=None, max_length=epargne_svc.DESCRIPTION_MAX)
 
 
 class ProjetMaj(BaseModel):
@@ -197,6 +198,7 @@ class ProjetMaj(BaseModel):
     cible_centimes: int | None = None
     date_cible: str | None = Field(default=None, max_length=10)
     archive: bool | None = None
+    description: str | None = Field(default=None, max_length=epargne_svc.DESCRIPTION_MAX)
 
 
 class EpargneMaxIn(BaseModel):
@@ -258,20 +260,21 @@ def supprimer_livret(livret_id: int) -> dict:
 
 @router.post("/finances/epargne/projets", status_code=201)
 def creer_projet(saisie: ProjetIn) -> dict:
-    """Nouveau projet : nom, montant visé, date facultative."""
+    """Nouveau projet : nom, montant visé, date et descriptif facultatifs."""
     _budget(
         epargne_svc.creer_projet,
         saisie.nom,
         saisie.cible_centimes,
         saisie.date_cible,
         commun.today_local(),
+        saisie.description,
     )
     return _epargne()
 
 
 @router.patch("/finances/epargne/projets/{projet_id}")
 def modifier_projet(projet_id: int, saisie: ProjetMaj) -> dict:
-    """Renomme, change le montant ou la date (null : sans date), ou archive le projet."""
+    """Renomme, change le montant, la date ou le descriptif (null : sans), ou archive le projet."""
     if not _budget(epargne_svc.modifier_projet, projet_id, saisie.model_dump(exclude_unset=True)):
         raise HTTPException(404, "Projet introuvable")
     return _epargne()

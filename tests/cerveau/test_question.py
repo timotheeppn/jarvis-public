@@ -101,6 +101,7 @@ def test_repondre_et_reponse_vide(conn, claude):
         **claude["reponse"],
         "actions": [],
         "a_noter": "",
+        "a_retenir": None,
     }  # simple question : rien à faire
     claude["reponse"] = {"reponse": "  ", "sources": []}
     with pytest.raises(ia.IAIndisponible):
@@ -125,3 +126,26 @@ def test_api_discuter_niveau_2_puis_repli_niveau_1(db, conn, claude, monkeypatch
     assert r["niveau"] == 1 and r["reponse"].startswith(
         "Claude ne répond pas (délai dépassé). Ta demande n'a pas été faite"
     )
+
+
+def test_guillemets_vides_de_claude_ne_sont_pas_du_texte(conn, monkeypatch):
+    """Rien à noter : Claude renvoie parfois « "" » ; ça ne doit pas finir dans la note du jour."""
+    sortie = {
+        "reponse": "Je crée le projet.",
+        "sources": [],
+        "a_noter": '""',
+        "actions": [
+            {"type": "projet_financier", "titre": 'Le "grand" voyage', "champ": "« »", "id": "''"}
+        ],
+    }
+    monkeypatch.setattr(question.ia, "appeler", lambda *a, **k: sortie)
+    r = question.repondre(conn, "ajoute un projet", dt.date(2026, 12, 9))
+    assert r["a_noter"] == ""
+    assert r["actions"] == [
+        {"type": "projet_financier", "titre": 'Le "grand" voyage', "champ": "", "id": ""}
+    ]
+    for vide in ("()", "`", " - "):
+        sortie["a_noter"] = vide
+        assert question.repondre(conn, "x", dt.date(2026, 12, 9))["a_noter"] == ""
+    sortie["a_noter"] = 'J\'ai fini "Dune".'
+    assert question.repondre(conn, "x", dt.date(2026, 12, 9))["a_noter"] == 'J\'ai fini "Dune".'

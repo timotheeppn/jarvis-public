@@ -3,9 +3,10 @@ import Link from "next/link";
 import ApiAbsente from "@/components/ApiAbsente";
 import JournalForm from "@/components/JournalForm";
 import { RetourAujourdhui } from "@/components/Liens";
+import SuivisJour from "@/components/SuivisJour";
 import { ApiIndisponible, apiJarvis } from "@/lib/api";
 import { dateChoisie, decaler, formatDate } from "@/lib/dates";
-import type { Aujourdhui, Config } from "@/lib/types";
+import type { Aujourdhui, Config, SuivisDuJour } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,12 @@ export default async function PageJournal({ searchParams }: Props) {
   const choisie = dateChoisie((await searchParams).date);
   let jour: Aujourdhui;
   let config: Config;
+  let suivis: SuivisDuJour;
   try {
-    [jour, config] = await Promise.all([
+    [jour, config, suivis] = await Promise.all([
       apiJarvis<Aujourdhui>(choisie ? `aujourdhui?date=${choisie}` : "aujourdhui"),
       apiJarvis<Config>("config"),
+      apiJarvis<SuivisDuJour>(choisie ? `suivis?date=${choisie}` : "suivis"),
     ]);
   } catch (e) {
     if (e instanceof ApiIndisponible) return <ApiAbsente detail={e.message} />;
@@ -65,6 +68,7 @@ export default async function PageJournal({ searchParams }: Props) {
         </div>
       </header>
       <JournalForm key={jour.date} date={jour.date} journal={jour.journal} categories={config.categories_sport} />
+      <SuivisJour key={`suivis-${jour.date}`} initial={suivis} />
     </div>
   );
 }

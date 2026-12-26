@@ -12,6 +12,14 @@ de faire (« j'ai un rdv médical à 16 h, mets à jour le planning ») :
   faite ou annulée ;
 - `regrouper` → une pochette de révision (src/services/pochettes.py) : fichiers de cours, notes
   et échéances d'une matière, dans Base de connaissance › Pochettes ;
+- `projet_financier` → un projet d'épargne de la page Finances (`src/services/epargne.py`) : créé
+  avec son montant, sa date et son descriptif, ou complété s'il existe déjà (même nom ou `id`) ;
+- `creer_suivi`, `noter_suivi`, `arreter_suivi` → les champs que Tim invente (« suis mes cafés »,
+  `src/services/suivis.py`) : page Journal pour les remplir, page Bilan pour les courbes ;
+- `enregistrer_routine`, `gerer_routine` → ce que Jarvis fait seul à heure fixe
+  (`src/services/routines.py`) ;
+- `gerer_methode` → accepte, refuse ou oublie une façon de faire proposée, `demande_evolution` →
+  note ce que Jarvis ne sait pas faire, pour Claude Code (`src/services/apprentissage.py`) ;
 - `replanifier` → le planificateur refait le plan de ce jour-là ;
 - `mesure` → une valeur du journal (lever, coucher, poids, sommeil, écran) du jour donné ; un
   lever ou un coucher recalcule le sommeil ;
@@ -39,7 +47,17 @@ from src.cerveau import service as note_svc
 from src.repositories import journal as journal_repo
 from src.repositories import objectifs as objectifs_repo
 from src.services import agenda as agenda_svc
-from src.services import emploi_du_temps, planificateur, pochettes
+from src.services import (
+    apprentissage,
+    emploi_du_temps,
+    epargne,
+    plan_epargne,
+    planificateur,
+    pochettes,
+    routines,
+    suivis,
+)
+from src.services.budget import BudgetInvalide
 
 TYPES = (
     "rdv",
@@ -51,6 +69,14 @@ TYPES = (
     "mesure",
     "valider_note",
     "regrouper",
+    "projet_financier",
+    "creer_suivi",
+    "noter_suivi",
+    "arreter_suivi",
+    "enregistrer_routine",
+    "gerer_routine",
+    "gerer_methode",
+    "demande_evolution",
 )
 JOURS_MODIFIABLES = 14  # cours et rendez-vous montrés à Claude pour qu'il les modifie
 _HEURE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -118,6 +144,26 @@ def executer(
             continue
         if type_ == "regrouper":
             comptes.append(_regrouper(conn, titre, str(a.get("valeur") or "")))
+            continue
+        if type_ == "projet_financier":
+            compte = _projet_financier(conn, a, titre, jour)
+            if compte:
+                comptes.append(compte)
+            continue
+        if type_ in ("creer_suivi", "noter_suivi", "arreter_suivi"):
+            compte = _suivi(conn, a, type_, titre, d, jour)
+            if compte:
+                comptes.append(compte)
+            continue
+        if type_ in ("enregistrer_routine", "gerer_routine"):
+            compte = _routine(conn, a, type_, titre, maintenant)
+            if compte:
+                comptes.append(compte)
+            continue
+        if type_ in ("gerer_methode", "demande_evolution"):
+            compte = _apprentissage(conn, a, type_, titre, jour)
+            if compte:
+                comptes.append(compte)
             continue
         if type_ in ("modifier_rdv", "modifier_cours"):
             modifier = _modifier_rdv if type_ == "modifier_rdv" else _modifier_cours
@@ -267,6 +313,134 @@ def _regrouper(conn: sqlite3.Connection, sujet: str, matiere: str) -> str:
         if n
     ]
     return f"✓ Pochette « {p['titre']} » : {', '.join(morceaux)}, dans Base de connaissance › Pochettes."
+
+
+def _centimes(valeur: str) -> int | None:
+    """« 300 », « 1 200,50 € », « 300 euros » → centimes entiers, sans float ; None si illisible."""
+    v = re.sub(r"\s|€|euros?$", "", valeur.strip().lower()).replace(",", ".")
+    m = re.fullmatch(r"(\d{1,9})(?:\.(\d{1,2}))?", v)
+    return int(m[1]) * 100 + int((m[2] or "").ljust(2, "0")) if m else None
+
+
+def _projet_financier(conn: sqlite3.Connection, a: dict, titre: str, jour: dt.date) -> str | None:
+    """Crée ou complète un projet d'épargne (valeur = montant en euros, champ = descriptif) ;
+    compte rendu, « ✗ » si rien n'a pu être fait, None s'il est déjà tel quel."""
+    ref, montant, date = (str(a.get(c) or "").strip() for c in ("id", "valeur", "date"))
+    description = str(a.get("champ") or "").strip()
+    champs: dict = {"nom": titre} if titre else {}
+    try:
+        if montant:
+            if (centimes := _centimes(montant)) is None:
+                raise BudgetInvalide(f"montant illisible ({montant[:30]}).")
+            champs["cible_centimes"] = centimes
+        if date:
+            if (d := _date(date)) is None:
+                raise BudgetInvalide(f"date illisible ({date[:30]}).")
+            champs["date_cible"] = d.isoformat()
+        if description:
+            champs["description"] = description[: epargne.DESCRIPTION_MAX]
+        ref = ref.lstrip("#")
+        if ref and not ref.isdecimal():
+            raise BudgetInvalide("projet à modifier introuvable.")
+        p, fait = epargne.noter_projet(conn, int(ref) if ref else None, champs, jour)
+    except BudgetInvalide as exc:
+        return f"✗ Projet financier{f' « {titre} »' if titre else ''} : {exc} Rien n'a changé."
+    if fait is None:
+        return None  # déjà noté (Claude voit les derniers échanges et peut le renvoyer)
+    quand = ""
+    if p["date_cible"]:
+        d = dt.date.fromisoformat(p["date_cible"])
+        quand = f", pour {jour_en_clair(d, jour)}{f' {d.year}' if d.year != jour.year else ''}"
+    detail = f" ({p['description']})" if p["description"] else ""
+    montant = plan_epargne.eur(p["cible_centimes"])
+    return f"✓ Projet financier {fait} : {p['nom']}, {montant}{quand}{detail}. Page Finances."
+
+
+def _suivi(
+    conn: sqlite3.Connection, a: dict, type_: str, titre: str, d: dt.date, jour: dt.date
+) -> str | None:
+    """Crée, remplit ou arrête un suivi libre ; None s'il n'y avait rien à faire."""
+    valeur = str(a.get("valeur") or "").strip()
+    ref = str(a.get("id") or "").strip().lstrip("#")
+    try:
+        if type_ == "creer_suivi":
+            s, fait = suivis.creer(conn, titre, str(a.get("champ") or "nombre"), valeur, jour)
+            if fait is None:
+                return None  # déjà en cours (Claude voit les derniers échanges et peut le renvoyer)
+            return f"✓ Suivi {fait} : {s['nom']} ({suivis.GENRES[s['genre']]}). Page Journal."
+        s = suivis.trouver(conn, int(ref) if re.fullmatch(r"\d{1,9}", ref) else None, titre)
+        if type_ == "arreter_suivi":
+            suivis.arreter(conn, s["id"])
+            return f"✓ Suivi arrêté : {s['nom']}. Ses valeurs sont gardées."
+        if not valeur:
+            raise suivis.SuiviInvalide(f"{s['nom']} : valeur manquante.")
+        clair, change = suivis.noter(conn, s["id"], d, valeur)
+        if not change:
+            return None  # déjà notée
+        return f"✓ {s['nom']}, {jour_en_clair(d, jour)} : {clair}."
+    except suivis.SuiviInvalide as exc:
+        return f"✗ Suivi{f' « {titre} »' if titre else ''} : {exc} Rien n'a changé."
+
+
+def _id(a: dict) -> int | None:
+    ref = str(a.get("id") or "").strip().lstrip("#")
+    return int(ref) if re.fullmatch(r"\d{1,9}", ref) else None
+
+
+def _routine(
+    conn: sqlite3.Connection, a: dict, type_: str, titre: str, maintenant: dt.datetime
+) -> str | None:
+    """Crée ou change une routine (champ = jours, valeur = condition, `etapes`), ou la met en
+    pause, la relance, la supprime (valeur) ; None s'il n'y avait rien à changer."""
+    valeur = str(a.get("valeur") or "").strip()
+    try:
+        if type_ == "gerer_routine":
+            ref = _id(a) or 0
+            if valeur == "supprimer":
+                return f"✓ Routine supprimée : {routines.supprimer(conn, ref)['nom']}."
+            if valeur not in ("pause", "reprendre"):
+                raise routines.RoutineInvalide("je ne sais pas quoi en faire.")
+            r = routines.activer(conn, ref, valeur == "reprendre", maintenant)
+            return f"✓ Routine {'relancée' if valeur == 'reprendre' else 'en pause'} : {r['nom']}."
+        champs = {
+            "nom": titre,
+            "heure": str(a.get("heure_debut") or ""),
+            "jours": str(a.get("champ") or ""),
+            "condition": valeur,
+            "etapes": a.get("etapes"),
+        }
+        if a.get("id") and _id(a) is None:
+            raise routines.RoutineIntrouvable("Routine introuvable.")
+        r, fait = routines.enregistrer(conn, champs, maintenant, _id(a))
+        if fait is None:
+            return None  # déjà enregistrée telle quelle
+        clair = routines.en_clair(r)
+        return f"✓ Routine {fait} : {r['nom']}, {clair['quand']} : {' ; '.join(clair['etapes'])}."
+    except routines.RoutineInvalide as exc:
+        return f"✗ Routine{f' « {titre} »' if titre else ''} : {exc} Rien n'a changé."
+
+
+def _apprentissage(
+    conn: sqlite3.Connection, a: dict, type_: str, titre: str, jour: dt.date
+) -> str | None:
+    valeur = str(a.get("valeur") or "").strip()
+    try:
+        if type_ == "demande_evolution":
+            d = apprentissage.demander(conn, titre, str(a.get("champ") or ""), valeur, jour)
+            if d is None:
+                return None  # déjà notée
+            return f"✓ Demande notée pour Claude Code : {d['titre']}. Page Automatisations."
+        ref = _id(a) or 0
+        if valeur == "accepter":
+            return f"✓ Méthode retenue : {apprentissage.accepter(conn, ref)['titre']}."
+        if valeur == "refuser":
+            return f"✓ Méthode refusée : {apprentissage.refuser(conn, ref)['titre']}."
+        if valeur == "oublier":
+            m = apprentissage.oublier(conn, "methodes", ref)
+            return f"✓ Méthode oubliée : {m['titre']}."
+        raise apprentissage.ApprentissageInvalide("je ne sais pas quoi en faire.")
+    except apprentissage.ApprentissageInvalide as exc:
+        return f"✗ {titre or 'Méthode'} : {exc} Rien n'a changé."
 
 
 def _a_un_plan(conn: sqlite3.Connection, d: dt.date) -> bool:

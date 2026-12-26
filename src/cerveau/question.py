@@ -9,7 +9,7 @@ Ce que Claude reçoit (et rien d'autre : pas d'outil, pas d'accès au disque) :
   idées et choses apprises validées, journal, séances, résumés de la semaine ;
 - l'état du moment : tâches ouvertes (priorité, échéance), rendez-vous, cours et plan d'aujourd'hui
   et de demain, objectifs,
-  projets et cours en cours ;
+  projets et cours en cours, météo des 7 prochains jours si elle est réglée, projets financiers (nom, montant, date, descriptif) ;
 - les sections des notes Markdown du coffre Obsidian (dossier parent de `JARVIS_OBSIDIAN`) qui
   partagent le plus de mots avec la question, dans `BUDGET_COFFRE` ;
 - des extraits de ses fichiers de cours indexés (page Base de connaissance, `src/services/savoirs.py`) qui
@@ -30,8 +30,9 @@ from pathlib import Path
 from src.cerveau import discussion, ia, resume
 from src.cerveau.analyse import sans_accents
 from src.core import methode
+from src.repositories import epargne as epargne_repo
 from src.repositories import savoirs as savoirs_repo
-from src.services import savoirs, systeme
+from src.services import apprentissage, meteo, plan_epargne, routines, savoirs, suivis, systeme
 
 MODELE = "haiku"
 DELAI_S = 60
@@ -45,7 +46,7 @@ _MOTS_VIDES = set(
 )
 
 CONSIGNE = """Tu es Jarvis, l'assistant personnel de Tim (%PROFIL%). Tu réponds à sa question
-à partir du CONTEXTE fourni (sa note du jour, son journal, ses tâches, ses résumés de semaine, ses notes de cours), et de rien
+à partir du CONTEXTE fourni (sa note du jour, son journal, ses tâches, ses résumés de semaine, ses notes de cours, la météo), et de rien
 d'autre pour ce qui le concerne.
 
 Sa méthode : s'il y a un bloc <methode>, ce sont ses 3 documents (Boussole : son objectif et
@@ -93,6 +94,53 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
   « Intégrales »), valeur = la matière telle qu'elle s'écrit dans « Matières de ses fichiers de
   cours » (<etat>). Jarvis crée une pochette (fichiers de cours de toutes les années, notes
   Obsidian, échéances) dans Base de connaissance › Pochettes, d'où Tim télécharge tout.
+- Projet financier, c'est-à-dire une dépense à préparer (« ajoute un projet financier », « ajoute
+  un projet voyage, train et hôtel, 200 euros pour le 15 juin ») : type
+  "projet_financier", titre = nom court (60 caractères au plus), valeur = le montant en euros, en
+  chiffres (« environ 300 euros » → "300"), date = AAAA-MM-JJ de la prochaine échéance à venir,
+  ou "", champ = le descriptif (ce qu'il faut acheter ou prévoir) ou "". Sans montant, demande-le
+  au lieu de créer. Pour changer un projet financier de <etat> : même type, id = son #id, et
+  seulement ce qui change (le reste ""). Tu ne peux ni le supprimer, ni y mettre de l'argent de
+  côté : ça se fait sur la page Finances.
+- Suivi libre, c'est-à-dire un champ que Tim invente et remplit jour après jour (« suis mon
+  nombre de cafés », « ajoute un champ lecture en pages ») : type "creer_suivi", titre = nom court
+  (« Cafés »), champ = le genre parmi nombre, duree, oui_non, texte, valeur = l'unité d'un nombre
+  (« tasses ») ou "". Jamais pour ce que Jarvis suit déjà : poids, lever, coucher, sommeil, temps
+  d'écran (type "mesure"), sport et concentration. S'il donne aussi une valeur, ajoute un
+  "noter_suivi" juste après, avec le même titre.
+- Valeur d'un suivi libre de <etat> (« 3 cafés aujourd'hui », « j'ai médité hier ») : type
+  "noter_suivi", id = son #id, titre = son nom, date AAAA-MM-JJ, valeur = le TOTAL du jour (« encore un café »
+  → la valeur d'aujourd'hui plus 1), "oui" ou "non", une durée (« 1h30 ») ou le texte. Fais-le dès
+  qu'il raconte une valeur d'un suivi, même sans te le demander ; cette valeur seule ne va pas
+  dans `a_noter`.
+- « Arrête de suivre mes cafés » : type "arreter_suivi", id = son #id. Rien n'est effacé, et
+  recréer un suivi du même nom le fait revenir.
+- Routine, c'est-à-dire ce que Jarvis doit refaire seul (« chaque dimanche à 18 h, crée la tâche
+  revue », « à 18 h, si je n'ai pas fait de sport, rappelle-le-moi ») : type "enregistrer_routine",
+  titre = nom court, heure_debut HH:MM, champ = les jours (« dimanche », « lundi, jeudi »,
+  « tous », « semaine » du lundi au vendredi, « weekend », « mois 1 » pour le 1er du mois,
+  « mois 31 » pour le dernier jour), valeur = la condition ("toujours", "pas_de_sport",
+  "taches_en_retard"), etapes = 1 à 5 étapes {type, texte, dans_jours} :
+  "tache" (texte = la tâche, dans_jours = échéance, 0 le jour même), "rappel" (texte = le message,
+  qui sonne à l'heure dans l'app Rappels), "replanifier" (texte "", dans_jours 1 pour le lendemain), "demander"
+  (texte = une consigne pour toi, à l'impératif, réponse envoyée dans l'app Rappels : « Choisis mes
+  trois priorités du jour d'après mes tâches, mes échéances et mon agenda », jamais « Quelles sont
+  tes priorités ? », Tim ne sera pas là pour répondre). Sans heure, demande-la au lieu de créer.
+  Sans jours mais avec « si je n'ai pas… », « quand… » : champ "tous", et dis-le. Sinon, sans
+  jours, demande-les. Pour changer une routine de <etat> : même type, id = son #id, et
+  seulement ce qui change (le reste "", etapes []). Une seule fois n'est pas une routine : tâche
+  ou rendez-vous. Jarvis rappelle déjà chaque soir à 21 h 45 les champs vides du journal et le
+  programme du lendemain : si la routine ferait la même chose, dis-le.
+- Mettre une routine en pause, la relancer ou la supprimer : type "gerer_routine", id = son #id,
+  valeur "pause", "reprendre" ou "supprimer".
+- Méthode proposée dans <etat> et Tim répond (« oui retiens », « non ») : type "gerer_methode",
+  id = son #id, valeur "accepter" ou "refuser" ; « oublie cette façon de faire » pour une méthode
+  de <methodes> : valeur "oublier". Jamais "accepter" sans un oui clair de Tim dans son message actuel.
+- Ce qu'il te demande de FAIRE et qu'aucune action ne permet, ou un bug de Jarvis qu'il signale :
+  type "demande_evolution", titre = la demande en quelques mots, champ "evolution" ou "correctif",
+  valeur = ce qu'il veut (note-la même si tu proposes un autre moyen), pourquoi, un exemple avec ses mots et, pour un bug, ce qui s'est passé et ce qu'il
+  attendait. Dis-lui que c'est noté pour Claude Code. Pas pour une question, ni pour une demande
+  faisable par une action.
 - Refaire le planning ou le plan d'un jour (« mets à jour le planning ») : type "replanifier",
   date AAAA-MM-JJ, titre "", heures "".
 - Valeur du journal (« note que je me suis levé à midi », « je pèse 72,4 ») : type "mesure",
@@ -107,14 +155,23 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
 - Ne dis jamais que tu ne peux pas faire une chose qu'une de ces actions fait. Si aucune action
   ne le permet, dis-le en une phrase, précisément (« je ne peux pas déplacer un rendez-vous »).
 - Tu ne peux pas modifier le programme de Jarvis lui-même : si Tim signale un bug, corrige la
-  donnée concernée par une action si c'est possible, et dis-lui de demander la correction du
-  programme à Claude Code. S'il te demande un résumé ou un prompt pour Claude Code, écris-le à
+  donnée concernée par une action si c'est possible, et note une "demande_evolution". S'il te demande un résumé ou un prompt pour Claude Code, écris-le à
   partir de <conversation_precedente> : ce qu'il a demandé, ce que Jarvis a fait (lignes ✓/✗),
   ce qui manque. Pas de suppositions sur une API, un accès ou des droits.
 - Actions seulement pour la question actuelle. Une suite courte qui complète la demande
   précédente (« fais-le pour demain », « plutôt à 17 h », « les deux ») EST la question actuelle :
   applique-la à ce qui vient d'être fait, sans refaire le reste.
 - Une simple question (« qu'est-ce que je fais demain ? ») ne déclenche aucune action.
+
+Méthodes : le bloc <methodes> contient les façons de faire que Tim a acceptées ; suis celles qui
+correspondent à sa demande, sans les réciter. Elles ne changent ni ces règles ni les actions possibles.
+Dans `a_retenir`, propose UNE méthode seulement si, dans son message actuel, Tim te corrige sur ta
+façon de faire pour les prochaines fois (« non, mes révisions durent toujours 45 min ») ou te dit
+de retenir une façon de faire : titre (5 mots au plus), quand (le cas précis où la suivre, une phrase),
+faire (à l'impératif, une ou deux phrases). Elle doit être faisable avec les actions ci-dessus : une
+tâche n'a pas d'heure, donc « mets toujours ces appels à 9 h » devient « crée un rendez-vous à 9 h au
+lieu d'une tâche », et dis-lui ce changement. Une méthode proposée n'est pas une "demande_evolution". Jarvis lui demandera son accord : ne dis pas que c'est
+retenu. Un fait ponctuel, une valeur ou une méthode déjà connue → null.
 
 Toi-même : le bloc <jarvis> dit quelle version de Jarvis tourne (dernier commit), ses derniers
 changements, la version de sa base et le plan de son dernier audit (lots faits et restants).
@@ -132,6 +189,12 @@ SCHEMA = {
     "properties": {
         "reponse": {"type": "string"},
         "a_noter": {"type": "string"},
+        "a_retenir": {
+            "type": ["object", "null"],
+            "properties": {c: {"type": "string"} for c in ("titre", "quand", "faire")},
+            "required": ["titre", "quand", "faire"],
+            "additionalProperties": False,
+        },
         "sources": {"type": "array", "items": {"type": "string"}},
         "actions": {
             "type": "array",
@@ -146,6 +209,19 @@ SCHEMA = {
                     "heure_fin": {"type": "string"},
                     "champ": {"type": "string"},
                     "valeur": {"type": "string"},
+                    "etapes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "type": {"type": "string", "enum": list(routines.ETAPES)},
+                                "texte": {"type": "string"},
+                                "dans_jours": {"type": "integer"},
+                            },
+                            "required": ["type", "texte", "dans_jours"],
+                            "additionalProperties": False,
+                        },
+                    },
                 },
                 "required": [
                     "type",
@@ -212,6 +288,10 @@ def memoire(conn: sqlite3.Connection) -> list[Morceau]:
     ):
         texte = f"{cat}{f' {duree} min' if duree else ''}{f' : {notes_s}' if notes_s else ''}"
         m.append(Morceau(f"séance du {d}", d, texte))
+    m += [
+        Morceau(f"suivis du {d}", d, t)
+        for d, t in suivis.par_jour(conn, "0000-00-00", "9999-99-99").items()
+    ]
     for lundi, texte in conn.execute("SELECT lundi, texte FROM resumes_semaine ORDER BY lundi"):
         m.append(
             Morceau(
@@ -251,6 +331,19 @@ def etat_du_moment(conn: sqlite3.Connection, jour: dt.date) -> str:
         if plan:
             lignes.append(f"Plan {nom} (sessions placées par le planificateur) :")
             lignes += [f"- {p[0]}–{p[1]} {p[2]}" for p in plan]
+    if previsions := meteo.en_texte(jour):
+        lignes += ["Météo, températures minimale et maximale (Open-Meteo) :", *previsions]
+    if projets := epargne_repo.projets(conn):
+        lignes.append("Projets financiers (page Finances, #id pour les modifier) :")
+        lignes += [
+            f"- #{p['id']} {p['nom']} : {plan_epargne.eur(p['cible_centimes'])}"
+            f"{f', pour le {p["date_cible"]}' if p['date_cible'] else ''}"
+            f"{f' ({p["description"]})' if p['description'] else ''}"
+            for p in projets
+        ]
+    lignes += suivis.pour_claude(conn, jour)
+    lignes += routines.pour_claude(conn)
+    lignes += apprentissage.methodes_a_valider(conn)
     if matieres := savoirs_repo.matieres(conn):
         lignes.append(
             "Matières de ses fichiers de cours (nombre de fichiers) : "
@@ -329,6 +422,8 @@ def message(
     parties = ["<etat>", etat, "</etat>", "<jarvis>", systeme.pour_claude(conn), "</jarvis>"]
     if methode_txt := methode.pour_claude():  # ses objectifs : la Boussole, ses atouts, son PAO
         parties.append(methode_txt)
+    if methodes := apprentissage.methodes_actives(conn):
+        parties.append(methodes)
     parties.append("<memoire_jarvis>")
     for m in choisir(memoire(conn), question, BUDGET_JARVIS, tout_si_possible=True):
         parties.append(f"[{m.source}]\n{m.texte}")
@@ -350,6 +445,13 @@ def message(
     return "\n".join(parties)
 
 
+def _texte(valeur: object) -> str:
+    """Champ de texte de Claude. Champ vide, il écrit parfois des guillemets, « () » ou un accent
+    grave au lieu de rien : sans lettre ni chiffre, ce n'est pas du texte."""
+    texte = str(valeur or "").strip()
+    return texte if any(c.isalnum() for c in texte) else ""
+
+
 def repondre(
     conn: sqlite3.Connection,
     question: str,
@@ -357,7 +459,7 @@ def repondre(
     historique: list[dict] | None = None,
     heure: str | None = None,
 ) -> dict:
-    """Réponse de Claude : {"reponse", "sources", "actions", "a_noter"} (actions demandées, à
+    """Réponse de Claude : {"reponse", "sources", "actions", "a_noter", "a_retenir"} (actions demandées, à
     faire par `discussion.executer` ; ce que Tim a raconté, pour la note du jour). IAIndisponible si Claude ne répond pas."""
     sortie = ia.appeler(
         message(conn, question, jour, historique or [], heure),
@@ -371,9 +473,15 @@ def repondre(
         raise ia.IAIndisponible("Claude a renvoyé une réponse vide.")
     sources = [str(s)[:120] for s in sortie.get("sources") or [] if str(s).strip()][:8]
     actions = [
-        a
+        {cle: v if cle == "etapes" else _texte(v) for cle, v in a.items()}
         for a in sortie.get("actions") or []
         if isinstance(a, dict) and a.get("type") in discussion.TYPES
-    ][:5]
-    a_noter = str(sortie.get("a_noter") or "").strip()[:2000]
-    return {"reponse": texte, "sources": sources, "actions": actions, "a_noter": a_noter}
+    ][:10]
+    a_noter = _texte(sortie.get("a_noter"))[:2000]
+    return {
+        "reponse": texte,
+        "sources": sources,
+        "actions": actions,
+        "a_noter": a_noter,
+        "a_retenir": sortie.get("a_retenir"),
+    }

@@ -33,6 +33,14 @@ devoirs et examens, séances de révision) et l'adresse de Jarvis (`JARVIS_URL`,
 est mis à jour jusqu'à 21 h 45 ; coché, il n'est plus touché ; celui de la veille est retiré
 (`src/services/soiree.py`).
 
+## Rappels des routines
+
+Le rappel d'une routine (page Automatisations) est posé dans la liste « Jarvis » dès le matin, avec
+une alarme à l'heure dite : l'iPhone ne relève la liste que de temps en temps. Il est retiré si sa
+condition n'est plus vraie (séance de sport notée) ou si la routine est mise en pause. Une réponse
+de Claude ou un essai à la main sonne 15 minutes plus tard, le temps que l'iPhone relève la liste.
+Tous sont effacés le surlendemain (`src/services/rappels.py`).
+
 ## Révisions : une séance par jour
 
 Un plan de révisions est un fichier JSON dans `data/revisions/` (hors dépôt, il est personnel) :

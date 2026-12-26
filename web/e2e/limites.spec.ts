@@ -48,3 +48,21 @@ test("téléphone couché : les deux boutons de menu ne se chevauchent pas", asy
     expect(retour.y, chemin).toBeGreaterThanOrEqual(palette.y + palette.height);
   }
 });
+
+test("météo de l'accueil : lignes entières, sans pousser le reste, rien sans réglage", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "Météo du jour" })).toHaveCount(0);
+  const jour = (ciel: string, pluie_pct: number | null) => [{ date: "2028-02-29", ciel, min: -12, max: -10, pluie_pct }];
+  await page.route("**/api/jarvis/meteo", (r) =>
+    r.fulfill({ json: { villes: [{ ville: "Saint-Remy-en-Bouzemont-Saint-Genest-et-Isson", jours: jour("pluie verglaçante", 100) }, { ville: "Lyon", jours: jour("soleil", 10) }] } }),
+  );
+  for (const [width, height] of [[320, 568], [402, 874], [1024, 1366], [1366, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const meteo = page.getByRole("list", { name: "Météo du jour" });
+    await expect(meteo.getByRole("listitem")).toHaveText([/-12\/-10 °C\s*pluie verglaçante 100 %$/, /soleil$/]); // un risque faible n'est pas écrit
+    const { x, width: l } = (await meteo.boundingBox())!;
+    expect(x, `${width} px`).toBeGreaterThanOrEqual(0);
+    expect(x + l, `${width} px`).toBeLessThanOrEqual(width);
+  }
+});

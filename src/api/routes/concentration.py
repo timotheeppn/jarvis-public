@@ -51,11 +51,12 @@ class AjoutConcentration(BaseModel):
 
 
 def _etat_concentration(jour: dt.date) -> dict:
-    """Session active (avec le temps écoulé calculé côté serveur), sessions et total du jour."""
+    """Session active ou en pause (temps écoulé calculé côté serveur), sessions et total du jour."""
     sessions = concentration_svc.du_jour(jour)
     return {
         "date": jour.isoformat(),
         "active": concentration_svc.active(commun.now_local()),
+        "en_pause": concentration_svc.en_pause(commun.now_local()),
         "sessions": sessions,
         "total_min": round(sum(s["duree_min"] or 0 for s in sessions), 1),
     }
@@ -98,6 +99,31 @@ def arreter_concentration() -> dict:
         "arretee": session,
         "journal_focus_min": (journal_svc.lire(session["date"]) or {}).get("focus_min"),
     }
+
+
+@router.post("/concentration/pause")
+def pause_concentration() -> dict:
+    """Met le chrono en pause : la session est enregistrée et le compteur gardé en base, donc
+    commun à tous les appareils. 409 s'il ne tourne pas (rien en cours, ou minuteur).
+    """
+    maintenant = commun.now_local()
+    try:
+        if minuteur_svc.etat(maintenant)["phase"] == "travail":
+            raise concentration_svc.ConcentrationImpossible("Le minuteur tourne, pas le chrono.")
+        concentration_svc.arreter(maintenant, pause=True)
+    except concentration_svc.ConcentrationImpossible as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return _etat_concentration(commun.today_local())
+
+
+@router.post("/concentration/reprendre")
+def reprendre_concentration() -> dict:
+    """Reprend le chrono en pause, compteur là où il était. 409 s'il n'est pas en pause."""
+    try:
+        concentration_svc.reprendre(commun.now_local())
+    except concentration_svc.ConcentrationImpossible as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return _etat_concentration(commun.today_local())
 
 
 def _minuteur(action, *args) -> dict:

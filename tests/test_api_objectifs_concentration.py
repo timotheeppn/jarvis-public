@@ -228,6 +228,54 @@ def test_pause_et_reprise_dans_la_meme_minute(client, horloge):
     assert [s["duree_min"] for s in etat["sessions"]] == [0.5, 1.0]
 
 
+def test_pause_du_chrono_partagee_entre_appareils(client, horloge):
+    """Pause sur l'iPhone : le PC la voit, le compteur garde son temps et la reprise continue."""
+    horloge["t"] = dt.datetime(2026, 12, 10, 9, 0, 0)
+    client.post("/api/v1/concentration/demarrer", headers=H, json={"domaine": "ecole"})
+    horloge["t"] = dt.datetime(2026, 12, 10, 10, 10, 0)
+    assert client.post("/api/v1/concentration/pause", headers=H).status_code == 200
+    assert client.post("/api/v1/concentration/pause", headers=H).status_code == 409
+
+    horloge["t"] = dt.datetime(2026, 12, 10, 10, 30, 0)
+    vu = _m(client).json()["concentration"]  # ce que relit l'autre appareil
+    assert vu["active"] is None
+    assert vu["en_pause"]["ecoule_s"] == 70 * 60 and vu["en_pause"]["domaine"] == "ecole"
+
+    r = client.post("/api/v1/concentration/reprendre", headers=H).json()
+    assert r["en_pause"] is None and r["active"]["domaine"] == "ecole"
+    assert r["active"]["ecoule_s"] == 70 * 60
+    assert client.post("/api/v1/concentration/reprendre", headers=H).status_code == 409
+
+    horloge["t"] = dt.datetime(2026, 12, 10, 10, 40, 0)
+    etat = client.post("/api/v1/concentration/pause", headers=H).json()
+    assert etat["en_pause"]["ecoule_s"] == 80 * 60
+    assert [s["duree_min"] for s in etat["sessions"]] == [70, 10]  # la pause n'est pas comptée
+    etat = client.post("/api/v1/concentration/arreter", headers=H).json()
+    assert etat["en_pause"] is None and etat["total_min"] == 80
+    assert journal_svc.lire("2026-12-10")["focus_min"] == 80  # arrêter en pause n'ajoute rien
+    assert client.post("/api/v1/concentration/arreter", headers=H).status_code == 409
+
+
+def test_pause_du_chrono_oubliee_ou_remplacee(client, horloge):
+    def pause():
+        client.post("/api/v1/concentration/demarrer", headers=H, json={})
+        horloge["t"] += dt.timedelta(minutes=20)
+        assert client.post("/api/v1/concentration/pause", headers=H).json()["en_pause"]
+
+    horloge["t"] = dt.datetime(2026, 12, 10, 9, 0, 0)
+    pause()
+    r = _m(client, "demarrer", travail_min=25, pause_min=5).json()  # le minuteur la remplace
+    assert r["concentration"]["en_pause"] is None
+    assert r["concentration"]["active"]["ecoule_s"] == 0
+    assert client.post("/api/v1/concentration/pause", headers=H).status_code == 409
+    _m(client, "arreter")
+
+    pause()
+    horloge["t"] = dt.datetime(2026, 12, 11, 9, 0, 0)  # le lendemain, elle est oubliée
+    assert client.get("/api/v1/concentration", headers=H).json()["en_pause"] is None
+    assert client.post("/api/v1/concentration/reprendre", headers=H).status_code == 409
+
+
 # ─── Minuteur Pomodoro ───────────────────────────────────────────────
 
 

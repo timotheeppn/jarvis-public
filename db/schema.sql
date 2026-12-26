@@ -282,7 +282,10 @@ CREATE TABLE minuteur_etat (
     pause_longue      INTEGER NOT NULL DEFAULT 0,   -- 1 : pause de 15 min toutes les 4 séances
     cycles            INTEGER NOT NULL DEFAULT 0,   -- séances de travail terminées dans la série
     domaine           TEXT,
-    objectif_id       INTEGER REFERENCES objectifs(id)
+    objectif_id       INTEGER REFERENCES objectifs(id),
+    -- Pause du chrono : temps déjà fait avant la session en cours, et session close par la pause
+    chrono_cumul_s    INTEGER NOT NULL DEFAULT 0 CHECK (chrono_cumul_s >= 0),
+    chrono_session_id INTEGER REFERENCES focus_sessions(id) ON DELETE SET NULL   -- NULL : pas en pause
 );
 
 CREATE TABLE projet_liens (

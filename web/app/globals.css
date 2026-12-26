@@ -640,6 +640,10 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
 }
+/* Au-delà d'une heure, « 1:05 » (ou « 10:05 ») prend la place de « 25 » : chiffres réduits en largeur. */
+.plein-ecran .chiffres[data-heures] {
+  font-size: min(36dvh, 36vw);
+}
 .plein-ecran .chiffres span:last-child {
   color: #77777f;
 }
@@ -677,6 +681,9 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
     grid-auto-flow: column;
     gap: 0.12em;
     font-size: min(62dvh, 30vw);
+  }
+  .plein-ecran .chiffres[data-heures] {
+    font-size: min(62dvh, 22vw);
   }
 }
 

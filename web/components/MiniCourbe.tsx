@@ -17,12 +17,13 @@ export default function MiniCourbe({ valeurs, cible, couleur = "var(--accent)", 
     if (v === null) return;
     d += `${d ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
   });
+  // Dernier point dessiné comme un trait de longueur nulle : rond malgré l'étirement du SVG.
   const dernier = valeurs.length - 1 - [...valeurs].reverse().findIndex((v) => v !== null);
   return (
-    <svg viewBox={`0 0 ${L} ${hauteur}`} preserveAspectRatio="none" className="w-full" style={{ height: hauteur }} aria-hidden>
+    <svg viewBox={`0 0 ${L} ${hauteur}`} preserveAspectRatio="none" className="w-full overflow-visible" style={{ height: hauteur }} aria-hidden>
       {cible !== undefined && <line x1="0" x2={L} y1={y(cible)} y2={y(cible)} stroke="var(--texte-doux)" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
       <path d={d} fill="none" stroke={couleur} strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={x(dernier)} cy={y(valeurs[dernier]!)} r="2.5" fill={couleur} />
+      <path d={`M${x(dernier).toFixed(1)},${y(valeurs[dernier]!).toFixed(1)}h0`} stroke={couleur} strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

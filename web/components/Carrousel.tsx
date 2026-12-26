@@ -41,10 +41,11 @@ export default function Carrousel({ libelle, children, intervalle = 5000 }: { li
       onFocus={() => setPause(true)}
       onBlur={() => setPause(false)}
     >
-      {/* min-h-24 : les diapositives sont superposées (absolute), la zone ne doit pas s'écraser hors HUD.
+      {/* Diapositives superposées dans une même case de grille : la zone prend la hauteur de la plus
+          haute, rien n'est coupé. min-h-24 : elle ne s'écrase pas quand la carte est basse (HUD).
           touch-pan-y : le défilement vertical de la page reste au navigateur, l'horizontal est à nous. */}
       <div
-        className="relative min-h-24 flex-1 touch-pan-y"
+        className="grid min-h-24 flex-1 grid-cols-[minmax(0,1fr)] touch-pan-y"
         onPointerDown={(e) => {
           if (e.pointerType !== "mouse") depart.current = e.clientX;
         }}
@@ -64,7 +65,7 @@ export default function Carrousel({ libelle, children, intervalle = 5000 }: { li
             aria-roledescription="diapositive"
             aria-label={`${n + 1} sur ${slides.length}`}
             inert={n !== courant}
-            className={`carrousel-diapo absolute inset-0 ${n === courant ? "actif" : ""}`}
+            className={`carrousel-diapo col-start-1 row-start-1 ${n === courant ? "actif" : ""}`}
           >
             {s}
           </div>

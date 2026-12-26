@@ -1,7 +1,7 @@
 -- Données de départ d'une base NEUVE (exécutées une fois par init-db, après schema.sql) :
 -- minuteur, liens des projets, catégories du budget et
 -- to-do d'un projet perso d'exemple (à remplacer par le tien). Une base existante n'est jamais touchée par ce fichier.
-INSERT INTO "minuteur_etat" VALUES(1,'inactif',NULL,NULL,NULL,NULL,25,5,0,0,NULL,NULL);
+INSERT INTO "minuteur_etat" VALUES(1,'inactif',NULL,NULL,NULL,NULL,25,5,0,0,NULL,NULL,0,NULL);
 INSERT INTO "projet_liens" VALUES(1,'nlh','Messagerie','https://mail.example.com',1);
 INSERT INTO "projet_liens" VALUES(2,'nlh','Hébergeur (espace client)','https://hebergeur.example.com',2);
 INSERT INTO "projet_liens" VALUES(3,'nlh','Boutique (admin)','https://admin.example.com',3);

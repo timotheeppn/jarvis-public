@@ -431,11 +431,11 @@ test("plein écran : rien n'est coupé au-delà d'une heure", async ({ page }) =
   }
 });
 
-test("bilan : les valeurs de l'axe des histogrammes ne sont pas coupées", async ({ page }) => {
-  await page.goto("/concentration");
-  await page.getByLabel("Minutes", { exact: true }).fill("620"); // « 10 h 20 » : libellé long
-  await page.getByRole("button", { name: "Ajouter à aujourd'hui" }).click();
-  await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("");
+test("bilan : les valeurs de l'axe des histogrammes ne sont pas coupées", async ({ page, request }) => {
+  // Par l'API : après un ajout dans la page, elle se relit, et WebKit fait alors échouer le `goto` suivant.
+  const origine = "http://127.0.0.1:8540";
+  const r = await request.post(`${origine}/api/jarvis/concentration/ajouter`, { headers: { Origin: origine }, data: { minutes: 620, domaine: "ecole" } }); // « 10 h 20 » : libellé long
+  expect(r.ok()).toBe(true);
   await page.goto("/bilan");
   const debuts = await page
     .getByRole("img", { name: /^Concentration par jour :/ })

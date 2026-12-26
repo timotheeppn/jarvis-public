@@ -1,5 +1,6 @@
 // Petite courbe SVG maison : points reliés, valeurs min et max lisibles, résumé texte pour les lecteurs d'écran.
 // `relier` : les jours sans donnée ne coupent pas la ligne (mesures irrégulières, comme le poids).
+// `formatDate` : dates des deux bouts, quand un point n'est pas un jour (moyennes par mois).
 // `onChoisir` : un clic sur un jour le sélectionne (saisie après coup) ; `choisie` le marque.
 type Point = { date: string; valeur: number | null };
 
@@ -12,6 +13,7 @@ export default function Courbe({
   relier = false,
   onChoisir,
   choisie,
+  formatDate,
 }: {
   points: Point[];
   titre: string;
@@ -21,6 +23,7 @@ export default function Courbe({
   relier?: boolean;
   onChoisir?: (date: string) => void;
   choisie?: string;
+  formatDate?: (iso: string) => string;
 }) {
   const valeurs = points.map((p) => p.valeur).filter((v): v is number => v !== null);
   const L = 280;
@@ -57,6 +60,7 @@ export default function Courbe({
   // Année affichée seulement si la courbe en couvre plusieurs (historique de pesées).
   const avecAnnee = points[0].date.slice(0, 4) !== points[points.length - 1].date.slice(0, 4);
   const jour = (iso: string) =>
+    formatDate?.(iso) ??
     new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: avecAnnee ? "2-digit" : undefined, timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
   const resume = `${titre} sur ${periode} : dernier ${format(dernier.valeur!)}, minimum ${format(min)}, maximum ${format(max)}.`;
   return (

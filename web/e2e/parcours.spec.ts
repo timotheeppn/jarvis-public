@@ -490,7 +490,7 @@ test("sport : pesées datées (historique 2025) et nuit notée après coup", asy
   await expect(
     page.getByRole("alert").filter({ hasText: "importée" }),
   ).toContainText("2 pesées importées. 1 ligne non importée");
-  const tableau = page.getByRole("table");
+  const tableau = page.getByRole("table", { name: "Pesées" });
   await expect(tableau.getByRole("row")).toHaveCount(4); // en-tête + 3 pesées
   await expect(
     page.getByRole("img", {
@@ -688,8 +688,10 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   const nouveau = page.getByRole("form", { name: "Nouveau projet" });
   await nouveau.getByLabel("Nom").fill(nom);
   await nouveau.getByLabel("Montant visé (€)").fill("3000");
+  await nouveau.getByLabel("Descriptif (facultatif)").fill("20 h de conduite");
   await nouveau.getByRole("button", { name: "Ajouter" }).click();
   const carte = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: nom }) });
+  await expect(carte).toContainText("20 h de conduite");
   await expect(carte).toContainText(/Atteint (ce mois-ci|en .* · dans \d+ mois)/);
 
   const cote = carte.getByRole("form", { name: `Mettre de côté pour ${nom}` });
@@ -705,9 +707,12 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
   await carte.getByRole("button", { name: `Modifier le projet ${nom}` }).click();
   const edition = carte.getByRole("form", { name: `Modifier ${nom}` });
   await edition.getByLabel("Montant visé (€)").fill("2000");
+  await expect(edition.getByLabel("Descriptif (facultatif)")).toHaveValue("20 h de conduite");
+  await edition.getByLabel("Descriptif (facultatif)").fill("20 h de conduite et casque");
   await edition.getByRole("button", { name: "Enregistrer" }).click();
   await expect(carte).toContainText("500,00 € sur 2 000,00 €");
   await expect(edition).toHaveCount(0);
+  await expect(carte).toContainText("20 h de conduite et casque");
 
   // Épargne possible : enregistrée (au-dessus de 1 500 € pour ne pas gêner les autres appareils)
   // L'enregistrement se lit dans la réponse, pas après un rechargement : les autres appareils

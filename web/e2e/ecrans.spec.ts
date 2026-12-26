@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "./outils";
+import { expect, preparerSante, test } from "./outils";
 
 import { PAGES } from "../lib/pages";
 
@@ -12,6 +12,8 @@ import { PAGES } from "../lib/pages";
  * 3. sur écran tactile, les cibles font au moins 44 × 44 px (Apple HIG) ;
  * et une capture plein écran par page dans test-results/ecrans/<appareil>/ pour relecture.
  */
+
+test.beforeAll(() => preparerSante()); // la page Santé avec ses mesures importées
 
 const CIBLE_MIN = 44;
 const POLICE_MIN = 16;

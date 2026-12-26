@@ -39,11 +39,17 @@ def projet(conn: sqlite3.Connection, projet_id: int) -> sqlite3.Row | None:
 
 
 def creer_projet(
-    conn: sqlite3.Connection, nom: str, cible: int, date_cible: str | None, jour: str
+    conn: sqlite3.Connection,
+    nom: str,
+    cible: int,
+    date_cible: str | None,
+    jour: str,
+    description: str | None = None,
 ) -> int:
     cur = conn.execute(
-        "INSERT INTO epargne_projets (nom, cible_centimes, date_cible, cree_le) VALUES (?, ?, ?, ?)",
-        (nom, cible, date_cible, jour),
+        "INSERT INTO epargne_projets (nom, cible_centimes, date_cible, cree_le, description) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (nom, cible, date_cible, jour, description),
     )
     return int(cur.lastrowid)
 

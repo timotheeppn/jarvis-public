@@ -4,16 +4,40 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Cha
 
 ## Non publié
 
+## 1.1.0 — 26 décembre 2026
+
+Jarvis **s'adapte à toi** : tes propres suivis, des routines qui se lancent seules et des méthodes qu'il retient avec ton accord. La **pause du chrono est commune** au PC, à l'iPhone et à l'iPad, la **météo** et les données de l'**app Santé** arrivent, et Jarvis s'ouvre en **blanc et bleu lavande** avec un nouveau logo.
+
+### Ajouté (météo)
+- **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.
+
+### Ajouté (app Santé)
+- **Import de l'export de l'app Santé de l'iPhone** (`scripts/import_sante.py`, `docs/sante.md`) : pas, distance, calories actives, exercice, cœur au repos, variabilité cardiaque et VO2 max, une valeur par jour, sans compter deux fois l'iPhone et la montre. Les séances et les pesées vont dans le journal, seulement les jours où rien n'est noté. Un nouvel export complète le précédent ; une commande annule tout. Migration 049.
+- **Page Santé** : dernières valeurs, évolution par mois et moyennes par an de ces mesures.
+
+### Ajouté (suivis libres)
+- **Tes propres champs, sans code** : « suis mon nombre de cafés par jour » dans la discussion, ou *Nouveau suivi* dans la page Journal, crée un champ (nombre avec unité, durée, oui/non ou texte). « 3 cafés aujourd'hui » le remplit.
+- Courbes et comptes dans le Bilan ; Claude s'en sert pour répondre et pour le résumé de la semaine. Un suivi arrêté garde son historique. Migration 047.
+
+### Ajouté (automatisations)
+- **Routines** : « chaque dimanche à 18 h, crée la tâche revue » se lance toute seule. Une routine ajoute une tâche, pose un rappel dans l'app Rappels, refait le plan ou interroge Claude, avec une condition au besoin (« si je n'ai pas fait de sport »).
+- **Méthodes apprises** : quand tu corriges Jarvis ou répètes une demande, il propose de retenir la façon de faire. Rien n'est suivi sans ton accord.
+- **Demandes d'évolution** : ce que Jarvis ne sait pas faire, ou un bug que tu lui signales, devient un texte prêt à coller dans Claude Code.
+- Tout se gère dans la discussion ou dans la nouvelle page Automatisations. Migration 048.
+
+### Ajouté (discussion, finances)
+- **Projets financiers depuis la discussion** : « ajoute un projet voyage, train et hôtel, 200 euros pour le 15 juin » crée le projet dans Finances, avec son montant, sa date et son descriptif. Redemandé avec un autre montant ou une autre date, il est modifié, pas doublé. Sans montant, Jarvis le demande.
+- **Descriptif d'un projet** : ce qu'il faut acheter ou prévoir, sur la carte du projet et dans ses formulaires. Migration 046.
+
+### Corrigé (note du jour)
+- Plus de lignes vides « Dit à Jarvis : "" » (ni « () » ou autres signes seuls) dans la note du jour quand tu ne racontes rien à Jarvis.
+
 ### Corrigé (cas limites, `docs/cas-limites.md`)
 - **Dates** : « 29 février » compris (prochaine année bissextile), revue longue un dimanche sur deux même après une semaine 53, durées justes la nuit du changement d'heure.
 - **Agenda** : cours une semaine sur deux ou répétés N fois, séances déplacées ou annulées, placés aux bonnes dates.
 - **Deux appareils** : un journal resté ouvert n'efface plus ce que l'autre a écrit ; doubles appuis et ajouts simultanés comptés une seule fois et en entier.
 - **Écrans** : mots très longs, téléphone de 320 px et iPhone couché ne coupent plus rien, les boutons de menu ne se chevauchent plus.
 - **Saisies impossibles** (date hors calendrier, objectif supprimé) : un message au lieu d'une panne.
-
-## 1.1.0 — 26 décembre 2026
-
-La **pause du chrono est commune** au PC, à l'iPhone et à l'iPad, le plein écran et les tendances ne coupent plus rien, et Jarvis s'ouvre en **blanc et bleu lavande** avec un nouveau logo.
 
 ### Corrigé (concentration)
 - **Pause du chrono commune à tous les appareils** : elle garde le temps affiché (au lieu de revenir à 00:00) et se voit en quelques secondes sur le PC, l'iPhone et l'iPad, qui peuvent la reprendre. Avant, le PC continuait de compter, puis refusait sa propre pause. Une pause laissée jusqu'au lendemain est oubliée (son temps est déjà enregistré). Migration 045.

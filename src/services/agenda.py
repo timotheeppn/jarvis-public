@@ -49,6 +49,7 @@ LISTE_TACHES = "jarvis"
 LISTE_ECOLE = "ecole"
 LISTE_OBJECTIFS = "objectifs"
 PREFIXE_SOIR = "jarvis-soir-"  # rappel de 21 h 45 de la liste Jarvis (src/services/soiree.py)
+PREFIXE_ROUTINE = "jarvis-routine-"  # rappels des routines (src/services/rappels.py)
 AGENDA = "agenda"
 _COLLECTIONS = {
     LISTE_TACHES: ("Jarvis", "VTODO", "#8A5A32FF"),
@@ -278,6 +279,29 @@ def vers_ics(uid: str, etat: dict, maintenant: dt.datetime, distant: str | None 
                 continue
             lignes.append(ligne)
     return "\r\n".join(p for ligne in lignes for p in _plier(ligne)) + "\r\n"
+
+
+def vtodo_rappel(
+    uid: str, titre: str, notes: str, alerte: dt.datetime, maintenant: dt.datetime, url: str = ""
+) -> str:
+    """Rappel de l'app Rappels qui sonne à `alerte` (avec fuseau)."""
+    quand = _utc(alerte)
+    corps = [
+        f"UID:{uid}@jarvis",
+        f"DTSTAMP:{_utc(maintenant)}",
+        f"SUMMARY:{_echapper(titre)}",
+        f"DESCRIPTION:{_echapper(notes)}",
+        "STATUS:NEEDS-ACTION",
+        f"DUE:{quand}",
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        f"DESCRIPTION:{_echapper(titre)}",
+        f"TRIGGER;VALUE=DATE-TIME:{quand}",
+        "END:VALARM",
+    ]
+    if url:
+        corps.insert(4, f"URL:{url}")
+    return ics(["BEGIN:VTODO", *corps, "END:VTODO"])
 
 
 def _date_ical(ligne: str) -> str | None:
@@ -637,8 +661,8 @@ def synchroniser(
         bilan["creees_sur_iphone"] += 1
 
     for href in distants.keys() - liens.keys():  # rappels créés sur l'iPhone
-        if href.startswith(PREFIXE_SOIR):
-            continue  # rappel du soir, géré par src/services/soiree.py
+        if href.startswith((PREFIXE_SOIR, PREFIXE_ROUTINE)):
+            continue  # rappels écrits par soiree.py et rappels.py, pas des tâches
         if conn.execute("SELECT 1 FROM agenda_taches WHERE href = ?", (href,)).fetchone():
             continue  # créé juste au-dessus
         distant = recu(depot.lire(href))
@@ -686,13 +710,15 @@ def synchroniser_maintenant(depot: DepotCalDAV) -> Counter:
             with db_session() as conn:
                 bilan += synchroniser(conn, depot.liste(collection), collection=collection)
         # importés ici : ces modules s'appuient sur celui-ci
-        from src.services import planificateur, soiree
+        from src.services import planificateur, rappels, soiree
 
         with db_session() as conn:
             bilan += synchroniser_rendez_vous(conn, depot.liste(AGENDA))
             bilan += planificateur.synchroniser_plan(conn, depot.liste(AGENDA))
             if soiree.rappel_du_soir(conn, depot.liste(LISTE_TACHES), depot.liste(AGENDA)):
                 bilan["rappel_du_soir"] += 1
+            if n := rappels.preparer(conn, depot.liste(LISTE_TACHES)):
+                bilan["rappels_de_routine"] += n
     return bilan
 
 

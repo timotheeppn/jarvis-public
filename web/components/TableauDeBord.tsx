@@ -6,6 +6,7 @@ import BoutonDiscussion from "@/components/BoutonDiscussion";
 import ChronoVue from "@/components/ChronoVue";
 import { AFaire, type Donnees, Maintenant, Ruban, Statut, Suivi, TitreSection, useJournee } from "@/components/Journee";
 import { LienAnime } from "@/components/Liens";
+import Meteo from "@/components/Meteo";
 import TitreJour from "@/components/TitreJour";
 import { decouper, duree, heure, type Instant } from "@/lib/ecran";
 import { PAGES } from "@/lib/pages";
@@ -78,6 +79,7 @@ export default function TableauDeBord({
     <div className="flex flex-col gap-6 hud:h-[calc(100dvh-2rem-var(--zone-haut)-var(--zone-bas))] hud:gap-5">
       <header className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <TitreJour titre="Aujourd'hui" date={jour} />
+        <Meteo />
         <div className="ecran-raccourcis -mx-3 flex min-w-0 flex-wrap items-center gap-1">
           <Statut journee={journee} />
           {d.semaine?.revue.due && <Link href="/revue">Faire la revue</Link>}

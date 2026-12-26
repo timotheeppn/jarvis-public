@@ -280,7 +280,7 @@ export default function SportVue({ initial }: { initial: TableauSport }) {
               <p className="texte-doux text-sm">Aucune pesée. Ajoute la première, à la date que tu veux.</p>
             ) : (
               <div className="max-h-[26rem] overflow-y-auto pr-1">
-                <table className="w-full text-sm">
+                <table aria-label="Pesées" className="w-full text-sm">
                   <thead className="texte-doux text-left text-xs">
                     <tr>
                       <th className="py-1 font-semibold">Date</th>

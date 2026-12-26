@@ -271,7 +271,7 @@ function ChampEpargneMax({ centimes, agir }: { centimes: number | null; agir: Ag
 function CarteProjet({ p, capacite, agir }: { p: ProjetEpargne; capacite: number; agir: Agir }) {
   const [montant, setMontant] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-  const [edition, setEdition] = useState<{ nom: string; cible: string; date: string } | null>(null);
+  const [edition, setEdition] = useState<{ nom: string; cible: string; date: string; description: string } | null>(null);
   const atteint = p.reste_centimes === 0;
 
   async function enregistrer(ev: React.FormEvent) {
@@ -281,7 +281,7 @@ function CarteProjet({ p, capacite, agir }: { p: ProjetEpargne; capacite: number
     if (!edition.nom.trim()) return setErreur("Donne un nom au projet.");
     if (!cible) return setErreur("Montant visé : un nombre en euros, ex. 1200.");
     setErreur(null);
-    if (await agir(`finances/epargne/projets/${p.id}`, "PATCH", { nom: edition.nom.trim(), cible_centimes: cible, date_cible: edition.date || null })) setEdition(null);
+    if (await agir(`finances/epargne/projets/${p.id}`, "PATCH", { nom: edition.nom.trim(), cible_centimes: cible, date_cible: edition.date || null, description: edition.description.trim() || null })) setEdition(null);
   }
   const part = pourcent(p.couvert_centimes, p.cible_centimes);
 
@@ -314,7 +314,7 @@ function CarteProjet({ p, capacite, agir }: { p: ProjetEpargne; capacite: number
           className="bouton compact !px-2 pointer-coarse:min-w-11"
           aria-label={`Modifier le projet ${p.nom}`}
           aria-expanded={edition !== null}
-          onClick={() => setEdition(edition ? null : { nom: p.nom, cible: versSaisie(p.cible_centimes), date: p.date_cible ?? "" })}
+          onClick={() => setEdition(edition ? null : { nom: p.nom, cible: versSaisie(p.cible_centimes), date: p.date_cible ?? "", description: p.description ?? "" })}
         >
           <Pencil aria-hidden size={16} />
         </button>
@@ -348,6 +348,10 @@ function CarteProjet({ p, capacite, agir }: { p: ProjetEpargne; capacite: number
               <input type="date" className="champ compact" value={edition.date} onChange={(ev) => setEdition({ ...edition, date: ev.target.value })} />
             </label>
           </div>
+          <label className="flex flex-col gap-1 text-xs font-semibold">
+            Descriptif (facultatif)
+            <textarea className="champ compact" rows={2} maxLength={500} value={edition.description} onChange={(ev) => setEdition({ ...edition, description: ev.target.value })} />
+          </label>
           <div className="flex gap-2">
             <button type="submit" className="bouton bouton-principal compact text-sm">
               Enregistrer
@@ -358,6 +362,7 @@ function CarteProjet({ p, capacite, agir }: { p: ProjetEpargne; capacite: number
           </div>
         </form>
       )}
+      {p.description && !edition && <p className="text-sm break-words whitespace-pre-line">{p.description}</p>}
       <span className="h-2.5 overflow-hidden rounded-full bg-[var(--bord-verre)]" role="img" aria-label={`${p.nom} : ${part} % mis de côté`}>
         <span className="barre block h-full rounded-full" style={{ width: `${part}%`, background: atteint ? "var(--ok)" : "var(--accent)" }} />
       </span>
@@ -402,7 +407,7 @@ export default function FinancesVue({ initial, epargne, banque }: { initial: Tab
   const [e, setE] = useState(epargne);
   const [erreur, setErreur] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [projet, setProjet] = useState({ nom: "", cible: "", date: "" });
+  const [projet, setProjet] = useState({ nom: "", cible: "", date: "", description: "" });
   const [frais, setFrais] = useState({ nom: "", montant: "" });
   const [livret, setLivret] = useState({ nom: "", solde: "" });
 
@@ -450,9 +455,9 @@ export default function FinancesVue({ initial, epargne, banque }: { initial: Tab
     const cible = enCentimes(projet.cible);
     if (!projet.nom.trim()) return setErreur("Donne un nom au projet.");
     if (!cible) return setErreur("Montant visé : un nombre en euros, ex. 1 200.");
-    if (await agirEpargne("finances/epargne/projets", "POST", { nom: projet.nom.trim(), cible_centimes: cible, date_cible: projet.date || null })) {
+    if (await agirEpargne("finances/epargne/projets", "POST", { nom: projet.nom.trim(), cible_centimes: cible, date_cible: projet.date || null, description: projet.description.trim() || null })) {
       setMessage(`Projet ajouté : ${projet.nom.trim()}.`);
-      setProjet({ nom: "", cible: "", date: "" });
+      setProjet({ nom: "", cible: "", date: "", description: "" });
     }
   }
 
@@ -535,6 +540,10 @@ export default function FinancesVue({ initial, epargne, banque }: { initial: Tab
           <button type="submit" className="bouton bouton-principal flex items-center justify-center gap-2">
             <Plus aria-hidden size={18} /> Ajouter
           </button>
+          <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-4">
+            Descriptif (facultatif)
+            <input className="champ" maxLength={500} placeholder="Ce qu'il faut acheter ou prévoir" value={projet.description} onChange={(ev) => setProjet({ ...projet, description: ev.target.value })} />
+          </label>
           <p className="texte-doux text-xs sm:col-span-4">Sans date, Jarvis estime quand le projet sera prêt. Les projets sont financés l&apos;un après l&apos;autre : ceux dont la date est la plus proche d&apos;abord, puis ceux sans date.</p>
         </form>
       </section>

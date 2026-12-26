@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import datetime as dt
 
+from src.database.connection import db_session
 from src.services import budget as budget_svc
 from src.services import epargne as epargne_svc
 from src.services import journal as journal_svc
 from src.services import objectifs as objectifs_svc
+from src.services import suivis as suivis_svc
 
 PERIODES = {"semaine": 7, "mois": 30}
 
@@ -58,12 +60,15 @@ def bilan(periode: str, jour: dt.date) -> dict:
     precedente = _serie(jour - dt.timedelta(days=n), n)
     objectifs = [o for o in objectifs_svc.liste_jarvis(jour) if o["statut"] == "actif"]
     budget = budget_svc.tableau(jour.isoformat()[:7], jour)
+    with db_session() as conn:
+        suivis = suivis_svc.series(conn, jour, n)
     return {
         "periode": periode,
         "jours": n,
         "debut": serie[0]["date"],
         "fin": serie[-1]["date"],
         "serie": serie,
+        "suivis": suivis,
         "totaux": _totaux(serie),
         "precedent": _totaux(precedente),
         "objectifs": {

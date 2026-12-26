@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import Barres from "@/components/Barres";
 import Courbe from "@/components/Courbe";
+import SuivisBilan from "@/components/SuivisBilan";
 import { euros } from "@/lib/argent";
 import { appel, ErreurApi } from "@/lib/client";
 import type { Bilan, TotauxBilan } from "@/lib/types";
@@ -132,6 +133,7 @@ export default function BilanVue({ initial }: { initial: Bilan }) {
           <Courbe titre="Sommeil" periode={`${b.jours} jours`} couleur="var(--ok)" points={b.serie.map((p) => ({ date: p.date, valeur: p.sommeil_min }))} format={(v) => duree(v)} />
           <Courbe titre="Poids" periode={`${b.jours} jours`} relier points={b.serie.map((p) => ({ date: p.date, valeur: p.poids_kg }))} format={(v) => `${v.toFixed(1).replace(".", ",")} kg`} />
         </section>
+        <SuivisBilan suivis={b.suivis} jours={b.jours} />
         <section className="verre bloc flex flex-col gap-3 p-5" aria-labelledby="titre-objectifs-bilan">
           <h2 id="titre-objectifs-bilan" className="flex items-baseline justify-between text-xs font-bold tracking-widest uppercase texte-doux">
             Objectifs actifs

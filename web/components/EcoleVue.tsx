@@ -85,7 +85,7 @@ function Travaux({ titre, liste, agir, examens }: { titre: string; liste: Travai
                   onChange={(ev) => agir(`ecole/travaux/${t.id}`, "PATCH", { fait: ev.target.checked })}
                 />
                 <label htmlFor={`tr-${t.id}`} className="min-w-0 flex-1 basis-40">
-                  <span className={`block font-semibold ${t.statut === "fait" ? "texte-doux line-through" : ""}`}>{t.titre}</span>
+                  <span className={`block min-w-0 [overflow-wrap:anywhere] font-semibold ${t.statut === "fait" ? "texte-doux line-through" : ""}`}>{t.titre}</span>
                   <span className="block text-xs" style={{ color: e.couleur ?? "var(--texte-doux)" }}>
                     {t.cours_code ? `${t.cours_code} · ` : ""}
                     {e.texte}
@@ -219,7 +219,7 @@ export default function EcoleVue({ initial }: { initial: TableauEcole }) {
                 ))}
               </ul>
             )}
-            <form onSubmit={ajouterCours} className="grid grid-cols-[5rem_1fr] gap-2" aria-label="Ajouter un cours">
+            <form onSubmit={ajouterCours} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2" aria-label="Ajouter un cours">
               <input className="champ compact text-sm" aria-label="Code du cours" placeholder="MT01" maxLength={20} value={cours.code} onChange={(e) => setCours({ ...cours, code: e.target.value })} />
               <input className="champ compact text-sm" aria-label="Intitulé du cours" placeholder="Intitulé" maxLength={200} value={cours.intitule} onChange={(e) => setCours({ ...cours, intitule: e.target.value })} />
               <input className="champ compact text-sm" aria-label="Semestre" placeholder="A26" maxLength={40} value={cours.semestre} onChange={(e) => setCours({ ...cours, semestre: e.target.value })} />

@@ -295,15 +295,15 @@ export default function TachesJour({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-44">
           <h2 id="titre-taches-libres" className="text-xs font-bold tracking-widest uppercase texte-doux">
             Tâches
           </h2>
           <p className="texte-doux text-xs">Hors objectif : note du jour, devoirs, examens et celles ajoutées ici.</p>
         </div>
         {calendrier && (
-        <div className="flex shrink-0 rounded-xl border border-[var(--bord-verre)] p-0.5" role="group" aria-label="Vue des tâches">
+        <div className="flex max-w-full shrink-0 flex-wrap rounded-xl border border-[var(--bord-verre)] p-0.5" role="group" aria-label="Vue des tâches">
           {(
             [
               ["liste", "Liste", List],

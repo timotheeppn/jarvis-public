@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { Journal, Seance } from "@/lib/types";
 
@@ -50,6 +50,8 @@ function apercu(j: Journal | null): { cle: string; libelle: string; texte: strin
  * Les champs sont gardés en texte (ce que l'utilisateur tape) et convertis à l'envoi : un nombre
  * illisible bloque l'envoi au lieu de partir vide, ce qui effacerait la valeur déjà enregistrée
  * (l'API fusionne : un champ envoyé à null est effacé).
+ * Seuls les champs changés ici partent : la page restée ouverte sur le PC n'efface pas ce que
+ * l'iPhone (ou le chrono) a écrit entre-temps.
  */
 export default function JournalForm({ date, journal, categories }: Props) {
   const router = useRouter();
@@ -66,6 +68,7 @@ export default function JournalForm({ date, journal, categories }: Props) {
   const deja = apercu(journal);
   const [etat, setEtat] = useState<{ type: "ok" | "erreur"; texte: string } | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  const envoye = useRef({ ...valeurs, seances, sansSport }); // dernier état connu du serveur
 
   const maj = (cle: keyof typeof valeurs) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setValeurs((v) => ({ ...v, [cle]: e.target.value }));
@@ -80,13 +83,20 @@ export default function JournalForm({ date, journal, categories }: Props) {
       if (Number.isNaN(n)) invalides.push(nom);
       return n;
     };
-    const corps = {
+    const avant = envoye.current;
+    const complet = {
       ...valeurs,
       focus_min: nombre(valeurs.focus_min, "Concentration"),
       ecran_min: nombre(valeurs.ecran_min, "Temps d'écran"),
       seances: seances.filter((s) => s.categorie),
       sans_sport: sansSport && seances.length === 0,
     };
+    const sport = JSON.stringify([seances, sansSport]) !== JSON.stringify([avant.seances, avant.sansSport]);
+    const corps = Object.fromEntries(
+      Object.entries(complet).filter(([cle]) =>
+        cle === "seances" || cle === "sans_sport" ? sport : valeurs[cle as keyof typeof valeurs] !== avant[cle as keyof typeof valeurs],
+      ),
+    );
     if (invalides.length) {
       setEtat({ type: "erreur", texte: `${invalides.join(", ")} : nombre attendu (ex. 45). Rien n'a été enregistré.` });
       return;
@@ -96,6 +106,7 @@ export default function JournalForm({ date, journal, categories }: Props) {
     try {
       const r = await fetch(`/api/jarvis/journal/${date}`, { method: "PUT", body: JSON.stringify(corps) });
       if (r.ok) {
+        envoye.current = { ...valeurs, seances, sansSport };
         setEtat({ type: "ok", texte: "Journée enregistrée." });
         router.refresh();
       } else {

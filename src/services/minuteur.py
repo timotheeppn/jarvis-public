@@ -164,6 +164,11 @@ def demarrer(
             raise MinuteurImpossible("Le minuteur tourne déjà.")
         if conc._active(conn):
             raise MinuteurImpossible("Le chrono tourne déjà : arrête-le d'abord.")
+        if (
+            objectif_id is not None
+            and not conn.execute("SELECT 1 FROM objectifs WHERE id = ?", (objectif_id,)).fetchone()
+        ):
+            raise MinuteurImpossible("Objectif introuvable.")
         _ecrire(
             conn,
             travail_min=travail_min,

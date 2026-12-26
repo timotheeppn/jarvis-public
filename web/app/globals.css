@@ -205,7 +205,7 @@ html {
 }
 .page {
   overflow-x: clip;
-  padding: calc(3.5rem + var(--zone-haut)) calc(0.75rem + var(--zone-droite)) calc(2.5rem + var(--zone-bas)) calc(0.75rem + var(--zone-gauche));
+  padding: calc(4rem + var(--zone-haut)) calc(0.75rem + var(--zone-droite)) calc(2.5rem + var(--zone-bas)) calc(0.75rem + var(--zone-gauche));
 }
 
 @media (min-width: 1024px) and (orientation: landscape), (min-width: 1024px) and (pointer: fine) {
@@ -271,6 +271,7 @@ body {
   font-feature-settings: "ss01", "cv11";
   font-size: 16px;
   line-height: 1.55;
+  overflow-wrap: break-word; /* un mot ou un lien très long passe à la ligne au lieu de sortir */
   background: var(--fond-1);
   background-attachment: fixed;
 }
@@ -690,8 +691,9 @@ html[data-direction="haut"]::view-transition-new(root) { animation-name: vt-vien
 /* Contrôle segmenté Chrono | Minuteur, pastilles de préréglage */
 .segment {
   display: inline-flex;
+  flex-wrap: wrap; /* petit écran ou texte agrandi */
   padding: 3px;
-  border-radius: 999px;
+  border-radius: 26px;
   border: 1px solid var(--bord-verre);
   background: var(--verre);
 }

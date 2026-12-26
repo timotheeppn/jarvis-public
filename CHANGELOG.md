@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Cha
 
 ## Non publié
 
+### Corrigé (cas limites, `docs/cas-limites.md`)
+- **Dates** : « 29 février » compris (prochaine année bissextile), revue longue un dimanche sur deux même après une semaine 53, durées justes la nuit du changement d'heure.
+- **Agenda** : cours une semaine sur deux ou répétés N fois, séances déplacées ou annulées, placés aux bonnes dates.
+- **Deux appareils** : un journal resté ouvert n'efface plus ce que l'autre a écrit ; doubles appuis et ajouts simultanés comptés une seule fois et en entier.
+- **Écrans** : mots très longs, téléphone de 320 px et iPhone couché ne coupent plus rien, les boutons de menu ne se chevauchent plus.
+- **Saisies impossibles** (date hors calendrier, objectif supprimé) : un message au lieu d'une panne.
+
 ## 1.1.0 — 26 décembre 2026
 
 La **pause du chrono est commune** au PC, à l'iPhone et à l'iPad, le plein écran et les tendances ne coupent plus rien, et Jarvis s'ouvre en **blanc et bleu lavande** avec un nouveau logo.

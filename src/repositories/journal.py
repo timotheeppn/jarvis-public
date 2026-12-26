@@ -62,6 +62,18 @@ def ecrire_colonne(conn: sqlite3.Connection, date_entry: str, colonne: str, vale
     )
 
 
+def ajouter_focus(conn: sqlite3.Connection, date_entry: str, minutes: int) -> int:
+    """Ajoute des minutes au focus_min du jour, plafonné à 24 h, en une seule instruction : deux
+    ajouts simultanés comptent tous les deux. Renvoie le nouveau total."""
+    return conn.execute(
+        "INSERT INTO journal_quotidien (date_entry, focus_min) VALUES (?, min(?, 1440)) "
+        "ON CONFLICT(date_entry) DO UPDATE SET "
+        "focus_min = min(coalesce(focus_min, 0) + excluded.focus_min, 1440), "
+        "maj_le = datetime('now', 'localtime') RETURNING focus_min",
+        (date_entry, minutes),
+    ).fetchone()[0]
+
+
 def pesees(conn: sqlite3.Connection) -> list[dict]:
     return [
         dict(r)

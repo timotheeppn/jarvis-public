@@ -71,6 +71,9 @@ class SaisieInvalide(ValueError):
     """Message montré à l'utilisateur (422)."""
 
 
+PREMIERE_REVUE_LONGUE = dt.date(2026, 12, 21)  # lundi de la semaine qu'elle prépare
+
+
 def lundi(jour: dt.date) -> dt.date:
     return jour - dt.timedelta(days=jour.weekday())
 
@@ -86,8 +89,9 @@ def lundi_valide(texte: str) -> str:
 
 
 def revue_longue(lundi_suivant: dt.date) -> bool:
-    """Un dimanche sur deux, la revue dure 30 min : quand la semaine qui suit est paire."""
-    return lundi_suivant.isocalendar().week % 2 == 0
+    """Un dimanche sur deux, la revue dure 30 min. Compté en semaines depuis un lundi fixe, pas par
+    le numéro de semaine : après une semaine 53 vient la 1, deux impaires de suite."""
+    return (lundi_suivant - PREMIERE_REVUE_LONGUE).days // 7 % 2 == 0
 
 
 def _cible_texte(code: str, cible: float | None, textes: dict) -> str:

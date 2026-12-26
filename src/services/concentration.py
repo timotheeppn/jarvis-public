@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import datetime as dt
 
+from src.core.tz import secondes_reelles
 from src.database.connection import db_session
+from src.repositories import journal as journal_repo
 from src.services import journal as journal_svc
 
 
@@ -33,7 +35,7 @@ def _debut(session: dict) -> dt.datetime:
 
 def _secondes(maintenant: dt.datetime, session: dict) -> float:
     """Secondes écoulées depuis le début de la session, jamais négatives (horloge reculée)."""
-    return max((maintenant.replace(tzinfo=None) - _debut(session)).total_seconds(), 0)
+    return max(secondes_reelles(_debut(session), maintenant.replace(tzinfo=None)), 0)
 
 
 def active(maintenant: dt.datetime) -> dict | None:
@@ -111,7 +113,7 @@ def demarrer(
     lié n'existe pas.
     """
     date_session = maintenant.date().isoformat()
-    with db_session() as conn:
+    with db_session(ecriture=True) as conn:
         if _active(conn):
             raise ConcentrationImpossible("Une session est déjà en cours.")
         if (
@@ -191,11 +193,8 @@ def arreter(maintenant: dt.datetime, pause: bool = False) -> dict:
 
 def ajouter_au_journal(date_entry: str, minutes: float) -> int:
     """Ajoute `minutes` (arrondies) au focus_min du jour, sans toucher aux autres champs."""
-    existant = journal_svc.lire(date_entry) or {}
-    fusion = {k: existant.get(k) for k in journal_svc.normaliser({})}
-    fusion["focus_min"] = min((existant.get("focus_min") or 0) + round(minutes), 1440)
-    journal_svc.enregistrer(date_entry, fusion)
-    return fusion["focus_min"]
+    with db_session() as conn:
+        return journal_repo.ajouter_focus(conn, date_entry, round(minutes))
 
 
 def du_jour(jour: dt.date) -> list[dict]:
@@ -240,7 +239,7 @@ def ajouter_manuel(
     if debut.date() != fin.date():  # pas de session à cheval sur minuit : on la fait partir à 0 h
         debut = dt.datetime.combine(fin.date(), dt.time(0))
     date_session = fin.date().isoformat()
-    with db_session() as conn:
+    with db_session(ecriture=True) as conn:
         heure = debut.replace(second=0)
         while conn.execute(
             "SELECT 1 FROM focus_sessions WHERE date_session = ? AND heure_debut = ? AND source = 'manual'",
@@ -281,7 +280,7 @@ def _ajouter_seance(
     if fin.date() != debut.date():  # pas de session à cheval sur minuit : on la coupe à 23 h 59
         fin = dt.datetime.combine(debut.date(), dt.time(23, 59))
     date_session = debut.date().isoformat()
-    with db_session() as conn:
+    with db_session(ecriture=True) as conn:
         if conn.execute(
             "SELECT 1 FROM focus_sessions WHERE source = 'manual' AND debut_ts = ? AND duree_min = ?",
             (debut.isoformat(), float(minutes)),

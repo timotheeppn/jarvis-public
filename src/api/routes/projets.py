@@ -109,7 +109,7 @@ def ajouter_tache_projet(phase_id: int, saisie: Libelle) -> dict:
 @router.patch("/projet-taches/{tache_id}")
 def cocher_tache_projet(tache_id: int, saisie: TacheMaj) -> dict:
     """Coche / décoche une tâche de projet. 404 si elle n'existe pas."""
-    if not projets_svc.cocher_tache_jarvis(tache_id, saisie.fait):
+    if not projets_svc.cocher_tache_jarvis(tache_id, bool(saisie.fait)):
         raise HTTPException(404, "Tâche introuvable")
     return projets_svc.tableau(commun.today_local())
 
@@ -156,6 +156,6 @@ def supprimer_note_projet(note_id: int) -> dict:
 @router.patch("/projet-todo/{todo_id}")
 def cocher_todo(todo_id: int, saisie: TacheMaj) -> dict:
     """Coche / décoche un point de la to-do NLH (ou d'un projet). 404 s'il n'existe pas."""
-    if not projets_svc.cocher_todo_jarvis(todo_id, saisie.fait):
+    if not projets_svc.cocher_todo_jarvis(todo_id, bool(saisie.fait)):
         raise HTTPException(404, "Tâche introuvable")
     return projets_svc.tableau(commun.today_local())

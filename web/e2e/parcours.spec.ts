@@ -384,6 +384,7 @@ test("chrono : pause et reprise suivies par un second appareil", async ({ page, 
   await autre.goto("/concentration");
 
   await page.getByRole("button", { name: "Commencer" }).click();
+  await expect(page.getByRole("button", { name: "Arrêter" })).toBeVisible(); // séance ouverte sur le serveur : l'autre peut la lire
   await autre.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // sans attendre la relecture au repos
   await expect(autre.getByRole("button", { name: "Arrêter" })).toBeVisible();
   await expect(page.getByRole("timer")).not.toHaveAttribute("aria-label", "Temps écoulé : 00:00");

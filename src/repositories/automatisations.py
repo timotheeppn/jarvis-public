@@ -1,10 +1,10 @@
-"""Requêtes sur `routines`, `methodes` et `demandes` (page Automatisations)."""
+"""Requêtes sur `routines`, `methodes`, `faits` et `demandes`."""
 
 from __future__ import annotations
 
 import sqlite3
 
-TABLES = ("routines", "methodes", "demandes")
+TABLES = ("routines", "methodes", "faits", "demandes")
 
 
 def liste(conn: sqlite3.Connection, table: str) -> list[dict]:

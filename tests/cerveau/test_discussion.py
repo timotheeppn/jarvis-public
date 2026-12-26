@@ -531,3 +531,71 @@ def test_claude_voit_les_projets_financiers(conn):
     )
     pid = conn.execute("SELECT id FROM epargne_projets").fetchone()[0]
     assert f"- #{pid} Voyage : 200 €, pour le 2027-06-15" in question.etat_du_moment(conn, JOUR)
+
+
+def _soldes(conn) -> dict[str, int]:
+    return dict(conn.execute("SELECT nom, solde_centimes FROM epargne_livrets").fetchall())
+
+
+def _dire(conn, message: str, *actions: dict) -> list[str]:
+    return discussion.executer(conn, list(actions), JOUR, MAINTENANT, lambda d: [], message)
+
+
+def _livret(titre: str, operation: str, valeur: str) -> dict:
+    return _action("livret", titre=titre, champ=operation, valeur=valeur)
+
+
+def test_virement_vers_un_livret(conn):
+    solde = _livret("Livret A", "solde", "2500")
+    assert _dire(conn, "j'ai 2 500 € sur mon livret A", solde) == [
+        "✓ Livret A : 2\u202f500 €. Page Finances."
+    ]
+    ajout = _livret("livret a", "ajout", "150")
+    assert _dire(conn, "j'ai viré 150 euros vers mon livret A", ajout) == [
+        "✓ Livret A : 2\u202f650 € (avant : 2\u202f500 €). Page Finances."
+    ]
+    # Claude relit l'échange d'avant et renvoie l'ajout : il ne compte pas une deuxième fois
+    for message in ("merci !", "et demain, j'ai quoi à 15 h ?", ""):
+        assert _dire(conn, message, ajout)[0].startswith("✗ Livret")
+    assert _soldes(conn) == {"Livret A": 265000}
+
+
+def test_virement_entre_deux_livrets_et_refus(conn):
+    conn.execute(
+        "INSERT INTO epargne_livrets (nom, solde_centimes, maj_le) "
+        "VALUES ('Livret A', 100000, '2026-12-01'), ('LDDS Banque', 0, '2026-12-01')"
+    )
+    message = "passe 1 200,50 € puis 80 € de mon livret A à mon LDD, et 80 sur mon PEL"
+    comptes = _dire(
+        conn,
+        message,
+        _livret("Livret A", "retrait", "1200.50"),  # plus que le solde
+        _livret("Livret A", "retrait", "80"),
+        _livret("LDD", "ajout", "80"),
+        _livret("PEL", "ajout", "80"),  # solde inconnu
+        _livret("Livret A", "doubler", "80"),
+        _livret("", "ajout", "80"),
+        _livret("Livret A", "ajout", "0"),
+    )
+    assert [c[0] for c in comptes] == ["✗", "✓", "✓", "✗", "✗", "✗", "✗"]
+    assert "il n'y a que 1\u202f000 €" in comptes[0] and "dis-moi d'abord son solde" in comptes[3]
+    assert _soldes(conn) == {"Livret A": 92000, "LDDS Banque": 8000}
+
+
+def test_relever_les_comptes_depuis_la_discussion(conn, monkeypatch):
+    from src.services import banque
+
+    relever = _action("relever_comptes")
+    assert _dire(conn, "actualise mes comptes", relever)[0].startswith("✗ Comptes : aucune banque")
+    monkeypatch.setattr(banque, "relever_bientot", lambda *a: "lancee")
+    solde = _livret("Livret A", "solde", "10")
+    comptes = _dire(conn, "j'ai 10 € sur mon livret A, actualise tout", solde, relever)
+    assert len(comptes) == 2 and comptes[1].startswith("✓ Je relis tes comptes")
+
+
+def test_claude_voit_le_nom_des_livrets_pas_leur_solde(conn):
+    from src.cerveau import question
+
+    _dire(conn, "987 €", _livret("Livret A", "solde", "987"))
+    etat = question.etat_du_moment(conn, JOUR)
+    assert "Livrets (soldes sur la page Finances) : Livret A" in etat and "987" not in etat

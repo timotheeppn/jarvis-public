@@ -49,6 +49,7 @@ Le fichier est servi en flux par `GET /api/v1/savoirs/fichiers/{id}/contenu`, ap
 ```
 
 - Une route ne contient pas de SQL ; un service ne connaît pas HTTP ; un repository reçoit `conn` en premier argument et ne fait jamais `commit`.
+- `src/cerveau/regles.py` (règles), `src/services/tendances.py` et `habitudes.py` (statistiques), `veille.py` (notifications) : aucun appel à Claude, voir `docs/habitudes.md`.
 - Les calculs purs (dates, planificateur, normalisation) sont des fonctions séparées, testées sans base.
 - Les appels à Claude passent tous par `src/cerveau/ia.py` (`claude -p`, sortie JSON validée par un schéma) ; `JARVIS_IA=0` les coupe (tests, CI).
 - La météo (`src/services/meteo.py`, `GET /api/v1/meteo`) vient d'Open-Meteo pour les villes de `METEO_VILLES` ; seules leurs coordonnées sortent du PC. Gardée 30 min en mémoire, lue par le navigateur après l'affichage de l'accueil ; sans réglage ou sans réseau, elle disparaît. Les tests ne l'appellent jamais.
@@ -63,9 +64,10 @@ SQLite, un seul fichier (`db/jarvis.db`, ou `JARVIS_DB`). Les tables principales
 | Journal et corps | `journal_quotidien`, `journal_seances`, `suivis` et `suivi_valeurs` (champs créés par Tim, `src/services/suivis.py`), `sante_jours` et `sante_journal` (export de l'app Santé, `docs/sante.md`), `focus_sessions`, `minuteur_etat` |
 | Objectifs, tâches, plan | `objectifs`, `taches`, `plan_creneaux` |
 | Note du jour (cerveau) | `notes_jour`, `note_blocs`, `propositions`, `actions`, `resumes_semaine` |
-| Automatisations | `routines`, `methodes`, `demandes` (`src/services/routines.py`, `apprentissage.py`) |
+| Automatisations | `routines`, `demandes` (`src/services/routines.py`, `apprentissage.py`) |
+| Ce que Jarvis sait | `faits`, `methodes` (`apprentissage.py`), `regles_valeurs`, `regles_proposees` (`docs/habitudes.md`) |
 | Agenda (Radicale) | `rendez_vous`, `agenda_rendez_vous`, `agenda_taches` |
-| École | `cours_ecole`, `revisions_taches` |
+| École | `cours_ecole`, `revisions_taches`, `revisions_faites` |
 | Savoirs (index des fichiers de cours) | `savoirs_fichiers`, `savoirs_racines`, recherche FTS5 `savoirs_recherche` |
 | Projets, Pilote, Finances | `projets`, `projet_*`, `pilote_*`, `budget_*`, `banque_*` (Enable Banking, `docs/banque.md`), `epargne_*` (livrets, projets ; plan par règles : `src/services/plan_epargne.py`), `comptes`, `soldes_comptes` |
 | Héritées de DynaStasis (lignes gardées, plus lues) | `semaines_audit`, `score_config`, `modes_config`, `logos_gpa` |
@@ -93,7 +95,7 @@ Quand quelque chose cloche, Jarvis le note dans `~/.local/state/jarvis/jarvis.lo
 - les erreurs du relais Next.js et des pages quand l'API ne répond pas ;
 - les erreurs JavaScript non gérées du navigateur (message, fichier, ligne, page ; 30 par minute au plus).
 
-Jamais de données saisies (pas le texte des notes, pas les montants), ni les clics. La page **Logs** (`/logs`, lien depuis Système et dans le menu) affiche les 200 dernières entrées avec un filtre par niveau ; **Copier** met les lignes dans le presse-papiers pour les coller à Claude. Les sorties brutes des serveurs restent dans `api.log` et `web.log`, à côté.
+Jamais de données saisies (pas le texte des notes, pas les montants), ni les clics. L'onglet **Logs** de Système (`/systeme?vue=logs`) affiche les 200 dernières entrées avec un filtre par niveau ; **Copier** met les lignes dans le presse-papiers pour les coller à Claude. Les sorties brutes des serveurs restent dans `api.log` et `web.log`, à côté.
 
 Si l'API n'est pas encore prête (démarrage, migrations), les pages affichent « Jarvis démarre… » et réessaient toutes les 2 s.
 

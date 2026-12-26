@@ -72,6 +72,7 @@ export type Tache = {
   date_echeance: string | null;
   priorite?: number; // 1 (urgent) à 3
   genre?: "devoir" | "examen" | null; // école : devoir ou examen
+  important?: boolean; // son retard mérite une alerte (devoir, examen, P1 ; jamais une révision)
   cours?: string | null; // code de l'UV
 };
 
@@ -237,10 +238,13 @@ export type PlanRevisions = {
   plan: string;
   nom: string;
   source: string | null; // lien vers le plan (artefact), https seulement
-  total: number;
-  faites: number;
   fin: string | null;
+  a_jour: boolean; // faux : les créneaux restants sont redistribués chaque matin
+  uvs: { uv: string; faites_min: number; prevues_min: number }[];
   aujourdhui: { titre: string; fait: boolean }[];
+  prochains: { date: string; seances: string[] }[];
+  laisse: { uv: string; minutes: number }[]; // ce qui ne rentre plus avant la fin
+  a_preciser: { date: string; minutes: number }[]; // chrono École sans UV connue
 };
 export type TableauEcole = {
   cours: CoursEcole[];
@@ -341,7 +345,18 @@ export type SerieSuivi = Omit<Suivi, "saisie"> & { serie: { date: string; valeur
 export type Routine = { id: number; nom: string; quand: string; etapes: string[]; active: boolean; derniere_le: string | null; dernier_compte: string | null };
 export type Methode = { id: number; titre: string; quand: string; faire: string; statut: "proposee" | "active" };
 export type Demande = { id: number; titre: string; genre: "evolution" | "correctif"; besoin: string; cree_le: string; faite: boolean; texte: string };
-export type EtatAutomatisations = { routines: Routine[]; methodes: Methode[]; demandes: Demande[] };
+export type EtatAutomatisations = { routines: Routine[]; demandes: Demande[] };
+export type Fait = { id: number; texte: string; statut: "proposee" | "active" };
+export type Reglage = { cle: string; nom: string; genre: "heure" | "jours" | "minutes"; valeur: string; defaut: string };
+/** Page « Ce que Jarvis sait » (src/api/routes/memoire.py). */
+export type EtatMemoire = {
+  faits: Fait[];
+  methodes: Methode[];
+  proposees: RegleProposee[];
+  reglages: Reglage[];
+  regles: { code: string; nom: string; quand: string; alors: string }[]; // src/cerveau/regles.py
+  documents: { titre: string; texte: string }[];
+};
 
 export type Bilan = {
   periode: "semaine" | "mois";
@@ -363,8 +378,6 @@ export type EtatSysteme = {
   fuseau: string;
   python: string;
   sqlite: string;
-  /** Règles de Jarvis (src/cerveau/regles.py), appliquées par l'analyse des notes et le plan. */
-  regles: { code: string; nom: string; quand: string; alors: string }[];
   nouvelle?: { nom: string; taille_ko: number };
 };
 
@@ -373,7 +386,7 @@ export type TodoProjet = { id: number; section: string; ordre: number; libelle: 
 export type CartesAccueil = {
   concentration: { aujourdhui_min: number; moyenne_7j_min: number; ecart_min: number; serie_14j: number[] };
   sport: { phrases: string[]; seances_7j: number | null; courbe: { date: string; poids_kg: number | null; sommeil_min: number | null }[] };
-  devoirs: { id: number; titre: string; genre: string | null; date: string; cours: string | null; jours_restants: number }[];
+  devoirs: { important: boolean; id: number; titre: string; genre: string | null; date: string; cours: string | null; jours_restants: number }[];
   nlh_todo: { faites: number; total: number; prochaines: TodoProjet[] };
 };
 
@@ -429,7 +442,7 @@ export type BilanSemaine = { semaine: string; mode: ModeSemaine; priorites: Prio
 
 export type NiveauLog = "ERROR" | "WARNING" | "INFO";
 export type EntreeLog = { date: string; niveau: NiveauLog | "DEBUG" | "CRITICAL"; source: string; message: string; trace: string };
-/** Commande à copier depuis l'ordinateur de développement (page Logs). */
+/** Commande à copier depuis l'ordinateur de développement (Système, onglet Logs). */
 export type CommandeUtile = { titre: string; commande: string };
 export type JournalLogs = { fichier: string; entrees: EntreeLog[]; commandes?: CommandeUtile[] };
 
@@ -495,3 +508,15 @@ export type Galaxie = { noeuds: NoeudGalaxie[]; liens: LienGalaxie[] };
 export type ElementPochette = { genre: "fichier" | "note" | "tache"; ref: string; titre: string; detail: string | null };
 export type Pochette = { id: number; titre: string; matiere_cle: string | null; cree_le: string; elements: ElementPochette[] };
 export type TableauEchanges = { coffre: string; pochettes: Pochette[] };
+
+/** Règle déduite des habitudes, en attente d'accord (src/services/habitudes.py). */
+export type RegleProposee = { id: number; regle: string; actuelle: string; raison: string };
+
+/** Semaines face aux cibles et ce que Jarvis en déduit (src/services/tendances.py). */
+export type Tendances = {
+  semaines: { semaine: string; vide: boolean; compteurs: { code: string; nom: string; fait: string; cible: string; atteint: boolean }[] }[]; // la dernière est en cours
+  constats: string[];
+  correction: string | null;
+  habitudes: string[];
+  proposees: RegleProposee[];
+};

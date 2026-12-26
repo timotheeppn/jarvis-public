@@ -54,7 +54,7 @@ V1 suffit : la règle d'or de la Boussole est de la faire relire par 3 personnes
 | `pilote` | Pilote | **projet aviation** seulement (programmes cadets) |
 | `revue` | Revue du dimanche | toujours : c'est la cadence du PAO |
 | `bilan` | Bilan | toujours : le résumé de la semaine face aux objectifs |
-| `logs` | Logs | pour déboguer avec toi ; peut se cacher |
+| `memoire` | Ce que Jarvis sait | toujours ou presque : faits, règles et méthodes à corriger |
 
 **Réglages** dans `~/.config/jarvis/secrets.env` (modèle `secrets.env.example`, `chmod 600` ; s'il n'existe pas, crée-le et génère `JARVIS_API_TOKEN` avec `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`). Montre les lignes avant de les écrire :
 

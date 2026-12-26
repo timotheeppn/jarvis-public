@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from src.cerveau import regles
 from src.services import planificateur as pl
 
 JOUR = dt.date(2026, 12, 9)
@@ -241,3 +242,10 @@ def test_api_plan(db, monkeypatch):
     assert client.delete(f"/api/v1/plan/creneaux/{cid}", headers=H).json() == {"ok": True}
     assert client.delete(f"/api/v1/plan/creneaux/{cid}", headers=H).status_code == 404
     assert client.get(f"/api/v1/plan?date={demain}", headers=H).json()["creneaux"] == []
+
+
+def test_le_plan_commence_a_l_heure_reglee(conn):
+    tache(conn, "Rapport ~1h")
+    assert pl.planifier(conn, JOUR, AVANT, [])[0]["debut"] == "08:00"
+    regles.regler(conn, "debut_plan", "12h")
+    assert pl.planifier(conn, JOUR, AVANT, [])[0]["debut"] == "13:00"  # après le repas

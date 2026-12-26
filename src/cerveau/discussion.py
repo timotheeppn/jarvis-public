@@ -14,12 +14,20 @@ de faire (« j'ai un rdv médical à 16 h, mets à jour le planning ») :
   et échéances d'une matière, dans Base de connaissance › Pochettes ;
 - `projet_financier` → un projet d'épargne de la page Finances (`src/services/epargne.py`) : créé
   avec son montant, sa date et son descriptif, ou complété s'il existe déjà (même nom ou `id`) ;
+- `livret` → le solde d'un livret (`src/services/epargne.py`) : ajout, retrait ou nouveau solde ;
+  puis `relever_comptes`, aussi demandable seule → soldes et opérations des comptes reliés, lus à
+  la banque en arrière-plan (`src/services/banque.py`) : Jarvis ne les modifie jamais lui-même ;
 - `creer_suivi`, `noter_suivi`, `arreter_suivi` → les champs que Tim invente (« suis mes cafés »,
   `src/services/suivis.py`) : page Journal pour les remplir, page Bilan pour les courbes ;
 - `enregistrer_routine`, `gerer_routine` → ce que Jarvis fait seul à heure fixe
   (`src/services/routines.py`) ;
+- `noter_fait`, `gerer_fait` → ce que Tim demande de retenir sur lui (`apprentissage.py`) ;
 - `gerer_methode` → accepte, refuse ou oublie une façon de faire proposée, `demande_evolution` →
   note ce que Jarvis ne sait pas faire, pour Claude Code (`src/services/apprentissage.py`) ;
+- `noter_revision` → le temps révisé pour une UV un jour donné ; le plan de révisions en tient
+  compte (`src/services/revisions.py`) ;
+- `changer_regle` → une règle que Tim peut régler (`src/cerveau/regles.py`, REGLAGES) ;
+- `gerer_regle` → accepte ou refuse une règle proposée (`src/services/habitudes.py`) ;
 - `replanifier` → le planificateur refait le plan de ce jour-là ;
 - `mesure` → une valeur du journal (lever, coucher, poids, sommeil, écran) du jour donné ; un
   lever ou un coucher recalcule le sommeil ;
@@ -42,18 +50,21 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
-from src.cerveau import ia, resume
+from src.cerveau import ia, regles, resume
 from src.cerveau import service as note_svc
 from src.repositories import journal as journal_repo
 from src.repositories import objectifs as objectifs_repo
 from src.services import agenda as agenda_svc
 from src.services import (
     apprentissage,
+    banque,
     emploi_du_temps,
     epargne,
+    habitudes,
     plan_epargne,
     planificateur,
     pochettes,
+    revisions,
     routines,
     suivis,
 )
@@ -70,6 +81,8 @@ TYPES = (
     "valider_note",
     "regrouper",
     "projet_financier",
+    "livret",
+    "relever_comptes",
     "creer_suivi",
     "noter_suivi",
     "arreter_suivi",
@@ -77,6 +90,11 @@ TYPES = (
     "gerer_routine",
     "gerer_methode",
     "demande_evolution",
+    "noter_revision",
+    "changer_regle",
+    "noter_fait",
+    "gerer_fait",
+    "gerer_regle",
 )
 JOURS_MODIFIABLES = 14  # cours et rendez-vous montrés à Claude pour qu'il les modifie
 _HEURE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -118,11 +136,13 @@ def executer(
     jour: dt.date,
     maintenant: dt.datetime,
     evenements_du_jour: Callable[[dt.date], list[dict]],
+    message: str = "",
 ) -> list[str]:
-    """Fait les actions valides et renvoie une ligne de compte rendu par action (« ✓ … »)."""
+    """Fait les actions valides et renvoie une ligne de compte rendu par action (« ✓ … »).
+    `message` : ce que Tim vient d'écrire ; sans lui, aucun livret n'est changé."""
     comptes: list[str] = []
     a_replanifier: set[dt.date] = set()
-    change = False
+    change = relever = False
     for a in actions:
         type_, titre = a.get("type"), str(a.get("titre") or "").strip()[:200]
         d = _date(a.get("date")) or jour
@@ -150,17 +170,39 @@ def executer(
             if compte:
                 comptes.append(compte)
             continue
+        if type_ == "livret":
+            compte = _livret(conn, a, titre, message, jour)
+            relever = relever or compte.startswith("✓")
+            comptes.append(compte)
+            continue
+        if type_ == "relever_comptes":
+            relever = True
+            continue
         if type_ in ("creer_suivi", "noter_suivi", "arreter_suivi"):
             compte = _suivi(conn, a, type_, titre, d, jour)
             if compte:
                 comptes.append(compte)
+            continue
+        if type_ == "gerer_regle":
+            comptes.append(_regle_proposee(conn, a))
+            continue
+        if type_ == "changer_regle":
+            compte = _regle(conn, titre, str(a.get("valeur") or ""))
+            if compte:
+                comptes.append(compte)
+            continue
+        if type_ == "noter_revision":
+            compte = _revision(conn, titre, d, str(a.get("valeur") or ""), jour)
+            if compte:
+                comptes.append(compte)
+                change = True
             continue
         if type_ in ("enregistrer_routine", "gerer_routine"):
             compte = _routine(conn, a, type_, titre, maintenant)
             if compte:
                 comptes.append(compte)
             continue
-        if type_ in ("gerer_methode", "demande_evolution"):
+        if type_ in ("gerer_methode", "demande_evolution", "noter_fait", "gerer_fait"):
             compte = _apprentissage(conn, a, type_, titre, jour)
             if compte:
                 comptes.append(compte)
@@ -223,6 +265,10 @@ def executer(
                 change = True
                 quand = f", pour {jour_en_clair(echeance, jour)}" if echeance else ""
                 comptes.append(f"✓ Tâche ajoutée : {titre}{quand}.")
+    if relever:
+        comptes += _relever(
+            conn, maintenant, any(a.get("type") == "relever_comptes" for a in actions)
+        )
     if a_replanifier:
         comptes += replanifier(conn, a_replanifier, jour, maintenant, evenements_du_jour)
         change = True
@@ -356,6 +402,48 @@ def _projet_financier(conn: sqlite3.Connection, a: dict, titre: str, jour: dt.da
     return f"✓ Projet financier {fait} : {p['nom']}, {montant}{quand}{detail}. Page Finances."
 
 
+def _montants(message: str) -> set[int]:
+    """Montants écrits dans un message, en centimes (« 1 200,50 » compris)."""
+    colle = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", message)
+    nombres = re.findall(r"\d+(?:[.,]\d{1,2})?", f"{message} {colle}")
+    return {c for n in nombres if (c := _centimes(n)) is not None}
+
+
+def _livret(conn: sqlite3.Connection, a: dict, titre: str, message: str, jour: dt.date) -> str:
+    """Change le solde d'un livret (champ = ajout, retrait ou solde, valeur = euros). Un ajout
+    refait compterait double : le montant doit être dans le message auquel Jarvis répond, pas
+    seulement dans un échange d'avant que Claude relit."""
+    operation = str(a.get("champ") or "").strip()
+    try:
+        if operation not in ("ajout", "retrait", "solde") or not titre:
+            raise BudgetInvalide("je n'ai pas compris quel livret, ou quoi en faire.")
+        montant = _centimes(str(a.get("valeur") or ""))
+        if montant is None:
+            raise BudgetInvalide("montant illisible.")
+        if montant not in _montants(message):
+            raise BudgetInvalide("redis-moi le montant, en chiffres.")
+        nom, avant, apres = epargne.bouger_livret(conn, titre, operation, montant, jour)
+    except BudgetInvalide as exc:
+        return f"✗ Livret{f' « {titre} »' if titre else ''} : {exc} Rien n'a changé."
+    ancien = f" (avant : {plan_epargne.eur(avant)})" if avant is not None else ""
+    return f"✓ {nom} : {plan_epargne.eur(apres)}{ancien}. Page Finances."
+
+
+def _relever(conn: sqlite3.Connection, maintenant: dt.datetime, demandee: bool) -> list[str]:
+    """Relit les comptes reliés à la banque ; sans banque reliée, ne le dit que si c'est demandé."""
+    etat = banque.relever_bientot(conn, maintenant)
+    if etat == "lancee":
+        return [
+            "✓ Je relis tes comptes à la banque : soldes à jour sur la page Finances dans une "
+            "minute. Un virement tout récent peut n'y apparaître que demain."
+        ]
+    if etat == "recente":
+        return ["✓ Tes comptes viennent d'être relus à la banque, il y a moins d'un quart d'heure."]
+    return (
+        ["✗ Comptes : aucune banque reliée. Ça se fait sur la page Finances."] if demandee else []
+    )
+
+
 def _suivi(
     conn: sqlite3.Connection, a: dict, type_: str, titre: str, d: dt.date, jour: dt.date
 ) -> str | None:
@@ -380,6 +468,45 @@ def _suivi(
         return f"✓ {s['nom']}, {jour_en_clair(d, jour)} : {clair}."
     except suivis.SuiviInvalide as exc:
         return f"✗ Suivi{f' « {titre} »' if titre else ''} : {exc} Rien n'a changé."
+
+
+def _regle(conn: sqlite3.Connection, cle: str, valeur: str) -> str | None:
+    """Change une règle réglable ; None si elle avait déjà cette valeur."""
+    try:
+        nouvelle, change = regles.regler(conn, cle, valeur)
+    except regles.ReglageInvalide as exc:
+        return f"✗ Règle : {exc} Rien n'a changé."
+    clair = regles.en_clair(cle, nouvelle)
+    return f"✓ Règle changée : {clair[0].lower()}{clair[1:]}." if change else None
+
+
+def _regle_proposee(conn: sqlite3.Connection, a: dict) -> str:
+    valeur = str(a.get("valeur") or "").strip()
+    try:
+        if valeur not in ("accepter", "refuser"):
+            raise habitudes.PropositionIntrouvable("je ne sais pas quoi en faire.")
+        clair = habitudes.decider(conn, _id(a) or 0, valeur == "accepter")
+    except regles.ReglageInvalide as exc:
+        return f"✗ Règle proposée : {exc} Rien n'a changé."
+    return f"✓ Règle {'acceptée' if valeur == 'accepter' else 'refusée'} : {clair}."
+
+
+def _revision(
+    conn: sqlite3.Connection, uv: str, d: dt.date, valeur: str, jour: dt.date
+) -> str | None:
+    """Temps révisé un jour pour une UV ; None s'il est déjà noté."""
+    try:
+        minutes, _ = suivis.lire_valeur({"genre": "duree", "nom": uv, "unite": None}, valeur)
+        if minutes is None:
+            raise revisions.RevisionInvalide("durée manquante.")
+        if not revisions.noter(conn, uv, d, int(minutes), jour):
+            return None
+    except (revisions.RevisionInvalide, suivis.SuiviInvalide) as exc:
+        return f"✗ Révision{f' « {uv} »' if uv else ''} : {exc} Rien n'a changé."
+    quand = jour_en_clair(d, jour)
+    if not minutes:
+        return f"✓ Révision effacée : {uv.upper()}, {quand}."
+    return f"✓ Révision notée : {uv.upper()}, {quand}, {revisions.duree(minutes / 60)}."
 
 
 def _id(a: dict) -> int | None:
@@ -420,6 +547,10 @@ def _routine(
         return f"✗ Routine{f' « {titre} »' if titre else ''} : {exc} Rien n'a changé."
 
 
+def _nom(m: dict) -> str:
+    return (m.get("titre") or m["texte"]).rstrip(".") + "."
+
+
 def _apprentissage(
     conn: sqlite3.Connection, a: dict, type_: str, titre: str, jour: dt.date
 ) -> str | None:
@@ -430,14 +561,21 @@ def _apprentissage(
             if d is None:
                 return None  # déjà notée
             return f"✓ Demande notée pour Claude Code : {d['titre']}. Page Automatisations."
+        if type_ == "noter_fait":
+            return f"✓ Je retiens : {apprentissage.retenir(conn, titre, jour)['texte']}"
         ref = _id(a) or 0
+        table, nom, e = (
+            ("faits", "Fait", "") if type_ == "gerer_fait" else ("methodes", "Méthode", "e")
+        )
         if valeur == "accepter":
-            return f"✓ Méthode retenue : {apprentissage.accepter(conn, ref)['titre']}."
+            m = apprentissage.accepter(conn, ref, table)
+            return f"✓ {nom} retenu{e} : {_nom(m)}"
         if valeur == "refuser":
-            return f"✓ Méthode refusée : {apprentissage.refuser(conn, ref)['titre']}."
+            m = apprentissage.refuser(conn, ref, table)
+            return f"✓ {nom} refusé{e} : {_nom(m)}"
         if valeur == "oublier":
-            m = apprentissage.oublier(conn, "methodes", ref)
-            return f"✓ Méthode oubliée : {m['titre']}."
+            m = apprentissage.oublier(conn, table, ref)
+            return f"✓ {nom} oublié{e} : {_nom(m)}"
         raise apprentissage.ApprentissageInvalide("je ne sais pas quoi en faire.")
     except apprentissage.ApprentissageInvalide as exc:
         return f"✗ {titre or 'Méthode'} : {exc} Rien n'a changé."

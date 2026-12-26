@@ -12,7 +12,7 @@ import { ACCUEILS, choisirAccueil } from "@/lib/accueil";
 import { appliquerMode, appliquerTheme, MODES, THEMES } from "@/lib/theme";
 
 // Une entrée de la palette : une page à ouvrir, ou une commande (couleurs, mode clair ou sombre).
-type Entree = { id: string; titre: string; resume: string; icone: LucideIcon; faire: () => void };
+type Entree = { id: string; titre: string; autre?: string; resume: string; icone: LucideIcon; faire: () => void };
 
 // Menu caché : palette de commandes (Ctrl+K / Cmd+K, petit bouton en haut à gauche, ou « menu » à Jarvis).
 /**
@@ -35,6 +35,7 @@ export default function Palette() {
     ...pages.map((p) => ({
       id: `palette-${p.slug || "aujourdhui"}`,
       titre: p.titre,
+      autre: p.autre,
       resume: p.resume,
       icone: p.icone,
       faire: () => {
@@ -75,7 +76,7 @@ export default function Palette() {
       },
     })),
   ];
-  const liste = entrees.filter((e) => !f || normaliser(e.titre).includes(f) || normaliser(e.id).includes(f));
+  const liste = entrees.filter((e) => !f || normaliser(e.titre).includes(f) || normaliser(e.id).includes(f) || e.autre?.includes(f));
 
   // `clavier` : ouvert par Ctrl+K / Cmd+K. Sinon (bouton, onglet « Plus », Jarvis), au doigt,
   // le focus va à la fenêtre et non au champ, pour que le clavier virtuel ne cache pas la liste.

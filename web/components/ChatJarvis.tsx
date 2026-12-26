@@ -39,7 +39,7 @@ function comprendre(message: string): Intention {
   const page = PAGES.find((p) => {
     const titre = normaliser(p.titre);
     const slug = normaliser(p.slug);
-    if (cible === titre || (slug && cible === slug)) return true;
+    if (cible === titre || (slug && cible === slug) || cible === p.autre) return true;
     // Avec un verbe, le début du titre suffit (« ouvre finances »).
     return avecVerbe && cible.length >= 4 && (titre.startsWith(cible) || (slug && slug.startsWith(cible)));
   });

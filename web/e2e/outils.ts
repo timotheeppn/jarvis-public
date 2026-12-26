@@ -60,6 +60,17 @@ export function preparerApprentissage(methode: string, demande: string) {
   python(script, methode, demande);
 }
 
+/** Règle proposée, que Jarvis tire d'habitude de 28 jours de sessions (src/services/habitudes.py). */
+export function preparerRegle(cle: string, valeur: string) {
+  const script = [
+    "import sys",
+    "from src.database.connection import db_session",
+    "with db_session() as conn:",
+    "    conn.execute(\"INSERT INTO regles_proposees (cle, valeur, raison, cree_le) VALUES (?, ?, 'Raison de test.', '2026-01-01')\", sys.argv[1:3])",
+  ].join("\n");
+  python(script, cle, valeur);
+}
+
 /** Données de l'app Santé inventées, écrites comme le fait l'import (aucune API ne les écrit). */
 export function preparerSante() {
   const script = [

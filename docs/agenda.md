@@ -41,14 +41,24 @@ condition n'est plus vraie (séance de sport notée) ou si la routine est mise e
 de Claude ou un essai à la main sonne 15 minutes plus tard, le temps que l'iPhone relève la liste.
 Tous sont effacés le surlendemain (`src/services/rappels.py`).
 
-## Révisions : une séance par jour
+## Révisions : un plan qui suit ce que tu fais
 
 Un plan de révisions est un fichier JSON dans `data/revisions/` (hors dépôt, il est personnel) :
-des jours, chacun avec ses séances (`id`, `uv`, `titre`, `heures`). Chaque jour, au démarrage de
-l'API puis toutes les 10 minutes en cas de changement de date (`src/services/journee.py`), Jarvis crée les séances du jour
-comme tâches (« AI03 · Fiche… (1 h 30) », échéance le jour même), une seule fois chacune. Elles
-apparaissent dans les tâches de Jarvis, le widget, et la liste « École » de Rappels. Activé par
-le lanceur (`JARVIS_QUOTIDIEN=1`). Un jour où le PC reste éteint n'est pas rattrapé.
+des jours, chacun avec ses séances (`id`, `uv`, `titre`, `heures`). Chaque matin à 6 h
+(`src/services/journee.py`), Jarvis crée les séances du jour comme tâches (« AI03 · Fiche…
+(1 h 30) », échéance le jour même), une seule fois. Elles apparaissent dans les tâches de Jarvis, le
+widget, et la liste « École » de Rappels. Activé par le lanceur (`JARVIS_QUOTIDIEN=1`).
+
+**Si une séance n'est pas faite**, elle ne s'empile pas : elle est retirée le lendemain, et les
+créneaux restants du plan sont redistribués (`src/services/plan_revisions.py`), sans en ajouter et
+en gardant les jours de repos. Les UV peu avancées et chargées en heures passent d'abord ; ce qui ne rentre plus est
+affiché dans la page École. Les éléments de 30 min au plus ne sont pas redistribués.
+
+**Ce qui compte comme fait** : les séances cochées, et ce que tu notes dans la page École ou dans la
+discussion (« j'ai fait 1 h de MA10 hier »). Sans l'un ni l'autre, le chrono en domaine École compte
+pour les UV citées dans le journal du jour ; s'il n'y en a pas, Jarvis demande laquelle c'était.
+
+**Couvre-feu** : le plan du jour ne place aucune révision après 20 h 30 (« pas de révision après 21 h » dans la discussion pour changer).
 
 ## Planificateur : « Planifier ma journée »
 
@@ -62,13 +72,14 @@ exemple après avoir ajouté des tâches dans la journée.
 Le bouton (page Aujourd'hui, et page Agenda avec la croix pour retirer une session) place les
 tâches ouvertes dans les créneaux libres du jour (`src/services/planificateur.py`) :
 
-- **Heures** : de 8 h (ou du prochain quart d'heure, pour aujourd'hui) à 22 h, sans les repas
+- **Heures** : de 8 h (« rien avant midi » dans la discussion pour plus tard ; ou du prochain quart d'heure, pour aujourd'hui) à 22 h, sans les repas
   (12 h – 13 h, 19 h – 20 h), les rendez-vous du Calendrier et de la note du jour, ni les tâches
   à heure fixe ; 10 min de battement autour des rendez-vous et entre deux sessions.
 - **Ordre** : en retard ou pour aujourd'hui, puis dans les 3 jours, les 14 jours, plus tard, sans
   date ; à urgence égale, la priorité. Les examens ne sont pas placés.
 - **Durée** : celle de la tâche (« ~2h », « (1 h 30) » des révisions, « durée estimée » de la
-  note du jour), sinon 30 min ; sessions de 25 min à 2 h.
+  note du jour), sinon 30 min ; sessions de 25 min à 2 h. Une tâche trop longue pour un trou est coupée
+  (1 h dans 50 min libres : 35 min, puis 25 min plus tard).
 - **Calendrier** : chaque session devient un événement « ▸ titre » dans l'agenda « Agenda » à
   l'échange suivant (sens unique). Refaire le plan remplace les sessions pas encore commencées ;
   une session retirée n'est plus replacée ce jour-là. Un jour passé n'est pas replanifié.

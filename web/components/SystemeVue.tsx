@@ -1,6 +1,6 @@
 "use client";
 
-import { DatabaseBackup, Palette, ScrollText } from "lucide-react";
+import { DatabaseBackup, Palette } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -118,32 +118,9 @@ export default function SystemeVue({ initial }: { initial: EtatSysteme }) {
           Python {e.python} · SQLite {e.sqlite}
         </p>
         <p className="texte-doux">Raccourcis : Ctrl+K pour le menu, Ctrl+Z ou Alt+← pour revenir, Espace pour le chrono.</p>
-        <Link href="/logs" className="bouton mt-1 flex w-fit items-center gap-2">
-          <ScrollText aria-hidden size={16} /> Voir les logs
-        </Link>
       </section>
 
       <MachineVue />
-
-      {/* Règles de Jarvis : le petit système expert qui corrige l'analyse des notes et guide le plan */}
-      <section className="verre bloc flex flex-col gap-3 p-5 text-sm lg:col-span-2" aria-labelledby="titre-regles">
-        <h2 id="titre-regles" className="text-xs font-bold tracking-widest uppercase texte-doux">
-          Règles de Jarvis <span className="valeur font-normal tabular-nums">{e.regles.length}</span>
-        </h2>
-        <p className="texte-doux">
-          Appliquées avant et après Claude quand il trie la note du jour, et par le plan du jour. Elles passent avant l&apos;IA.
-        </p>
-        <ul className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2" aria-label="Règles de Jarvis">
-          {e.regles.map((r) => (
-            <li key={r.code} className="flex flex-col gap-0.5 border-t border-[var(--bord-verre)] pt-3">
-              <span className="font-semibold">{r.nom}</span>
-              <span className="texte-doux">
-                <span className="valeur text-xs">{r.code}</span> · {r.quand} {r.alors}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

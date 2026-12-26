@@ -138,6 +138,11 @@ def _semaine(conn, debut: dt.date) -> dict:
     }
 
 
+def mode_de(conn, debut: dt.date) -> str:
+    """Mode P.A.C.E. de la semaine du lundi `debut`."""
+    return _semaine(conn, debut)["mode"]
+
+
 def _priorites(ligne: dict) -> list[dict]:
     return [
         {"texte": ligne.get(f"priorite_{i}") or "", "fait": bool(ligne.get(f"fait_{i}"))}

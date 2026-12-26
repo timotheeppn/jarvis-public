@@ -334,13 +334,17 @@ def test_revisions_crees_une_seule_fois_par_jour(conn):
     )
     plan["nom"], plan["source"] = "Révisions A26", "https://exemple.test/plan"
     (r,) = revisions.resume(conn, dt.date(2026, 12, 8), {"p": plan})
-    assert (r["nom"], r["source"], r["total"], r["faites"], r["fin"]) == (
+    assert (r["nom"], r["source"], r["fin"], r["a_jour"]) == (
         "Révisions A26",
         "https://exemple.test/plan",
-        3,
-        1,
         "2026-12-09",
+        True,
     )
+    assert r["uvs"] == [
+        {"uv": "RV01", "faites_min": 120, "prevues_min": 120},
+        {"uv": "AI09", "faites_min": 0, "prevues_min": 60},
+    ]
+    assert r["prochains"] == [{"date": "2026-12-09", "seances": ["AI09 · Exercices (1 h)"]}]
     assert r["aujourdhui"] == [
         {"titre": "RV01 · Cours (2 h)", "fait": True},
         {"titre": "LH16 · 15 min d'anglais", "fait": False},

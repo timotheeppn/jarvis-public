@@ -19,10 +19,11 @@ import sqlite3
 from src.config import get_secret
 from src.core.tz import tz
 from src.jarvis import compagnon
-from src.services import agenda, revisions
+from src.services import agenda, revisions, veille
 from src.services import journal as journal_svc
 
 HEURE = dt.time(21, 45)
+SILENCE = 2  # jours sans rien noter : le rappel change de phrase
 _JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 _MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
          "octobre", "novembre", "décembre")  # fmt: skip
@@ -49,19 +50,22 @@ def elements_du_lendemain(
         (demain.isoformat(),),
     ):
         lignes.append(agenda.titre_affiche(conn, dict(r)))
-    for plan in plans.values():
-        for j in plan.get("jours", []):
-            if j.get("date") == demain.isoformat():
-                for t in j.get("taches", []):
-                    lignes.append(revisions.titre_seance(t))
+    lignes += [revisions.titre_seance(e) for e in revisions.seances_prevues(conn, demain, plans)]
     return lignes
 
 
 def contenu(
-    manquants: list[str], demain: dt.date, elements: list[str], url: str
+    manquants: list[str],
+    demain: dt.date,
+    elements: list[str],
+    url: str,
+    revisions_ouvertes: list[str] = (),
+    silence: int = 0,
 ) -> tuple[str, str]:
     """(titre, notes) du rappel. Le titre seul s'affiche dans la notification : il dit l'essentiel."""
-    if manquants:
+    if manquants and silence >= SILENCE:
+        titre = f"Rien noté depuis {silence} jours : raconte-moi en une phrase"
+    elif manquants:
         n = len(manquants)
         titre = f"Remplis ta journée dans Jarvis ({n} champ{'s' if n > 1 else ''} vide{'s' if n > 1 else ''})"
     else:
@@ -73,6 +77,13 @@ def contenu(
     notes = []
     if manquants:
         notes.append("À remplir pour aujourd'hui : " + ", ".join(manquants) + ".")
+    if revisions_ouvertes:
+        notes.append(
+            "Révisions du jour pas cochées : "
+            + " ; ".join(revisions_ouvertes)
+            + ". Faites ? Coche-les, ou dis à Jarvis ce que tu as révisé : le plan de demain en "
+            "tient compte."
+        )
     if elements:
         notes.append(f"Demain, {_jour_fr(demain)} :\n" + "\n".join(f"• {e}" for e in elements))
     else:
@@ -108,7 +119,14 @@ def rappel_du_soir(
         conn, demain, evenements, revisions.plans() if plans is None else plans
     )
     url = get_secret("jarvis", "url")
-    titre, notes = contenu(manquants, demain, elements, url)
+    titre, notes = contenu(
+        manquants,
+        demain,
+        elements,
+        url,
+        revisions.ouvertes(conn, jour),
+        veille.jours_de_silence(conn, jour) or 0,
+    )
     empreinte = hashlib.sha256(f"{titre}\x1f{notes}".encode()).hexdigest()
     if _ecrits.get(href) == empreinte:
         return False

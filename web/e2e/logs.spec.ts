@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // Journal des logs : une erreur de l'API et une erreur JavaScript du navigateur y arrivent,
-// et la page /logs les montre, filtrées par niveau.
+// et l'onglet Logs de Système les montre, filtrées par niveau.
 test("logs : erreurs de l'API et du navigateur visibles, filtre, copier", async ({ page }, info) => {
   const id = info.project.name === "iphone" ? 999998 : 999999;
   await page.goto("/");
@@ -14,7 +14,7 @@ test("logs : erreurs de l'API et du navigateur visibles, filtre, copier", async 
   await page.waitForTimeout(500); // laisse partir l'envoi au journal
 
   await page.goto("/logs");
-  await expect(page.getByRole("heading", { level: 1, name: "Logs" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Système" })).toBeVisible();
   const lignes = page.getByRole("list", { name: "Lignes du journal" });
   await expect(lignes).toContainText(`DELETE /api/v1/taches/${id} → 404`);
   await expect(lignes).toContainText(`erreur e2e ${info.project.name}`);
@@ -35,6 +35,6 @@ test("logs : erreurs de l'API et du navigateur visibles, filtre, copier", async 
 
 test("Système mène aux logs", async ({ page }) => {
   await page.goto("/systeme");
-  await page.getByRole("link", { name: "Voir les logs" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Logs" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Système" }).getByRole("link", { name: "Logs" }).click();
+  await expect(page.getByRole("list", { name: "Lignes du journal" })).toBeVisible();
 });

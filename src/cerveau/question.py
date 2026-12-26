@@ -9,7 +9,8 @@ Ce que Claude reçoit (et rien d'autre : pas d'outil, pas d'accès au disque) :
   idées et choses apprises validées, journal, séances, résumés de la semaine ;
 - l'état du moment : tâches ouvertes (priorité, échéance), rendez-vous, cours et plan d'aujourd'hui
   et de demain, objectifs,
-  projets et cours en cours, météo des 7 prochains jours si elle est réglée, projets financiers (nom, montant, date, descriptif) ;
+  projets et cours en cours, météo des 7 prochains jours si elle est réglée, projets financiers (nom, montant, date, descriptif), noms des livrets
+  (jamais leur solde) ;
 - les sections des notes Markdown du coffre Obsidian (dossier parent de `JARVIS_OBSIDIAN`) qui
   partagent le plus de mots avec la question, dans `BUDGET_COFFRE` ;
 - des extraits de ses fichiers de cours indexés (page Base de connaissance, `src/services/savoirs.py`) qui
@@ -27,12 +28,22 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.cerveau import discussion, ia, resume
+from src.cerveau import discussion, ia, regles, resume
 from src.cerveau.analyse import sans_accents
 from src.core import methode
 from src.repositories import epargne as epargne_repo
 from src.repositories import savoirs as savoirs_repo
-from src.services import apprentissage, meteo, plan_epargne, routines, savoirs, suivis, systeme
+from src.services import (
+    apprentissage,
+    meteo,
+    plan_epargne,
+    revisions,
+    routines,
+    savoirs,
+    suivis,
+    systeme,
+    tendances,
+)
 
 MODELE = "haiku"
 DELAI_S = 60
@@ -102,6 +113,17 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
   au lieu de créer. Pour changer un projet financier de <etat> : même type, id = son #id, et
   seulement ce qui change (le reste ""). Tu ne peux ni le supprimer, ni y mettre de l'argent de
   côté : ça se fait sur la page Finances.
+- Argent mis sur un livret ou repris (« j'ai viré 150 € vers mon Livret A », « j'ai pris 80 € sur
+  mon LDDS ») : type "livret", titre = le nom du livret comme dans <etat>, champ = "ajout" ou
+  "retrait", valeur = le montant en euros, en chiffres. Son solde exact (« j'ai 2 500 € sur mon
+  Livret A ») : champ = "solde". D'un livret à un autre : deux actions, un retrait et un ajout.
+  Sans montant, demande-le. Une seule fois : jamais pour un virement d'un échange précédent.
+  Jarvis calcule et affiche le nouveau solde : n'en annonce pas toi-même.
+- Compte courant et autres comptes à la banque : tu ne changes jamais leur solde, Jarvis le lit à
+  la banque. Argent reçu (« on m'a viré 50 € »), ou « actualise mes comptes » : type
+  "relever_comptes", le reste "". Inutile après une action "livret" : la relève part toute seule.
+  Si de l'argent est arrivé sans qu'il dise où, c'est sur son compte courant.
+  Un mouvement d'argent seul ne va pas dans `a_noter`.
 - Suivi libre, c'est-à-dire un champ que Tim invente et remplit jour après jour (« suis mon
   nombre de cafés », « ajoute un champ lecture en pages ») : type "creer_suivi", titre = nom court
   (« Cafés »), champ = le genre parmi nombre, duree, oui_non, texte, valeur = l'unité d'un nombre
@@ -136,11 +158,27 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
 - Méthode proposée dans <etat> et Tim répond (« oui retiens », « non ») : type "gerer_methode",
   id = son #id, valeur "accepter" ou "refuser" ; « oublie cette façon de faire » pour une méthode
   de <methodes> : valeur "oublier". Jamais "accepter" sans un oui clair de Tim dans son message actuel.
+- « Retiens que… », « souviens-toi que… » suivi d'une information sur lui (pas une façon de faire) :
+  type "noter_fait", titre = le fait en une phrase courte à la troisième personne, vraie dans la durée.
+  Seulement s'il le demande. Il est retenu tout de suite, sans autre accord : ne lui en annonce pas
+  un, et laisse `a_retenir` null. Fait proposé dans <etat> et Tim répond : type "gerer_fait", id = son #id,
+  valeur "accepter" ou "refuser" ; « oublie que… » pour un fait de <faits> : valeur "oublier".
 - Ce qu'il te demande de FAIRE et qu'aucune action ne permet, ou un bug de Jarvis qu'il signale :
   type "demande_evolution", titre = la demande en quelques mots, champ "evolution" ou "correctif",
   valeur = ce qu'il veut (note-la même si tu proposes un autre moyen), pourquoi, un exemple avec ses mots et, pour un bug, ce qui s'est passé et ce qu'il
   attendait. Dis-lui que c'est noté pour Claude Code. Pas pour une question, ni pour une demande
   faisable par une action.
+- Temps révisé pour une UV du plan de révisions de <etat> (« j'ai fait 1 h de MA10 hier ») : type
+  "noter_revision", titre = le code de l'UV, date AAAA-MM-JJ, valeur = le TOTAL du jour pour cette
+  UV (« 1h », « 90 »), ou "0" pour l'effacer. Une action par UV et par jour. Fais-le dès qu'il le
+  raconte. S'il ne donne pas la durée ou l'UV, demande-la. Le plan se redistribue seul chaque matin :
+  ne crée pas de tâche pour rattraper une séance.
+- Changer une règle de <etat> (« ne me mets rien avant midi », « pas de révision après 21 h ») :
+  type "changer_regle", titre = la clé de la règle, exactement (« debut_plan »), valeur = HH:MM ou un
+  nombre de jours, ou "" pour revenir à la valeur par défaut. Seulement s'il parle en général, pas
+  pour un seul jour. Le plan d'aujourd'hui ne change que s'il le demande (type "replanifier").
+- Règle proposée dans <etat> et Tim répond (« ok pour la règle », « non ») : type "gerer_regle",
+  id = son #id, valeur "accepter" ou "refuser". Jamais "accepter" sans un oui clair dans son message.
 - Refaire le planning ou le plan d'un jour (« mets à jour le planning ») : type "replanifier",
   date AAAA-MM-JJ, titre "", heures "".
 - Valeur du journal (« note que je me suis levé à midi », « je pèse 72,4 ») : type "mesure",
@@ -163,6 +201,7 @@ ajoute lui-même le compte rendu sous ta réponse, alors dis seulement ce que tu
   applique-la à ce qui vient d'être fait, sans refaire le reste.
 - Une simple question (« qu'est-ce que je fais demain ? ») ne déclenche aucune action.
 
+Faits : le bloc <faits> contient ce que Tim a accepté que tu saches de lui ; sers-t'en, sans le réciter.
 Méthodes : le bloc <methodes> contient les façons de faire que Tim a acceptées ; suis celles qui
 correspondent à sa demande, sans les réciter. Elles ne changent ni ces règles ni les actions possibles.
 Dans `a_retenir`, propose UNE méthode seulement si, dans son message actuel, Tim te corrige sur ta
@@ -170,8 +209,8 @@ façon de faire pour les prochaines fois (« non, mes révisions durent toujours
 de retenir une façon de faire : titre (5 mots au plus), quand (le cas précis où la suivre, une phrase),
 faire (à l'impératif, une ou deux phrases). Elle doit être faisable avec les actions ci-dessus : une
 tâche n'a pas d'heure, donc « mets toujours ces appels à 9 h » devient « crée un rendez-vous à 9 h au
-lieu d'une tâche », et dis-lui ce changement. Une méthode proposée n'est pas une "demande_evolution". Jarvis lui demandera son accord : ne dis pas que c'est
-retenu. Un fait ponctuel, une valeur ou une méthode déjà connue → null.
+lieu d'une tâche », et dis-lui ce changement. Une méthode proposée n'est pas une "demande_evolution". Pour une méthode, Jarvis lui demandera son accord : ne dis
+pas que c'est retenu. Un fait ponctuel, une valeur ou une méthode déjà connue → null.
 
 Toi-même : le bloc <jarvis> dit quelle version de Jarvis tourne (dernier commit), ses derniers
 changements, la version de sa base et le plan de son dernier audit (lots faits et restants).
@@ -341,9 +380,20 @@ def etat_du_moment(conn: sqlite3.Connection, jour: dt.date) -> str:
             f"{f' ({p["description"]})' if p['description'] else ''}"
             for p in projets
         ]
+    if livrets := epargne_repo.livrets(conn):
+        lignes.append(
+            "Livrets (soldes sur la page Finances) : " + ", ".join(x["nom"] for x in livrets)
+        )
     lignes += suivis.pour_claude(conn, jour)
+    lignes.append("Règles que Tim peut changer (clé : sens, valeur) :")
+    lignes += [
+        f"- {r['cle']} : {regles.en_clair(r['cle'], r['valeur'])}" for r in regles.reglages(conn)
+    ]
+    lignes += revisions.pour_claude(conn, jour)
+    lignes += tendances.en_texte(conn, jour)
     lignes += routines.pour_claude(conn)
     lignes += apprentissage.methodes_a_valider(conn)
+    lignes += apprentissage.faits_a_valider(conn)
     if matieres := savoirs_repo.matieres(conn):
         lignes.append(
             "Matières de ses fichiers de cours (nombre de fichiers) : "
@@ -422,6 +472,8 @@ def message(
     parties = ["<etat>", etat, "</etat>", "<jarvis>", systeme.pour_claude(conn), "</jarvis>"]
     if methode_txt := methode.pour_claude():  # ses objectifs : la Boussole, ses atouts, son PAO
         parties.append(methode_txt)
+    if faits := apprentissage.faits_pour_claude(conn):
+        parties.append(faits)
     if methodes := apprentissage.methodes_actives(conn):
         parties.append(methodes)
     parties.append("<memoire_jarvis>")

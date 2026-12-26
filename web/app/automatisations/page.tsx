@@ -6,7 +6,7 @@ import type { EtatAutomatisations } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-// Ce que Jarvis fait seul (routines), ce qu'il a appris (méthodes) et ce qu'il lui manque (demandes).
+// Ce que Jarvis fait seul (routines) et ce qu'il lui manque (demandes).
 export default async function PageAutomatisations() {
   let etat: EtatAutomatisations;
   try {

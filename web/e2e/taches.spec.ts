@@ -8,7 +8,7 @@ const dans = (jours: number) => iso(new Date(Date.now() + jours * 86_400_000));
 const libelleJour = (date: string) =>
   new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
-test("tâches : date reconnue à la frappe, en retard, reporter, cocher", async ({ page }, info) => {
+test("tâches : date reconnue à la frappe, pas faite, reporter, cocher", async ({ page }, info) => {
   const nom = info.project.name;
   await page.goto("/objectifs");
   const champ = page.getByLabel("Nouvelle tâche", { exact: true });
@@ -20,13 +20,15 @@ test("tâches : date reconnue à la frappe, en retard, reporter, cocher", async 
   await page.getByRole("button", { name: "Ajouter la tâche" }).click();
   await expect(page.getByRole("region", { name: "Prochainement" }).getByRole("checkbox", { name: `appeler le garage ${nom}` })).toBeVisible();
 
-  // Une date passée choisie dans le badge : la tâche est « En retard », puis reportée à aujourd'hui.
+  // Une date passée choisie dans le badge : une petite tâche va dans « Pas faites », sans alerte,
+  // puis est reportée à aujourd'hui.
   const retard = `payer la cantine ${nom}`;
   await champ.fill(retard);
   await page.getByLabel("Échéance de la nouvelle tâche").fill(dans(-3));
   await page.getByRole("button", { name: "Ajouter la tâche" }).click();
-  const enRetard = page.getByRole("list", { name: "En retard" });
-  await expect(enRetard.getByRole("checkbox", { name: retard })).toBeVisible();
+  await page.getByText(/^Pas faites \(/).click();
+  await expect(page.getByRole("list", { name: "En retard" }).getByRole("checkbox", { name: retard })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Pas faites" }).getByRole("checkbox", { name: retard })).toBeVisible();
   await page.getByRole("button", { name: `Reporter « ${retard} »` }).click();
   await page.getByRole("group", { name: `Nouvelle date pour « ${retard} »` }).getByRole("button", { name: "Aujourd'hui" }).click();
   const duJour = page.getByRole("list", { name: "Aujourd'hui" });

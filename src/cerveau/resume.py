@@ -26,7 +26,7 @@ from src.config import get_secret
 from src.core import methode
 from src.core.tz import now_local
 from src.database.connection import db_session
-from src.services import suivis
+from src.services import suivis, tendances
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +49,8 @@ Sections, dans cet ordre, chacune en `## Titre` suivie de puces courtes (5 au pl
 ## Appris — notions et choses apprises.
 ## Corps — sport, sommeil (moyenne si possible), poids.
 ## Ce qui a glissé — tâches en retard ou repoussées, champs du journal souvent vides.
-## Semaine prochaine — 3 priorités concrètes tirées des faits (échéances qui arrivent, retards).
+## Semaine prochaine — 3 priorités concrètes tirées des faits (échéances qui arrivent, retards,
+tendances et correction calculées par Jarvis).
 
 Dates : « lundi », « mardi 9 »… jamais au format ISO."""
 
@@ -173,6 +174,8 @@ def matiere(conn: sqlite3.Connection, lundi: dt.date) -> str:
     section("Suivis libres", [f"- [{d}] {t}" for d, t in suivis.par_jour(conn, a, b).items()])
     if not parties:
         return ""
+    dernier = min(lundi + dt.timedelta(days=6), now_local().date())
+    section("Cibles et tendances (calculées par Jarvis)", tendances.en_texte(conn, dernier)[1:])
     return f"Semaine du lundi {a} au dimanche {b}.\n\n" + "\n\n".join(parties)
 
 

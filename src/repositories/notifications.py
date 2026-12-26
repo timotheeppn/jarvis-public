@@ -74,6 +74,10 @@ def marquer_lue(conn: sqlite3.Connection, notif_id: int | None = None) -> int:
     ).rowcount
 
 
+def marquer_source_lue(conn: sqlite3.Connection, source: str) -> None:
+    conn.execute("UPDATE notifications SET lue = 1 WHERE source = ? AND lue = 0", (source,))
+
+
 def rdv_annule(conn: sqlite3.Connection, notif_id: int, texte: str) -> None:
     conn.execute(
         "UPDATE notifications SET rdv_id = NULL, lue = 1, texte = ? WHERE id = ?",

@@ -64,11 +64,12 @@ export default function TableauDeBord({
   const aSuivre = moments.filter((m) => m.debut > minute);
   const p = aujourdhui.progression;
   const cartes = d.accueil;
+  const aRendre = cartes?.devoirs.filter((d) => d.important) ?? [];
   const domaines = cartes
     ? [
         { slug: "concentration", valeur: duree(cartes.concentration.aujourdhui_min), detail: `Moyenne ${duree(cartes.concentration.moyenne_7j_min)} par jour` },
         { slug: "sport", valeur: cartes.sport.seances_7j ? `${pluriel(cartes.sport.seances_7j, "séance")} / 7 j` : "Repos" },
-        { slug: "ecole", valeur: cartes.devoirs.length ? `${cartes.devoirs.length} à rendre` : "Rien à rendre", detail: cartes.devoirs[0]?.titre },
+        { slug: "ecole", valeur: aRendre.length ? `${aRendre.length} à rendre` : "Rien à rendre", detail: aRendre[0]?.titre },
         { slug: "objectifs", valeur: objectifs.length ? pluriel(objectifs.length, "actif") : "Aucun", detail: enRetard ? `${enRetard} en retard` : undefined },
         { slug: "projet-perso", valeur: `NLH ${cartes.nlh_todo.faites}/${cartes.nlh_todo.total}`, detail: cartes.nlh_todo.prochaines[0]?.libelle },
         { slug: "journal", valeur: `${p.fait}/${p.total} champs`, detail: p.total > p.fait ? `${p.total - p.fait} à remplir` : "Journée complète" },

@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, Copy, Pause, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, Copy, Pause, Play, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 
-import { envoyer, ErreurApi } from "@/lib/client";
+import { Annonce, type Faire, LISTE, Section, Supprimer, useGestion } from "@/components/Gestion";
 import { formatDate } from "@/lib/dates";
-import type { Demande, EtatAutomatisations, Methode, Routine } from "@/lib/types";
+import type { Demande, EtatAutomatisations, Routine } from "@/lib/types";
 
 const JOURS = [
   ["tous", "Chaque jour"],
@@ -27,8 +27,6 @@ const CONDITIONS = [
   ["taches_en_retard", "S'il y a des tâches en retard"],
 ];
 const VIDE = { nom: "", type: "rappel", texte: "", jours: "tous", heure: "18:00", condition: "toujours" };
-
-type Faire = (chemin: string, methode: string, texte: string, corps?: unknown) => Promise<boolean>;
 
 function Choix({ nom, valeur, options, changer }: { nom: string; valeur: string; options: string[][]; changer: (v: string) => void }) {
   return (
@@ -119,77 +117,6 @@ function CarteRoutine({ r, faire, envoi }: { r: Routine; faire: Faire; envoi: bo
   );
 }
 
-/** Suppression en deux appuis : le premier demande confirmation. */
-function Supprimer({ nom, envoi, supprimer }: { nom: string; envoi: boolean; supprimer: () => void }) {
-  const [sur, setSur] = useState(false);
-  return (
-    <button type="button" className="bouton flex items-center gap-2 text-sm" aria-label={`${sur ? "Confirmer : supprimer" : "Supprimer"} ${nom}`} disabled={envoi} onBlur={() => setSur(false)} onClick={() => (sur ? supprimer() : setSur(true))}>
-      <Trash2 aria-hidden size={16} /> {sur ? "Confirmer" : "Supprimer"}
-    </button>
-  );
-}
-
-function CarteMethode({ m, faire, envoi }: { m: Methode; faire: Faire; envoi: boolean }) {
-  const [edition, setEdition] = useState(false);
-  const [quand, setQuand] = useState(m.quand);
-  const [agir, setAgir] = useState(m.faire);
-  const proposee = m.statut === "proposee";
-
-  async function corriger(e: React.FormEvent) {
-    e.preventDefault();
-    if (await faire(`methodes/${m.id}`, "PATCH", `« ${m.titre} » corrigée.`, { quand, faire: agir })) setEdition(false);
-  }
-
-  return (
-    <li className="flex flex-col gap-2 py-4">
-      <h3 className="font-bold break-words">
-        {m.titre}
-        {proposee && <span style={{ color: "var(--accent)" }}> (à valider)</span>}
-      </h3>
-      {edition ? (
-        <form onSubmit={corriger} className="flex flex-col gap-3" aria-label={`Corriger ${m.titre}`}>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Quand
-            <textarea className="champ" required rows={2} maxLength={600} value={quand} onChange={(e) => setQuand(e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Ce que Jarvis doit faire
-            <textarea className="champ" required rows={3} maxLength={600} value={agir} onChange={(e) => setAgir(e.target.value)} />
-          </label>
-          <button type="submit" className="bouton bouton-principal w-fit" disabled={envoi}>
-            Enregistrer
-          </button>
-        </form>
-      ) : (
-        <>
-          <p className="text-sm break-words">
-            <span className="texte-doux">Quand :</span> {m.quand}
-          </p>
-          <p className="text-sm break-words">
-            <span className="texte-doux">Jarvis doit :</span> {m.faire}
-          </p>
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {proposee && (
-          <>
-            <button type="button" className="bouton bouton-principal flex items-center gap-2 text-sm" aria-label={`Retenir ${m.titre}`} disabled={envoi || edition} onClick={() => faire(`methodes/${m.id}`, "PATCH", `« ${m.titre} » retenue.`, { statut: "active" })}>
-              <Check aria-hidden size={16} /> Retenir
-            </button>
-            <button type="button" className="bouton flex items-center gap-2 text-sm" aria-label={`Refuser ${m.titre}`} disabled={envoi} onClick={() => faire(`methodes/${m.id}`, "PATCH", `« ${m.titre} » refusée : Jarvis ne la reproposera pas.`, { statut: "refusee" })}>
-              <X aria-hidden size={16} /> Refuser
-            </button>
-          </>
-        )}
-        <button type="button" className="bouton text-sm" aria-label={`${edition ? "Annuler la correction de" : "Corriger"} ${m.titre}`} aria-expanded={edition} onClick={() => setEdition(!edition)}>
-          {edition ? "Annuler" : "Corriger"}
-        </button>
-        {!proposee && <Supprimer nom={m.titre} envoi={envoi} supprimer={() => faire(`methodes/${m.id}`, "DELETE", `« ${m.titre} » oubliée.`)} />}
-      </div>
-    </li>
-  );
-}
-
 function CarteDemande({ d, faire, envoi, dire }: { d: Demande; faire: Faire; envoi: boolean; dire: (texte: string) => void }) {
   async function copier() {
     try {
@@ -224,54 +151,16 @@ function CarteDemande({ d, faire, envoi, dire }: { d: Demande; faire: Faire; env
   );
 }
 
-function Section({ id, titre, vide, bouton, children }: { id: string; titre: string; vide: string | false; bouton?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="verre bloc flex flex-col gap-2 p-4" aria-labelledby={id}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="font-extrabold">
-          {titre}
-        </h2>
-        {bouton}
-      </div>
-      {vide && <p className="texte-doux text-sm">{vide}</p>}
-      {children}
-    </section>
-  );
-}
-
-/** Page Automatisations : routines, méthodes apprises et demandes d'évolution. Chaque écriture renvoie l'état complet. */
+/** Page Automatisations : routines et demandes d'évolution. Chaque écriture renvoie l'état complet. */
 export default function AutomatisationsVue({ initial }: { initial: EtatAutomatisations }) {
-  const [etat, setEtat] = useState(initial);
+  const { etat, envoi, message, setMessage, faire } = useGestion(initial, "automatisations");
   const [ajout, setAjout] = useState(false);
-  const [envoi, setEnvoi] = useState(false);
-  const [message, setMessage] = useState<{ erreur: boolean; texte: string } | null>(null);
-
-  const faire: Faire = async (chemin, methode, texte, corps) => {
-    setEnvoi(true);
-    setMessage(null);
-    try {
-      setEtat(await envoyer<EtatAutomatisations>(`automatisations/${chemin}`, methode, corps));
-      setMessage({ erreur: false, texte });
-      return true;
-    } catch (e) {
-      setMessage({ erreur: true, texte: e instanceof ErreurApi ? e.message : "Erreur inattendue." });
-      return false;
-    } finally {
-      setEnvoi(false);
-    }
-  };
-  const liste = "flex flex-col divide-y divide-[var(--bord-verre)]";
-  // À valider d'abord ; demandes faites à la fin.
-  const methodes = [...etat.methodes].sort((a, b) => Number(a.statut === "active") - Number(b.statut === "active"));
+  // Demandes faites à la fin.
   const demandes = [...etat.demandes].sort((a, b) => Number(a.faite) - Number(b.faite));
 
   return (
     <div className="flex flex-col gap-5">
-      {message && (
-        <p role={message.erreur ? "alert" : "status"} className="verre bloc sticky top-2 z-10 p-3 text-sm font-semibold" style={{ color: message.erreur ? "var(--alerte)" : "var(--accent)" }}>
-          {message.texte}
-        </p>
-      )}
+      <Annonce message={message} />
       <Section
         id="titre-routines"
         titre="Routines"
@@ -283,21 +172,14 @@ export default function AutomatisationsVue({ initial }: { initial: EtatAutomatis
         }
       >
         {ajout && <NouvelleRoutine faire={faire} envoi={envoi} fermer={() => setAjout(false)} />}
-        <ul className={liste}>
+        <ul className={LISTE}>
           {etat.routines.map((r) => (
             <CarteRoutine key={r.id} r={r} faire={faire} envoi={envoi} />
           ))}
         </ul>
       </Section>
-      <Section id="titre-methodes" titre="Méthodes apprises" vide={methodes.length === 0 && "Rien pour l'instant. Quand tu corriges Jarvis ou répètes une demande, il te propose ici de retenir la façon de faire."}>
-        <ul className={liste}>
-          {methodes.map((m) => (
-            <CarteMethode key={m.id} m={m} faire={faire} envoi={envoi} />
-          ))}
-        </ul>
-      </Section>
       <Section id="titre-demandes" titre="Demandes pour Claude Code" vide={demandes.length === 0 && "Aucune demande. Ce que Jarvis ne sait pas faire arrive ici, prêt à copier dans Claude Code."}>
-        <ul className={liste}>
+        <ul className={LISTE}>
           {demandes.map((d) => (
             <CarteDemande key={d.id} d={d} faire={faire} envoi={envoi} dire={(texte) => setMessage({ erreur: false, texte })} />
           ))}

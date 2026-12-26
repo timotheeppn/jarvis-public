@@ -26,7 +26,7 @@ import type {
   EtatSemaine,
   EtatSavoirs,
   EtatSysteme,
-  JournalLogs,
+  EtatMemoire,
   ListeObjectifs,
   Objectif,
   PlanJour,
@@ -145,21 +145,21 @@ function DiapoObjectif({ o }: { o: Objectif }) {
 }
 
 const ou = <T,>(chemin: string) => apiJarvis<T>(chemin).catch(() => null);
-const SANS_APERCUS = { finances: null, bilan: null, logs: null, semaine: null, pilote: null, systeme: null, cours: null };
+const SANS_APERCUS = { finances: null, bilan: null, memoire: null, semaine: null, pilote: null, systeme: null, cours: null };
 
 /** Les 8 grandes cartes avec leurs aperçus, lus à part (Système prend ~0,5 s) : l'accueil
  * s'affiche sans les attendre, les cartes montrent leur résumé puis leur aperçu. */
 async function CartesBas() {
-  const [finances, bilan, logs, semaine, pilote, systeme, cours] = await Promise.all([
+  const [finances, bilan, memoire, semaine, pilote, systeme, cours] = await Promise.all([
     ou<TableauBudget>("finances"),
     ou<Bilan>("bilan?periode=semaine"),
-    ou<JournalLogs>("logs?n=300"),
+    ou<EtatMemoire>("memoire"),
     ou<EtatSemaine>("semaine"),
     ou<TableauPilote>("pilote"),
     ou<EtatSysteme>("systeme"),
     ou<{ etat: EtatSavoirs }>("savoirs").then((t) => t?.etat ?? null),
   ]);
-  return <CartesPages apercus={{ finances, bilan, logs, semaine, pilote, systeme, cours }} />;
+  return <CartesPages apercus={{ finances, bilan, memoire, semaine, pilote, systeme, cours }} />;
 }
 
 type Props = { searchParams: Promise<{ date?: string }> };
@@ -231,6 +231,7 @@ export default async function PageAujourdhui({ searchParams }: Props) {
         ? `Comme ta moyenne (${duree(Math.round(conc.moyenne_7j_min))} par jour)`
         : `${conc.ecart_min > 0 ? "▲" : "▼"} ${duree(Math.round(Math.abs(conc.ecart_min)))} ${conc.ecart_min > 0 ? "de plus" : "de moins"} que ta moyenne sur 7 jours`;
   const todo = cartes.nlh_todo;
+  const aRendre = cartes.devoirs.filter((d) => d.important);
   const jarvis = (
     <>
       {/* Trois mises en page (globals.css) : téléphone (une colonne), tablette (cercle et discussion
@@ -320,22 +321,22 @@ export default async function PageAujourdhui({ searchParams }: Props) {
           <Onglet
             slug="ecole"
             valeur={
-              cartes.devoirs.length
-                ? `${cartes.devoirs.length} à rendre`
+              aRendre.length
+                ? `${aRendre.length} à rendre`
                 : "Rien à rendre"
             }
             detail={
-              cartes.devoirs[0]
-                ? `Prochain : ${cartes.devoirs[0].titre}`
+              aRendre[0]
+                ? `Prochain : ${aRendre[0].titre}`
                 : undefined
             }
           >
-            {cartes.devoirs.length > 0 && (
+            {aRendre.length > 0 && (
               <ul
                 className="flex min-h-0 flex-col gap-1 overflow-hidden text-xs"
                 aria-label="Devoirs, du plus proche au plus lointain"
               >
-                {cartes.devoirs.slice(0, 5).map((d) => (
+                {aRendre.slice(0, 5).map((d) => (
                   <li key={d.id} className="flex justify-between gap-2">
                     <span className="truncate">{d.titre}</span>
                     <span

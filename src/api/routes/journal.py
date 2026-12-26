@@ -160,6 +160,7 @@ def discuter(question: QuestionIn, taches_de_fond: BackgroundTasks) -> dict:
                     jour,
                     maintenant,
                     lambda d: journee_svc.evenements_du_jour(d)[0],
+                    question.message,
                 )
                 # Ce que Tim a raconté va dans sa note du jour ; ce qui vient d'être fait
                 # (mesure, tâche, rendez-vous) n'y est pas reproposé (retirer_doublons).
@@ -167,7 +168,7 @@ def discuter(question: QuestionIn, taches_de_fond: BackgroundTasks) -> dict:
                 if m := apprentissage.proposer(conn, r.pop("a_retenir", None), jour):
                     comptes.append(
                         f"À valider : je retiens « {m['titre']} » ? Quand : {m['quand']} "
-                        f"Je ferai : {m['faire']} Réponds oui ou non, ici ou dans Automatisations."
+                        f"Je ferai : {m['faire']} Réponds oui ou non, ici ou dans « Ce que Jarvis sait »."
                     )
                 if a_noter:
                     note_svc.ajouter(

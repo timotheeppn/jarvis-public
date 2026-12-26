@@ -197,7 +197,8 @@ function BadgeDate({ date, changer, libelle }: { date: string | null; changer: (
 
 /**
  * Tâches hors objectif (celles de la note du jour et celles ajoutées ici), en deux vues :
- * - Liste : En retard (avec « Reporter »), Aujourd'hui, Prochainement (par jour), Sans date, Terminées ;
+ * - Liste : En retard (devoirs et priorités 1), Aujourd'hui, Prochainement (par jour), Sans date, puis,
+ *   repliées, Pas faites (le reste du passé, sans alerte) et Terminées ;
  * - Calendrier : le mois, un point par jour chargé ; un jour choisi montre ses tâches et
  *   permet d'en ajouter une à cette date.
  * `version` change quand une tâche arrive d'ailleurs (validation dans la note) : on recharge.
@@ -363,7 +364,9 @@ type PropsVue = Actions & { taches: Tache[]; enCours: (t: Tache) => boolean; fin
 function VueListe({ taches, enCours, finissantes, colonnes = false, ...actions }: PropsVue & { colonnes?: boolean }) {
   const { jour } = actions;
   const ouvertes = taches.filter(enCours);
-  const enRetard = ouvertes.filter((t) => echeance(t) && echeance(t)! < jour);
+  const passees = ouvertes.filter((t) => echeance(t) && echeance(t)! < jour);
+  const enRetard = passees.filter((t) => t.important);
+  const pasFaites = passees.filter((t) => !t.important); // repliées, sans alerte
   const duJour = ouvertes.filter((t) => echeance(t) === jour);
   const plusTard = ouvertes.filter((t) => echeance(t) && echeance(t)! > jour);
   const sansDate = ouvertes.filter((t) => !echeance(t));
@@ -402,6 +405,12 @@ function VueListe({ taches, enCours, finissantes, colonnes = false, ...actions }
       {col(
         <>
           {sansDate.length > 0 && <Groupe titre="Sans date" taches={sansDate} finissantes={finissantes} {...actions} />}
+          {pasFaites.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm font-extrabold texte-doux">Pas faites ({pasFaites.length})</summary>
+              <Groupe titre="Pas faites" cache taches={pasFaites} finissantes={finissantes} {...actions} />
+            </details>
+          )}
           {terminees.length > 0 && (
             <details className="group/term">
               <summary className="cursor-pointer text-sm font-extrabold texte-doux">Terminées ({terminees.length})</summary>
@@ -466,7 +475,7 @@ function LigneTache({ t, retard, finissante, masquerDate, cocher, reporter, supp
             {t.titre}
           </span>
           {d && !masquerDate && (
-            <span className="text-xs tabular-nums" style={{ color: retard ? "var(--alerte)" : "var(--texte-doux)" }}>
+            <span className="text-xs tabular-nums" style={{ color: retard && t.important ? "var(--alerte)" : "var(--texte-doux)" }}>
               {dateRelative(d, jour)}
             </span>
           )}
@@ -632,7 +641,7 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
                   {ouvertes.slice(0, 3 - Math.min(r, 2)).map((t) => (
                     <span
                       key={t.id}
-                      className={`size-1.5 rounded-full ${actif ? "bg-[var(--sur-accent)]" : t.genre ? "" : d < jour ? "bg-[var(--alerte)]" : "bg-[var(--accent)]"}`}
+                      className={`size-1.5 rounded-full ${actif ? "bg-[var(--sur-accent)]" : t.genre ? "" : d < jour && t.important ? "bg-[var(--alerte)]" : "bg-[var(--accent)]"}`}
                       style={!actif && t.genre ? { background: COULEUR_GENRE[t.genre] } : undefined}
                     />
                   ))}

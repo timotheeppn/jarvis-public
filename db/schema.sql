@@ -386,7 +386,36 @@ CREATE TABLE revisions_taches (
     plan TEXT NOT NULL,
     element TEXT NOT NULL,
     tache_id INTEGER NOT NULL UNIQUE REFERENCES taches(id) ON DELETE CASCADE,
+    jour TEXT,                                         -- AAAA-MM-JJ
+    uv TEXT,
+    minutes INTEGER,
     PRIMARY KEY (plan, element)
+);
+
+-- « J'ai fait 1 h de maths hier » : total du jour pour une UV (src/services/revisions.py)
+CREATE TABLE revisions_faites (
+    uv      TEXT NOT NULL,
+    date    TEXT NOT NULL,                             -- AAAA-MM-JJ
+    minutes INTEGER NOT NULL CHECK (minutes > 0),
+    PRIMARY KEY (uv, date)
+) WITHOUT ROWID;
+
+-- Règles que Tim a changées (REGLAGES de src/cerveau/regles.py) ; absente : valeur par défaut
+CREATE TABLE regles_valeurs (
+    cle    TEXT PRIMARY KEY,
+    valeur TEXT NOT NULL,
+    maj_le TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+) WITHOUT ROWID;
+
+-- Règles que Jarvis propose d'après les habitudes (src/services/habitudes.py) : rien ne change sans accord.
+CREATE TABLE regles_proposees (
+    id      INTEGER PRIMARY KEY,
+    cle     TEXT NOT NULL,                             -- REGLAGES de src/cerveau/regles.py
+    valeur  TEXT NOT NULL,
+    raison  TEXT NOT NULL,
+    statut  TEXT NOT NULL DEFAULT 'proposee' CHECK (statut IN ('proposee', 'acceptee', 'refusee')),
+    cree_le TEXT NOT NULL,                             -- AAAA-MM-JJ
+    UNIQUE (cle, valeur)
 );
 
 CREATE TABLE rendez_vous (
@@ -537,7 +566,7 @@ CREATE TABLE mails_traites (
 
 CREATE TABLE notifications (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    source      TEXT NOT NULL,                     -- rdv, tache, ecole, github, healthchecks
+    source      TEXT NOT NULL,                     -- rdv, tache, ecole, github, healthchecks, et veille.py
     titre       TEXT NOT NULL,
     texte       TEXT,
     lien        TEXT,
@@ -704,6 +733,13 @@ CREATE TABLE methodes (
     faire   TEXT NOT NULL,                             -- ce que Jarvis doit faire
     statut  TEXT NOT NULL DEFAULT 'proposee' CHECK (statut IN ('proposee', 'active', 'refusee')),
     cree_le TEXT NOT NULL
+);
+CREATE TABLE faits (
+    id      INTEGER PRIMARY KEY,
+    texte   TEXT NOT NULL,                             -- une phrase
+    cle     TEXT NOT NULL UNIQUE,                      -- sans accents ni majuscules
+    statut  TEXT NOT NULL DEFAULT 'proposee' CHECK (statut IN ('proposee', 'active', 'refusee')),
+    cree_le TEXT NOT NULL                              -- AAAA-MM-JJ
 );
 CREATE TABLE demandes (
     id      INTEGER PRIMARY KEY,

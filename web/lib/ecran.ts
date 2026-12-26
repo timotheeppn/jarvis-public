@@ -60,7 +60,8 @@ export function bornes(moments: Moment[], minute: number): [number, number] {
 }
 
 /** Tâches ouvertes : celles du jour (et les urgentes sans date), et celles en retard, la plus
- * récente d'abord. Un examen passé n'est pas une tâche en retard. */
+ * récente d'abord. En retard : seulement ce qui est important (devoir, priorité 1) ; le reste attend
+ * dans « Pas faites » de la liste des tâches. Un examen passé n'est pas une tâche en retard. */
 export function trierTaches(taches: Tache[], jour: string) {
   const ouvertes = taches.filter((t) => t.statut === "todo" || t.statut === "en_cours");
   const date = (t: Tache) => t.date_echeance?.slice(0, 10) ?? "";
@@ -68,7 +69,7 @@ export function trierTaches(taches: Tache[], jour: string) {
   return {
     jour: ouvertes.filter((t) => (date(t) ? date(t) === jour : priorite(t) === 1)).sort((a, b) => priorite(a) - priorite(b)),
     retard: ouvertes
-      .filter((t) => date(t) && date(t) < jour && t.genre !== "examen")
+      .filter((t) => date(t) && date(t) < jour && t.important && t.genre !== "examen")
       .sort((a, b) => date(b).localeCompare(date(a)) || priorite(a) - priorite(b)),
   };
 }

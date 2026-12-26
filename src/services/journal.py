@@ -14,6 +14,7 @@ import datetime as dt
 import re
 from statistics import mean
 
+from src.core.tz import secondes_reelles
 from src.database.connection import db_session
 from src.repositories import journal as repo
 
@@ -49,14 +50,22 @@ def parse_heure(valeur: str | None) -> str | None:
     return f"{int(m.group(1)):02d}:{m.group(2)}"
 
 
-def duree_sommeil(coucher: str | None, lever: str | None) -> int | None:
-    """Minutes entre un coucher (la veille au soir, ou après minuit) et le lever qui suit."""
+def duree_sommeil(
+    coucher: str | None, lever: str | None, jour: dt.date | None = None
+) -> int | None:
+    """Minutes entre un coucher (la veille au soir, ou après minuit) et le lever qui suit. Avec le
+    `jour` du lever, la nuit du changement d'heure est comptée juste (une heure de moins ou de plus)."""
     if not coucher or not lever:
         return None
     h1, m1 = map(int, coucher.split(":"))
     h2, m2 = map(int, lever.split(":"))
     minutes = (h2 * 60 + m2) - (h1 * 60 + m1)
-    return minutes + 24 * 60 if minutes <= 0 else minutes
+    if minutes <= 0:
+        minutes += 24 * 60
+    if jour is None:
+        return minutes
+    reveil = dt.datetime.combine(jour, dt.time(h2, m2))
+    return round(secondes_reelles(reveil - dt.timedelta(minutes=minutes), reveil) / 60)
 
 
 def _entier(valeur, nom: str, mini: int = 0, maxi: int | None = None) -> int | None:
@@ -69,7 +78,7 @@ def _entier(valeur, nom: str, mini: int = 0, maxi: int | None = None) -> int | N
         return None
     try:
         n = int(float(str(valeur).replace(",", ".")))
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         raise SaisieInvalide(f"{nom} : nombre attendu, reçu {valeur!r}") from exc
     if n < mini or (maxi is not None and n > maxi):
         borne = f"entre {mini} et {maxi}" if maxi is not None else f"≥ {mini}"
@@ -177,7 +186,7 @@ def _recalculer_sommeil(conn, jour: str) -> int | None:
     coucher = avant["coucher"] if avant else None
     if coucher is None and entree["lever"] is None:
         return entree["sommeil_min"]
-    sommeil = duree_sommeil(coucher, entree["lever"])
+    sommeil = duree_sommeil(coucher, entree["lever"], dt.date.fromisoformat(jour))
     repo.maj_sommeil(conn, jour, sommeil)
     return sommeil
 

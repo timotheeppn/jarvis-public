@@ -200,10 +200,18 @@ def _jour_mois(jour: int, mois: int, annee: int | None, ref: dt.date) -> dt.date
     try:
         if annee is not None:
             return dt.date(annee + 2000 if annee < 100 else annee, mois, jour)
-        date = dt.date(ref.year, mois, jour)
-        return date if date >= ref else dt.date(ref.year + 1, mois, jour)
-    except ValueError:  # 31/02, 29/02 hors bissextile…
+    except ValueError:
         return None
+    for a in range(
+        ref.year, ref.year + 9
+    ):  # 29 février : l'année bissextile suivante (8 ans au plus)
+        try:
+            date = dt.date(a, mois, jour)
+        except ValueError:  # 31/02 : jamais ; 29/02 : pas cette année
+            continue
+        if date >= ref:
+            return date
+    return None
 
 
 def _date_de(genre: str, m: re.Match, ref: dt.date) -> dt.date | None:

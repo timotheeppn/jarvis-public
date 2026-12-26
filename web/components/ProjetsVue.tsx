@@ -182,7 +182,7 @@ function Notes({ projet, notes, agir, nom }: { projet: string; notes: NoteProjet
       <h3 className="text-xs font-bold tracking-widest uppercase texte-doux">Notes</h3>
       <form onSubmit={ajouter} className="flex flex-col gap-2" aria-label={`Ajouter une note ${nom}`}>
         <textarea className="champ min-h-16 text-sm" aria-label={`Nouvelle note ${nom}`} placeholder="Ce qui s'est passé, une idée, une décision…" maxLength={4000} value={texte} onChange={(e) => setTexte(e.target.value)} />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input type="date" className="champ compact !w-auto text-sm" aria-label="Date de la note" value={date} onChange={(e) => setDate(e.target.value)} />
           <button type="submit" className="bouton compact flex items-center gap-1 text-sm" disabled={!texte.trim()}>
             <Plus aria-hidden size={14} /> Noter

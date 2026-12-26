@@ -35,7 +35,7 @@ function Vues({ vue }: { vue: Vue }) {
     ["pochettes", "/cours?vue=pochettes", "Pochettes"],
   ];
   return (
-    <nav aria-label="Vue" className="flex gap-2">
+    <nav aria-label="Vue" className="flex flex-wrap gap-2">
       {vues.map(([v, href, nom]) => (
         <Link key={v} href={href} aria-current={vue === v ? "page" : undefined} className={lien(vue === v)}>
           {nom}

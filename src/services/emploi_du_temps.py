@@ -75,16 +75,25 @@ def _a_lieu(c: dict, debut: dt.datetime, jour: dt.date, fuseau) -> bool:
     }
     if jour.weekday() not in (jours or {debut.weekday()}):
         return False
-    intervalle = int(regle.get("INTERVAL", "1") or 1)
-    semaines = (jour - debut.date()).days // 7
+    intervalle = max(int(regle.get("INTERVAL", "1") or 1), 1)
+    # Semaines du lundi au dimanche (RFC 5545) : un cours du jeudi et du lundi, une semaine sur
+    # deux, n'a pas lieu le lundi qui suit son premier jeudi.
+    lundi_debut = debut.date() - dt.timedelta(days=debut.weekday())
+    semaines = (jour - lundi_debut).days // 7
     if semaines % intervalle:
         return False
     if "UNTIL" in regle:
         fin = _moment(f"UNTIL:{regle['UNTIL']}", fuseau)
         if fin and jour > (fin[0] if fin[1] else fin[0].date()):
             return False
-    if "COUNT" in regle and semaines // intervalle >= int(regle["COUNT"]) * max(len(jours), 1):
-        return False  # approximation : COUNT compté en semaines × jours
+    if "COUNT" in regle:
+        passees = sum(
+            debut.date() <= lundi_debut + dt.timedelta(days=7 * s + j) < jour
+            for s in range(0, semaines + 1, intervalle)
+            for j in (jours or {debut.weekday()})
+        )
+        if passees >= int(regle["COUNT"]):
+            return False
     for ligne in c["EXDATE"]:
         tete, _, valeurs = ligne.partition(":")
         for v in valeurs.split(","):
@@ -106,7 +115,19 @@ def _du_fichier(jour: dt.date) -> list[dict]:
     fuseau, sortie = tz(), []
     rep = dossier()
     for fichier in sorted(rep.glob("*.ics")) if rep.is_dir() else []:
-        for c in _cours(fichier.read_text(encoding="utf-8", errors="replace")):
+        tous = _cours(fichier.read_text(encoding="utf-8", errors="replace"))
+        # Occurrence déplacée ou annulée dans le Calendrier : elle a son propre événement
+        # (RECURRENCE-ID), qui remplace celle de la règle.
+        remplacees = {
+            (_texte(c, "UID"), str(m[0])[:10])
+            for c in tous
+            if "RECURRENCE-ID" in c and (m := _moment(c["RECURRENCE-ID"], fuseau))
+        }
+        for c in tous:
+            if c.get("STATUS", "").split(":", 1)[-1].strip().upper() == "CANCELLED":
+                continue
+            if "RRULE" in c and (_texte(c, "UID"), jour.isoformat()) in remplacees:
+                continue
             debut = _moment(c["DTSTART"], fuseau) if "DTSTART" in c else None
             fin = _moment(c["DTEND"], fuseau) if "DTEND" in c else None
             if not debut or debut[1] or not fin or fin[1]:

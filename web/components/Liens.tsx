@@ -38,7 +38,7 @@ export function RetourAujourdhui() {
   const cote = PAGES.find((p) => `/${p.slug}` === chemin)?.cote;
   const texte = cote === "gauche" ? "Menu →" : cote === "bas" ? "↑ Menu" : "← Menu";
   return (
-    <div className={cote === "gauche" ? "flex justify-end" : undefined}>
+    <div className={cote === "gauche" ? "flex justify-end" : "flex"}>
       <Link
         href="/"
         aria-label="Retour au menu"

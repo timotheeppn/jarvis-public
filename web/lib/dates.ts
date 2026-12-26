@@ -10,5 +10,5 @@ export const decaler = (iso: string, jours: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-// ?date= valide, sinon null (= aujourd'hui).
-export const dateChoisie = (date?: string) => (date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null);
+// ?date= valide et réelle (pas de 30 février), sinon null (= aujourd'hui).
+export const dateChoisie = (date?: string) => (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && decaler(date, 0) === date ? date : null);

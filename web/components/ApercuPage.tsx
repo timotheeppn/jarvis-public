@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import MiniCourbe from "@/components/MiniCourbe";
+import { isoJour } from "@/lib/ecran";
 import type { Bilan, EtatSavoirs, EtatSemaine, EtatSysteme, JournalLogs, TableauBudget, TableauPilote } from "@/lib/types";
 
 /** Données des aperçus de la vue 2 ; chacune peut manquer (API en erreur) : la carte garde alors son résumé. */
@@ -148,7 +149,7 @@ export default function ApercuPage({ slug, a, maintenant }: { slug: string; a: A
       if (!p) return null;
       const r = p.resume;
       const proche = p.programmes
-        .filter((x) => x.date_limite && x.date_limite >= maintenant.toISOString().slice(0, 10))
+        .filter((x) => x.date_limite && x.date_limite >= isoJour(maintenant))
         .sort((x, y) => x.date_limite!.localeCompare(y.date_limite!))[0];
       return (
         <>

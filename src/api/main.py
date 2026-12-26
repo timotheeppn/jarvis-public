@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from src.api.cerveau import router as cerveau_router
 from src.api.jarvis import router as jarvis_router
@@ -122,6 +123,13 @@ async def noter_erreurs_et_lenteurs(request: Request, call_next):
     elif duree > SEUIL_LENT_S and not request.url.path.startswith(_LENTES_PAR_NATURE):
         journal.warning("Lent : %s %s en %.2f s", request.method, request.url.path, duree)
     return reponse
+
+
+@app.exception_handler(OverflowError)
+async def hors_limites(request: Request, exc: OverflowError) -> JSONResponse:
+    """Date hors du calendrier (an 0, an 10000) ou nombre trop grand pour la base : une saisie
+    refusée (422), pas une panne."""
+    return JSONResponse({"detail": "Date ou nombre hors limites."}, status_code=422)
 
 
 api_deps = [Depends(require_token)]

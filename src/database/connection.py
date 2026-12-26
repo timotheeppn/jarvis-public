@@ -103,12 +103,19 @@ def init_db() -> None:
 
 
 @contextmanager
-def db_session():
-    """Context manager transactionnel. Commite on exit, rollback on exception."""
+def db_session(ecriture: bool = False):
+    """Context manager transactionnel. Commite on exit, rollback on exception.
+
+    `ecriture` : prend le verrou d'écriture dès l'ouverture. À utiliser quand on lit avant d'écrire
+    (« aucune séance ouverte ? alors j'en ouvre une ») : un double appui ou un second appareil
+    attend son tour au lieu de lire le même état.
+    """
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     try:
+        if ecriture:
+            conn.execute("BEGIN IMMEDIATE")
         yield conn
         conn.commit()
     except Exception:

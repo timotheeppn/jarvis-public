@@ -55,7 +55,7 @@ function BlocPlan({ plan, agir }: { plan: PlanEpargne; agir: Agir }) {
         <h2 id="titre-plan" className={titre}>
           Plan d&apos;épargne
         </h2>
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           Ne pas descendre sous
           <ChampMontant key={plan.seuil_centimes} label="Seuil des livrets (€)" centimes={plan.seuil_centimes} enregistrer={(c) => agir("finances/epargne/seuil", "PUT", { seuil_centimes: c })} />
           <span className="texte-doux text-xs font-normal">€ sur les livrets</span>
@@ -90,9 +90,9 @@ function BlocPlan({ plan, agir }: { plan: PlanEpargne; agir: Agir }) {
 function LigneDetail({ l, agir }: { l: LigneBudget; agir: AgirBudget }) {
   const [nom, setNom] = useState(l.nom);
   return (
-    <li className="flex items-center gap-2 text-sm">
+    <li className="flex flex-wrap items-center gap-2 text-sm">
       <input
-        className="champ compact min-w-0 flex-1 text-sm"
+        className="champ compact min-w-24 flex-1 text-sm"
         aria-label={`Nom de la ligne ${l.nom}`}
         maxLength={60}
         value={nom}
@@ -126,7 +126,7 @@ function AjoutLigne({ categorieId, quoi, exemple, agir }: { categorieId?: number
         }
       }}
     >
-      <input className="champ compact min-w-0 flex-1 text-sm" aria-label={`Nouvelle ligne de ${quoi}`} placeholder={exemple} maxLength={60} value={nom} onChange={(e) => setNom(e.target.value)} />
+      <input className="champ compact min-w-24 flex-1 text-sm" aria-label={`Nouvelle ligne de ${quoi}`} placeholder={exemple} maxLength={60} value={nom} onChange={(e) => setNom(e.target.value)} />
       <input className="champ compact !w-24 text-right text-sm" aria-label={`Montant de la nouvelle ligne de ${quoi} (€)`} placeholder="€ / mois" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value)} />
       <button type="submit" className="bouton compact flex items-center gap-1 text-sm" aria-label={`Ajouter à ${quoi}`}>
         <Plus aria-hidden size={14} /> Ajouter
@@ -621,7 +621,7 @@ export default function FinancesVue({ initial, epargne, banque }: { initial: Tab
               ))}
             </ul>
             <form onSubmit={ajouterFrais} className="flex flex-wrap gap-2 border-t border-[var(--bord-verre)] pt-3" aria-label="Ajouter un frais fixe">
-              <input className="champ compact min-w-0 flex-1 text-sm" aria-label="Nom du nouveau frais fixe" placeholder="Assurance, forfait…" maxLength={60} value={frais.nom} onChange={(ev) => setFrais({ ...frais, nom: ev.target.value })} />
+              <input className="champ compact min-w-24 flex-1 text-sm" aria-label="Nom du nouveau frais fixe" placeholder="Assurance, forfait…" maxLength={60} value={frais.nom} onChange={(ev) => setFrais({ ...frais, nom: ev.target.value })} />
               <input className="champ compact !w-24 text-right text-sm" aria-label="Montant du nouveau frais fixe (€)" placeholder="€ / mois" inputMode="decimal" value={frais.montant} onChange={(ev) => setFrais({ ...frais, montant: ev.target.value })} />
               <button type="submit" className="bouton compact flex items-center gap-1 text-sm">
                 <Plus aria-hidden size={14} /> Ajouter

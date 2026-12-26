@@ -145,12 +145,14 @@
         align-self: center; display: grid; justify-items: center; line-height: 0.92;
         font-size: min(36dvh, 62vw); font-weight: 100; font-variant-numeric: tabular-nums; letter-spacing: -0.04em;
       }
+      .plein .chiffres[data-long="oui"] { font-size: min(36dvh, 46vw); } /* 100 minutes et plus */
       .plein .chiffres span:last-child { color: #8b8b94; }
       .plein[data-etat="pause"] .chiffres { opacity: 0.45; }
       .plein .basculer { width: 64px; height: 64px; border-radius: 999px; padding: 0; display: grid; place-items: center; }
       .plein .basculer svg { width: 26px; height: 26px; }
       @media (orientation: landscape) and (max-height: 500px) {
         .plein .chiffres { grid-auto-flow: column; gap: 0.15em; font-size: min(60dvh, 30vw); }
+        .plein .chiffres[data-long="oui"] { font-size: min(60dvh, 26vw); }
       }
     </style>
     <script>
@@ -508,6 +510,7 @@
           $("progres").style.strokeDashoffset = String(CIRC * (1 - Math.max(0, Math.min(1, fraction))));
           $("plein-mm").textContent = c[0];
           $("plein-ss").textContent = c[1];
+          $("plein-mm").parentNode.dataset.long = c[0].length > 2 ? "oui" : "non";
           $("plein").dataset.etat = etatCadran;
 
           var finSeance = $("fin-seance");

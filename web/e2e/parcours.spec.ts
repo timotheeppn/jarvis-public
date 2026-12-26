@@ -376,6 +376,75 @@ test("concentration : barres domaine et durée, bruit blanc, plein écran", asyn
   await expect(plein).toHaveCount(0);
 });
 
+test("chrono : pause et reprise suivies par un second appareil", async ({ page, browser }) => {
+  await page.goto("/concentration");
+  await page.getByRole("radio", { name: "Chrono" }).click();
+  const contexte = await browser.newContext(test.info().project.use);
+  const autre = await contexte.newPage(); // ouvert avant : il doit suivre sans être rechargé
+  await autre.goto("/concentration");
+
+  await page.getByRole("button", { name: "Commencer" }).click();
+  await autre.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // sans attendre la relecture au repos
+  await expect(autre.getByRole("button", { name: "Arrêter" })).toBeVisible();
+  await expect(page.getByRole("timer")).not.toHaveAttribute("aria-label", "Temps écoulé : 00:00");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reprendre" })).toBeVisible();
+  const fige = (await page.getByRole("timer").getAttribute("aria-label"))!;
+  expect(fige).not.toBe("Temps écoulé : 00:00"); // la pause garde le compteur
+  await expect(autre.getByRole("button", { name: "Reprendre" })).toBeVisible({ timeout: 10_000 });
+  await expect(autre.getByRole("timer")).toHaveAttribute("aria-label", fige);
+
+  await autre.getByRole("button", { name: "Reprendre" }).click(); // et dans l'autre sens
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await expect(page.getByRole("button", { name: "Commencer" })).toBeVisible();
+  await contexte.close();
+});
+
+test("plein écran : rien n'est coupé au-delà d'une heure", async ({ page }) => {
+  // Sans le vrai plein écran du navigateur (absent sur iPhone) : une fenêtre agrandie ne se redimensionne pas.
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, "requestFullscreen", { value: undefined }));
+  let ecoule = 0;
+  // Chrono factice en cours depuis `ecoule` secondes, servi à la place du vrai état.
+  await page.route("**/api/jarvis/minuteur", async (route) => {
+    const r = await (await route.fetch()).json();
+    r.concentration.active = { id: 1, date: r.concentration.date, debut: `${r.concentration.date}T00:00:00`, heure_debut: "00:00", heure_fin: null, duree_min: null, domaine: "ecole", objectif_id: null, ecoule_s: ecoule };
+    await route.fulfill({ json: r });
+  });
+  await page.goto("/concentration");
+  await page.getByRole("radio", { name: "Chrono" }).click();
+  const chiffres = page.getByRole("dialog", { name: "Minuteur en plein écran" }).locator(".chiffres");
+  const { width, height } = page.viewportSize()!;
+  await page.getByRole("button", { name: "Plein écran" }).click();
+  for (const [secondes, debut] of [[3900, "1:05"], [36300, "10:05"]] as const) {
+    ecoule = secondes;
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // relit l'état
+    await expect(chiffres).toContainText(debut);
+    for (const taille of [{ width, height }, { width: height, height: width }]) {
+      await page.setViewportSize(taille);
+      for (const bout of await chiffres.locator("span").all()) {
+        const b = (await bout.boundingBox())!;
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width).toBeLessThanOrEqual(taille.width);
+      }
+    }
+  }
+});
+
+test("bilan : les valeurs de l'axe des histogrammes ne sont pas coupées", async ({ page, request }) => {
+  // Par l'API : après un ajout dans la page, elle se relit, et WebKit fait alors échouer le `goto` suivant.
+  const origine = "http://127.0.0.1:8540";
+  const r = await request.post(`${origine}/api/jarvis/concentration/ajouter`, { headers: { Origin: origine }, data: { minutes: 620, domaine: "ecole" } }); // « 10 h 20 » : libellé long
+  expect(r.ok()).toBe(true);
+  await page.goto("/bilan");
+  const debuts = await page
+    .getByRole("img", { name: /^Concentration par jour :/ })
+    .locator("text")
+    .evaluateAll((l) => l.map((t) => (t as SVGTextElement).getBBox().x));
+  expect(debuts.length).toBeGreaterThan(3);
+  for (const x of debuts) expect(x).toBeGreaterThanOrEqual(0);
+});
+
 test("sport : ajouter puis supprimer une séance", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /^Santé :/ }).click();

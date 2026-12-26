@@ -4,8 +4,10 @@ type Point = { date: string; valeur: number };
 export default function Barres({ points, titre, format, couleur = "var(--accent)" }: { points: Point[]; titre: string; format: (v: number) => string; couleur?: string }) {
   const L = 320;
   const H = 130;
-  const m = { g: 34, d: 4, h: 8, b: 18 };
   const max = Math.max(...points.map((p) => p.valeur), 0);
+  const valeursAxe = [0, 0.5, 1].map((f) => max * f);
+  // Marge gauche à la mesure du plus long libellé (« 2 h 17 ») : chasse fixe, environ 5,4 par signe en corps 9.
+  const m = { g: Math.max(...valeursAxe.map((v) => format(v).length)) * 5.6 + 6, d: 4, h: 8, b: 18 };
   const total = points.reduce((t, p) => t + p.valeur, 0);
   const pas = (L - m.g - m.d) / Math.max(points.length, 1);
   const largeur = Math.max(Math.min(pas * 0.7, 26), 2);
@@ -24,12 +26,12 @@ export default function Barres({ points, titre, format, couleur = "var(--accent)
         <span className="valeur font-extrabold tabular-nums">{format(total)}</span>
       </figcaption>
       <svg viewBox={`0 0 ${L} ${H}`} className="w-full" role="img" aria-label={resume}>
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={m.g} x2={L - m.d} y1={y(max * f)} y2={y(max * f)} stroke="var(--bord-verre)" strokeDasharray={f ? "2 4" : undefined} />
+        {valeursAxe.map((v, i) => (
+          <g key={i}>
+            <line x1={m.g} x2={L - m.d} y1={y(v)} y2={y(v)} stroke="var(--bord-verre)" strokeDasharray={i ? "2 4" : undefined} />
             {max > 0 && (
-              <text x={m.g - 4} y={y(max * f) + 3} textAnchor="end" fontSize="9" fill="var(--texte-doux)" className="tabular-nums">
-                {format(max * f)}
+              <text x={m.g - 4} y={y(v) + 3} textAnchor="end" fontSize="9" fill="var(--texte-doux)" className="tabular-nums">
+                {format(v)}
               </text>
             )}
           </g>

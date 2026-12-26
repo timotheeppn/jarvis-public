@@ -1,8 +1,21 @@
 # Journal des changements
 
-Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Pas encore de versions numérotées : les changements sont regroupés par période.
+Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Chaque version publiée a sa section ; le reste est regroupé par période.
 
 ## Non publié
+
+## 1.1.0 — 26 décembre 2026
+
+La **pause du chrono est commune** au PC, à l'iPhone et à l'iPad, le plein écran et les tendances ne coupent plus rien, et Jarvis s'ouvre en **blanc et bleu lavande** avec un nouveau logo.
+
+### Corrigé (concentration)
+- **Pause du chrono commune à tous les appareils** : elle garde le temps affiché (au lieu de revenir à 00:00) et se voit en quelques secondes sur le PC, l'iPhone et l'iPad, qui peuvent la reprendre. Avant, le PC continuait de compter, puis refusait sa propre pause. Une pause laissée jusqu'au lendemain est oubliée (son temps est déjà enregistré). Migration 045.
+- **Plein écran au-delà d'une heure** : les chiffres se réduisent pour tenir en largeur, téléphone debout ou couché.
+- Fin de séance annoncée (son, notification) sur chaque appareil ouvert, plus seulement sur le premier qui la voit.
+
+### Corrigé (tendances)
+- **Bilan** : les valeurs à gauche des histogrammes (« 2 h 17 ») ne sont plus coupées.
+- **Accueil** : les tendances de la carte Santé s'affichent en entier, et le dernier point des petites courbes est rond.
 
 ### Changé (thème)
 - **Blanc et bleu lavande par défaut** : sans choix gardé, Jarvis s'ouvre en mode clair avec les couleurs « Graphite et lavande », même sur un appareil en sombre. Un choix déjà fait dans Personnalisation est gardé ; ambre, sauge, sombre et automatique restent disponibles. L'app installée et la page « Jarvis est éteint » suivent.

@@ -17,7 +17,9 @@ const PREREGLAGES: Record<Exclude<Prereglage, "perso">, [number, number]> = {
   "90/20": [90, 20],
 };
 const SEANCES_SERIE = 4;
-const SUIVI_BANDE_MS = 15_000;
+// Relecture du serveur, pour suivre les autres appareils : vite quand une séance est ouverte.
+const SUIVI_ACTIF_MS = 5_000;
+const SUIVI_REPOS_MS = 15_000;
 
 const deux = (n: number) => String(n).padStart(2, "0");
 // MM:SS, ou H:MM:SS au-delà d'une heure
@@ -138,19 +140,20 @@ const ecrireLocal = (cle: string, valeur: string) => {
  * Une fin de phase détectée localement déclenche une lecture du serveur, qui fait réellement
  * avancer la phase et renvoie les `evenements` à annoncer (son, notification, aria-live).
  * `bande` : la même chose couchée, cadran à gauche et réglages à droite, pour le ScreenPad
- * (EcranVue.tsx) et l'accueil « Tableau de bord ». Toujours visible, elle relit aussi le serveur pour suivre l'iPhone et l'iPad.
+ * (EcranVue.tsx) et l'accueil « Tableau de bord ».
+ * Plusieurs appareils : tant que la page est visible, elle relit le serveur (`SUIVI_*_MS`) ; une
+ * pause ou un arrêt fait sur l'iPhone se voit sur le PC, et inversement.
  * `raccourcis` : touches Espace et F, coupées sur l'accueil (Espace y fait défiler la page).
  */
 export default function ChronoVue({ initial, domaines, objectifs, bande = false, raccourcis = true }: { initial: ReponseMinuteur; domaines: Record<string, string>; objectifs: Objectif[]; bande?: boolean; raccourcis?: boolean }) {
   const [etat, setEtat] = useState<EtatConcentration>(initial.concentration);
   const [minuteur, setMinuteur] = useState<EtatMinuteur>(initial.minuteur);
   const [mode, setMode] = useState<Mode>(initial.minuteur.phase !== "inactif" ? "minuteur" : "chrono");
-  const [domaine, setDomaine] = useState(initial.minuteur.domaine ?? initial.concentration.active?.domaine ?? "projet-perso");
+  const [domaine, setDomaine] = useState(initial.minuteur.domaine ?? (initial.concentration.active ?? initial.concentration.en_pause)?.domaine ?? "projet-perso");
   const [objectifId, setObjectifId] = useState<string>(String(initial.minuteur.objectif_id ?? initial.concentration.active?.objectif_id ?? ""));
   const [prereglage, setPrereglage] = useState<Prereglage>("25/5");
   const [perso, setPerso] = useState({ travail: "25", pause: "5" });
   const [pauseLongue, setPauseLongue] = useState(initial.minuteur.pause_longue);
-  const [chronoEnPause, setChronoEnPause] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [annonce, setAnnonce] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -164,12 +167,14 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
   const bruit = useBruitBlanc();
   const [plein, setPlein] = useState(false);
   const verifEnCours = useRef(false);
+  const actions = useRef(0); // compte les actions : une lecture partie avant l'une d'elles est périmée
+  const dernier = useRef(initial); // dernière réponse appliquée, pour voir ce qui a changé
   const router = useRouter();
 
   // Préférences d'affichage (mode, préréglage) : simple confort, gardé dans ce navigateur.
   useEffect(() => {
     const m = lireLocal("jarvis:chrono-mode");
-    if (initial.minuteur.phase === "inactif" && !initial.concentration.active && (m === "chrono" || m === "minuteur")) setMode(m);
+    if (initial.minuteur.phase === "inactif" && !initial.concentration.active && !initial.concentration.en_pause && (m === "chrono" || m === "minuteur")) setMode(m);
     const p = lireLocal("jarvis:prereglage");
     if (p && (p in PREREGLAGES || p === "perso")) setPrereglage(p as Prereglage);
     const t = lireLocal("jarvis:perso");
@@ -185,6 +190,10 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
 
   const appliquer = useCallback((r: ReponseMinuteur) => {
     const t = Date.now();
+    const avant = dernier.current;
+    dernier.current = r;
+    // Une séance s'est ouverte ou close (ici ou ailleurs) : sessions et courbe de la page à relire.
+    if (r.concentration.active?.id !== avant.concentration.active?.id) router.refresh();
     setEtat(r.concentration);
     setMinuteur(r.minuteur);
     setRepere({
@@ -192,9 +201,11 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
       fin: r.minuteur.reste_s != null && ["travail", "pause"].includes(r.minuteur.phase) ? t + r.minuteur.reste_s * 1000 : null,
     });
     setMaintenant(t);
-    if (r.minuteur.evenements.length) {
-      router.refresh(); // une séance s'est close : sessions et courbe de la page à relire
-      const fin = r.minuteur.evenements.at(-1);
+    // Le serveur n'annonce une fin de phase qu'au premier appareil qui la lit ; les autres la
+    // reconnaissent au changement de phase (ces passages n'ont pas d'autre cause).
+    const passage = `${avant.minuteur.phase}>${r.minuteur.phase}`;
+    const fin = r.minuteur.evenements.at(-1) ?? (passage === "travail>pause" ? "fin-travail" : passage === "pause>pret" ? "fin-pause" : null);
+    if (fin) {
       const message =
         fin === "fin-travail"
           ? `Séance terminée. Pause de ${Math.round((r.minuteur.duree_phase_s ?? 0) / 60)} minutes.`
@@ -248,8 +259,10 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
   const verifier = useCallback(async () => {
     if (verifEnCours.current) return;
     verifEnCours.current = true;
+    const partieA = actions.current;
     try {
-      appliquer(await appel<ReponseMinuteur>("minuteur"));
+      const r = await appel<ReponseMinuteur>("minuteur");
+      if (partieA === actions.current) appliquer(r);
     } catch {
       /* on réessaiera au prochain passage */
     } finally {
@@ -269,29 +282,31 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
     return () => document.removeEventListener("visibilitychange", visible);
   }, [verifier]);
 
+  // Séance ouverte, ici ou sur un autre appareil : l'affichage passe au mode qui tourne.
+  const modeOuvert: Mode | null = minuteur.phase !== "inactif" ? "minuteur" : etat.active || etat.en_pause ? "chrono" : null;
   useEffect(() => {
-    if (!bande) return;
-    const id = setInterval(() => void verifier(), SUIVI_BANDE_MS);
-    return () => clearInterval(id);
-  }, [bande, verifier]);
+    if (modeOuvert) setMode(modeOuvert);
+  }, [modeOuvert]);
 
-  // Séance lancée depuis un autre appareil : la bande passe au mode qui tourne.
-  const actifAilleurs: Mode | null = minuteur.phase !== "inactif" ? "minuteur" : etat.active ? "chrono" : null;
+  const suivi = modeOuvert ? SUIVI_ACTIF_MS : SUIVI_REPOS_MS;
   useEffect(() => {
-    if (bande && actifAilleurs) setMode(actifAilleurs);
-  }, [bande, actifAilleurs]);
+    const id = setInterval(() => document.visibilityState === "visible" && void verifier(), suivi);
+    return () => clearInterval(id);
+  }, [suivi, verifier]);
 
   async function agir(chemin: string, corps?: unknown) {
     setEnvoi(true);
     setErreur(null);
+    actions.current++;
     try {
       const r = await envoyer<ReponseMinuteur | EtatConcentration>(chemin, "POST", corps);
+      actions.current++;
       if ("minuteur" in r) appliquer(r);
-      else appliquer({ minuteur, concentration: r });
-      router.refresh(); // sessions et courbe de la page à relire
+      else appliquer({ minuteur: { ...minuteur, evenements: [] }, concentration: r });
       return true;
     } catch (e) {
       setErreur(e instanceof ErreurApi ? e.message : "Erreur inattendue.");
+      void verifier(); // souvent un autre appareil a agi entre-temps : on se recale
       return false;
     } finally {
       setEnvoi(false);
@@ -301,7 +316,8 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
   // ─── Valeurs affichées ───
   const enChrono = mode === "chrono";
   const chronoActif = etat.active !== null;
-  const ecoule = repere.chrono === null ? 0 : Math.max(0, Math.floor((maintenant - repere.chrono) / 1000));
+  const chronoEnPause = etat.en_pause !== null;
+  const ecoule = repere.chrono === null ? (etat.en_pause?.ecoule_s ?? 0) : Math.max(0, Math.floor((maintenant - repere.chrono) / 1000));
   const phase = minuteur.phase;
   const phaseVisible = phase === "suspendu" ? minuteur.phase_suspendue : phase;
   const enPausePomodoro = phaseVisible === "pause" || phase === "pret";
@@ -319,7 +335,7 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
   const part = enChrono ? (ecoule % 3600) / 3600 : reste === null ? 0 : 1 - reste / Math.max(dureePhase, 1);
   const couleur = !enChrono && enPausePomodoro ? "var(--ok)" : "var(--accent)";
   const minuteurActif = phase !== "inactif";
-  const reglagesBloques = minuteurActif || chronoActif;
+  const reglagesBloques = minuteurActif || chronoActif || chronoEnPause;
 
   // Titre de l'onglet : temps restant (minuteur) ou écoulé (chrono).
   const titrePage = useRef("Concentration — Jarvis");
@@ -360,13 +376,15 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
 
   const actionPrincipale = enChrono
     ? chronoActif
-      ? { libelle: "Pause", icone: Pause, faire: async () => (await agir("concentration/arreter")) && setChronoEnPause(true) }
+      ? { libelle: "Pause", icone: Pause, faire: () => agir("concentration/pause") }
       : {
           libelle: chronoEnPause ? "Reprendre" : "Commencer",
           icone: Play,
-          faire: async () => {
+          faire: () => {
             carillon.preparer();
-            if (await agir("concentration/demarrer", { domaine, objectif_id: objectifId ? Number(objectifId) : null })) setChronoEnPause(false);
+            return chronoEnPause
+              ? agir("concentration/reprendre")
+              : agir("concentration/demarrer", { domaine, objectif_id: objectifId ? Number(objectifId) : null });
           },
         }
     : phase === "travail" || phase === "pause"
@@ -442,13 +460,13 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
   const titreObjectif = (id: number | null) => objectifs.find((o) => o.id === id)?.titre;
   const Icone = actionPrincipale.icone;
   const pleines = minuteur.cycles === 0 ? 0 : minuteur.cycles % SEANCES_SERIE || (enPausePomodoro ? SEANCES_SERIE : 0);
-  const domaineAffiche = enChrono ? (etat.active?.domaine ?? domaine) : minuteurActif ? (minuteur.domaine ?? domaine) : domaine;
+  const domaineAffiche = enChrono ? ((etat.active ?? etat.en_pause)?.domaine ?? domaine) : minuteurActif ? (minuteur.domaine ?? domaine) : domaine;
   const nomDomaine = domaines[domaineAffiche ?? ""] ?? "Sans domaine";
   const statut = enChrono
     ? chronoActif
       ? `Chrono en cours${titreObjectif(etat.active?.objectif_id ?? null) ? ` · ${titreObjectif(etat.active?.objectif_id ?? null)}` : ""}`
       : chronoEnPause
-        ? "En pause : la session est enregistrée. Reprendre en démarre une nouvelle."
+        ? "En pause, sur tous tes appareils. Le temps déjà fait est enregistré."
         : "Choisis un domaine et lance le chrono."
     : phase === "inactif"
       ? `${travailChoisi} min de travail, ${pauseChoisie} min de pause.`
@@ -463,7 +481,7 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
             : titreObjectif(minuteur.objectif_id)
               ? `Objectif : ${titreObjectif(minuteur.objectif_id)}`
               : "Au travail.";
-  const suspendu = phase === "suspendu" && !enChrono;
+  const suspendu = enChrono ? chronoEnPause : phase === "suspendu";
   const CIRCONFERENCE = 2 * Math.PI * 54;
   // Plein écran : minutes en haut, secondes en bas (au-delà d'une heure : « 1:05 » puis les secondes).
   const [hautPlein, basPlein] = (() => {
@@ -567,12 +585,12 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
         <SkipForward aria-hidden size={18} /> Passer la pause
       </button>
     )}
-    {((enChrono && chronoActif) || (!enChrono && minuteurActif)) && (
+    {((enChrono && (chronoActif || chronoEnPause)) || (!enChrono && minuteurActif)) && (
       <button
         type="button"
         className="bouton flex items-center gap-2"
         disabled={envoi}
-        onClick={() => (enChrono ? agir("concentration/arreter").then(() => setChronoEnPause(false)) : agir("minuteur/arreter"))}
+        onClick={() => agir(enChrono ? "concentration/arreter" : "minuteur/arreter")}
       >
         <Square aria-hidden size={16} /> Arrêter
       </button>
@@ -621,7 +639,7 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
         <X aria-hidden size={20} />
       </button>
       <div className="flex flex-col items-center gap-3 self-center">
-        <div className="chiffres" aria-hidden>
+        <div className="chiffres" data-heures={secondes >= 3600 || undefined} aria-hidden>
           <span>{hautPlein}</span>
           <span>{basPlein}</span>
         </div>

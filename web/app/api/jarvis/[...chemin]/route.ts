@@ -33,7 +33,7 @@ const AUTORISEES = [
   /^taches$/,
   /^taches\/\d+$/,
   /^concentration$/,
-  /^concentration\/(demarrer|arreter)$/,
+  /^concentration\/(demarrer|pause|reprendre|arreter)$/,
   /^minuteur$/,
   /^sport$/,
   /^bilan$/,

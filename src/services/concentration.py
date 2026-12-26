@@ -40,13 +40,52 @@ def active(maintenant: dt.datetime) -> dict | None:
     """Session en cours avec `ecoule_s` calculé par le serveur.
 
     L'interface ne fait que décompter à partir de cette valeur : elle ne dérive pas et le
-    chrono survit à un rechargement ou à un onglet en arrière-plan.
+    chrono survit à un rechargement ou à un onglet en arrière-plan. Après une pause, le temps
+    fait avant elle est compris.
     """
     with db_session() as conn:
         s = _active(conn)
+        cumul = _pause(conn)["chrono_cumul_s"]
     if not s:
         return None
-    return {**_public(s), "ecoule_s": int(_secondes(maintenant, s))}
+    return {**_public(s), "ecoule_s": cumul + int(_secondes(maintenant, s))}
+
+
+def _pause(conn) -> dict:
+    """Pause du chrono : `chrono_cumul_s` et `chrono_session_id` (None : pas en pause)."""
+    return dict(
+        conn.execute(
+            "SELECT chrono_cumul_s, chrono_session_id FROM minuteur_etat WHERE id = 1"
+        ).fetchone()
+    )
+
+
+def _ecrire_pause(conn, cumul_s: int, session_id: int | None) -> None:
+    conn.execute(
+        "UPDATE minuteur_etat SET chrono_cumul_s = ?, chrono_session_id = ? WHERE id = 1",
+        (cumul_s, session_id),
+    )
+
+
+def _session_en_pause(conn) -> dict | None:
+    """Session close par la pause du chrono, ou None."""
+    r = conn.execute(
+        "SELECT * FROM focus_sessions WHERE id = ?", (_pause(conn)["chrono_session_id"],)
+    ).fetchone()
+    return dict(r) if r else None
+
+
+def en_pause(maintenant: dt.datetime) -> dict | None:
+    """Chrono en pause, avec le temps déjà fait (`ecoule_s`) : le même sur tous les appareils.
+
+    Une pause oubliée la veille ne compte plus : ses sessions sont déjà enregistrées.
+    """
+    with db_session() as conn:
+        s = _session_en_pause(conn)
+        cumul = _pause(conn)["chrono_cumul_s"]
+    if not s or s["date_session"] != maintenant.date().isoformat():
+        return None
+    return {**_public(s), "ecoule_s": cumul}
 
 
 def _public(s: dict) -> dict:
@@ -63,8 +102,10 @@ def _public(s: dict) -> dict:
     }
 
 
-def demarrer(maintenant: dt.datetime, domaine: str | None, objectif_id: int | None) -> dict:
-    """Ouvre une session à `maintenant`.
+def demarrer(
+    maintenant: dt.datetime, domaine: str | None, objectif_id: int | None, cumul_s: int = 0
+) -> dict:
+    """Ouvre une session à `maintenant` ; `cumul_s` : temps déjà fait avant une pause.
 
     Cas limites : refus si une session est déjà ouverte (chrono ou minuteur) ou si l'objectif
     lié n'existe pas.
@@ -103,14 +144,30 @@ def demarrer(maintenant: dt.datetime, domaine: str | None, objectif_id: int | No
                 maintenant.replace(tzinfo=None, microsecond=0).isoformat(),
             ),
         )
+        _ecrire_pause(conn, cumul_s, None)
         s = _active(conn)
-    return {**_public(s), "ecoule_s": 0}
+    return {**_public(s), "ecoule_s": cumul_s}
 
 
-def arreter(maintenant: dt.datetime) -> dict:
-    """Ferme la session et ajoute sa durée au journal du jour de la session."""
+def reprendre(maintenant: dt.datetime) -> dict:
+    """Reprend le chrono en pause : nouvelle session, même domaine, compteur là où il était."""
+    s = en_pause(maintenant)
+    if not s:
+        raise ConcentrationImpossible("Le chrono n'est pas en pause.")
+    return demarrer(maintenant, s["domaine"], s["objectif_id"], s["ecoule_s"])
+
+
+def arreter(maintenant: dt.datetime, pause: bool = False) -> dict:
+    """Ferme la session et ajoute sa durée au journal du jour de la session.
+
+    `pause` : garde en plus le temps affiché, pour `reprendre`. Arrêter un chrono déjà en pause
+    remet seulement le compteur à zéro : sa session est déjà enregistrée.
+    """
     with db_session() as conn:
         s = _active(conn)
+        if not s and not pause and (close := _session_en_pause(conn)):
+            _ecrire_pause(conn, 0, None)
+            return _public(close)
         if not s:
             raise ConcentrationImpossible("Aucune session en cours.")
         secondes = _secondes(maintenant, s)
@@ -123,6 +180,10 @@ def arreter(maintenant: dt.datetime) -> dict:
             (maintenant.strftime("%H:%M"), duree_min, s["id"]),
         ).rowcount:
             raise ConcentrationImpossible("Aucune session en cours.")
+        if pause:
+            _ecrire_pause(conn, _pause(conn)["chrono_cumul_s"] + int(secondes), s["id"])
+        else:
+            _ecrire_pause(conn, 0, None)
         s = dict(conn.execute("SELECT * FROM focus_sessions WHERE id = ?", (s["id"],)).fetchone())
     ajouter_au_journal(s["date_session"], duree_min)
     return _public(s)

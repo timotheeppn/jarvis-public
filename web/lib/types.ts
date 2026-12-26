@@ -90,6 +90,7 @@ export type SessionConcentration = {
 export type EtatConcentration = {
   date: string;
   active: SessionConcentration | null;
+  en_pause: SessionConcentration | null;
   sessions: SessionConcentration[];
   total_min: number;
 };

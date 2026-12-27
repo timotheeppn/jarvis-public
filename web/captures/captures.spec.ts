@@ -9,10 +9,11 @@ const THEMES = [
   { nom: "sombre-ambre", theme: "ambre", mode: "sombre" },
   { nom: "clair-lavande", theme: "lavande", mode: "clair" },
 ];
-// `tableau` : accueil « Tableau de bord ». `bande` : taille du ScreenPad, sur ordinateur seulement.
+// `accueil` : visuel choisi (« cartes » : ordinateur seulement, même accueil sur téléphone). `bande` : taille du ScreenPad, sur ordinateur seulement.
 const PAGES = [
   { nom: "accueil", adresse: "/" },
-  { nom: "tableau", adresse: "/", tableau: true },
+  { nom: "tableau", adresse: "/", accueil: "tableau" },
+  { nom: "cartes", adresse: "/", accueil: "cartes" },
   { nom: "screenpad", adresse: "/ecran", bande: true },
 ];
 const DOSSIER = path.resolve(__dirname, "../../docs/images");
@@ -87,10 +88,12 @@ async function remplirDemo(
 }
 
 // Pages de la release, thème par défaut (clair lavande) : les 6 pages autour de Jarvis (menu 1), la vue des cartes
-// (menu 2), et les nouveautés. `vue2` : l'accueil basculé sur les cartes (Page suivante).
+// (menu 2 ; sur téléphone, les cartes des onglets), et les nouveautés. `vue2` : l'accueil basculé
+// sur les cartes (Page suivante). `telephone` : iPhone seulement.
 const RELEASE = [
   { nom: "menu-jarvis", adresse: "/" },
   { nom: "menu-cartes", adresse: "/", vue2: true },
+  { nom: "menu-onglets", adresse: "/menu", telephone: true },
   { nom: "journal", adresse: "/journal" },
   { nom: "agenda", adresse: "/agenda", section: "Calendrier" },
   { nom: "objectifs", adresse: "/objectifs" },
@@ -104,11 +107,12 @@ const RELEASE = [
 ];
 
 test("captures de la release", async ({ page }, info) => {
+  test.setTimeout(90_000);
   const pc = info.project.name === "ordinateur";
   if (pc) await page.setViewportSize({ width: 1440, height: 900 });
   await page.context().addCookies([{ name: "jarvis_accueil", value: "jarvis", url: info.project.use.baseURL! }]);
   for (const p of RELEASE) {
-    if (p.vue2 && !pc) continue;
+    if (p.telephone && pc) continue;
     await page.goto(p.adresse);
     await page.waitForLoadState("networkidle");
     if (p.vue2) {
@@ -128,9 +132,10 @@ for (const t of THEMES) {
       localStorage.setItem("jarvis:mode", mode);
     }, [t.theme, t.mode]);
     for (const p of PAGES) {
-      if (p.bande && info.project.name !== "ordinateur") continue;
+      if ((p.bande || p.accueil === "cartes") && info.project.name !== "ordinateur") continue;
+      await page.setViewportSize(info.project.use.viewport!);
       if (p.bande) await page.setViewportSize({ width: 1536, height: 412 });
-      await page.context().addCookies([{ name: "jarvis_accueil", value: p.tableau ? "tableau" : "jarvis", url: info.project.use.baseURL! }]);
+      await page.context().addCookies([{ name: "jarvis_accueil", value: p.accueil ?? "jarvis", url: info.project.use.baseURL! }]);
       await page.goto(p.adresse);
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(800); // animations d'entrée

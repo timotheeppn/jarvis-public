@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-import { test as base } from "@playwright/test";
+import { type Page, test as base } from "@playwright/test";
 
 export { expect } from "@playwright/test";
 
@@ -100,4 +100,25 @@ function python(script: string, ...args: string[]) {
       JARVIS_LOG_FILE: path.resolve(__dirname, "../../data/e2e/jarvis.log"),
     },
   });
+}
+
+/** Va à une page par le menu : la palette sur ordinateur, le menu en cartes (/menu) sur téléphone. */
+export async function allerParLeMenu(page: Page, recherche: string, titre: string) {
+  const menuTelephone = page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Menu" });
+  await page.getByRole("heading", { level: 1 }).first().waitFor();
+  if (await menuTelephone.isVisible()) {
+    await menuTelephone.click();
+    await page.getByRole("navigation", { name: "Toutes les pages" }).getByRole("link", { name: new RegExp(`^${titre}`) }).click();
+    return;
+  }
+  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
+  await page.getByRole("combobox", { name: "Aller à la page" }).fill(recherche);
+  await page.keyboard.press("Enter");
+}
+
+/** Sur téléphone, les cartes des onglets sont sous la nébuleuse ; ailleurs, elles sont déjà là. */
+export async function montrerOnglets(page: Page) {
+  const bouton = page.getByRole("button", { name: "Mes onglets" });
+  await page.getByRole("heading", { level: 1 }).first().waitFor();
+  if (await bouton.isVisible()) await bouton.click();
 }

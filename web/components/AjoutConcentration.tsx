@@ -7,7 +7,7 @@ import { useState } from "react";
 import { envoyer, ErreurApi } from "@/lib/client";
 
 /**
- * « + Ajouter du temps » dans la carte Concentration : pour une séance faite sans le chrono.
+ * « + Ajouter du temps » dans la carte Concentration et sur sa page : pour une séance faite sans le chrono.
  * Les minutes s'ajoutent au journal du jour choisi (le jour affiché par défaut) ; la page est
  * relue pour mettre la tendance et la courbe à jour.
  */

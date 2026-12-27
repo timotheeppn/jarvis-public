@@ -21,7 +21,8 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
   &nbsp;&nbsp;
   <img src="docs/images/accueil-iphone-sombre-ambre.png" alt="Accueil de Jarvis sur iPhone, thème sombre" width="240">
 </p>
-<p align="center"><img src="docs/images/tableau-ordinateur-clair-lavande.png" alt="Accueil « Tableau de bord » : maintenant, minuteur, journée en ruban, tâches, échéances et domaines" width="820"><br><sub>L'autre accueil au choix : le tableau de bord</sub></p>
+<p align="center"><img src="docs/images/tableau-ordinateur-clair-lavande.png" alt="Accueil « Tableau de bord » : agenda avec journée en ruban et tâches, minuteur, école, finances, santé et bilan" width="820"><br><sub>Autre accueil au choix : le tableau de bord, chaque onglet à la taille de son importance</sub></p>
+<p align="center"><img src="docs/images/cartes-ordinateur-clair-lavande.png" alt="Accueil « Nébuleuse et cartes » : la nébuleuse entourée des onglets principaux" width="820"><br><sub>Et la nébuleuse entourée des onglets</sub></p>
 
 <p align="center"><img src="docs/images/screenpad-ordinateur-clair-lavande.png" alt="Bande du ScreenPad : maintenant, minuteur, tâches, échéances et journée en ruban" width="820"><br><sub>La bande du ScreenPad, le tableau de bord du deuxième écran</sub></p>
 
@@ -60,6 +61,8 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
   <img src="docs/images/release/menu-jarvis-iphone.png" alt="Accueil de Jarvis sur iPhone" width="200">
   &nbsp;
   <img src="docs/images/release/concentration-iphone.png" alt="Concentration sur iPhone" width="200">
+  &nbsp;
+  <img src="docs/images/release/menu-onglets-iphone.png" alt="Menu en cartes sur iPhone" width="200">
   <br><sub>Sur iPhone, avec la barre d'onglets du bas</sub>
 </p>
 
@@ -69,7 +72,7 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 
 | | |
 |---|---|
-| **Aujourd'hui** | Le cercle de Jarvis ; un toucher ouvre la discussion (Claude Haiku). Jarvis répond sur tes notes et ton journal, ajoute, déplace ou annule rendez-vous, tâches et cours, refait le plan du jour et prépare des pochettes de révision. Au choix dans Personnalisation : un **tableau de bord** à la place du cercle (maintenant, minuteur, journée en ruban, tâches, échéances). |
+| **Aujourd'hui** | Le cercle de Jarvis ; un toucher ouvre la discussion (Claude Haiku). Jarvis répond sur tes notes et ton journal, ajoute, déplace ou annule rendez-vous, tâches et cours, refait le plan du jour et prépare des pochettes de révision. Au choix dans Personnalisation : la nébuleuse entourée des **7 onglets principaux**, ou un **tableau de bord** (journée en ruban, tâches, minuteur et les mêmes onglets). Sur téléphone, un glissé vers le bas montre les onglets. |
 | **Note du jour** | J'écris en vrac ; Claude propose tâches, devoirs, examens, décisions et idées, que je valide ([docs/cerveau.md](docs/cerveau.md)). |
 | **Objectifs** | La semaine (6 h – 22 h) avec rendez-vous et sessions planifiées, les tâches en trois colonnes, puis les objectifs par domaine. |
 | **Agenda** | Agenda local Radicale (CalDAV) synchronisé avec Rappels et Calendrier de l'iPhone, planificateur de la journée ([docs/agenda.md](docs/agenda.md)). |

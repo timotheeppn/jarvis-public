@@ -1,6 +1,6 @@
 # Note du jour — antisèche
 
-Page `/note` (onglet « Note » en bas sur téléphone, ou menu). On écrit en vrac, Jarvis découpe la note en blocs et
+Page `/note` (première carte du menu sur téléphone, ou Ctrl+K). On écrit en vrac, Jarvis découpe la note en blocs et
 propose des tâches, séances, mesures, décisions, idées et choses apprises. **Rien n'est écrit
 ailleurs sans ta validation**, et chaque validation peut être annulée.
 

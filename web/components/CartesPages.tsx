@@ -1,13 +1,11 @@
 import ApercuPage, { type Apercus } from "@/components/ApercuPage";
 import { LienAnime } from "@/components/Liens";
+import { PAGES_BAS, type Accueil } from "@/lib/accueil";
 import { pagesMasquees } from "@/lib/api";
 import { PAGES } from "@/lib/pages";
 
-// Pages sans carte sur l'accueil
-const AUTRES = ["cours", "finances", "memoire", "bilan", "revue", "pilote", "systeme", "personnalisation"];
-
 /**
- * Vue 2 de l'accueil Jarvis (DeuxVues), en plein écran : les pages sans carte sur l'accueil, en
+ * Vue 2 de l'accueil (DeuxVues), en plein écran : les pages sans carte en haut (`PAGES_BAS`), en
  * grandes cartes sur deux rangées de 12 colonnes (8 pages : 4 + 4 ; 7 pages cachées comprises :
  * 4, puis 3 plus larges). Chaque carte montre un aperçu de sa page (ApercuPage) et l'ouvre en
  * glissant depuis le bas.
@@ -15,10 +13,10 @@ const AUTRES = ["cours", "finances", "memoire", "bilan", "revue", "pilote", "sys
 // Largeur d'une carte selon le nombre de cartes de sa rangée (classes écrites en entier pour Tailwind).
 const LARGEUR: Record<number, string> = { 1: "lg:col-span-12", 2: "lg:col-span-6", 3: "lg:col-span-4", 4: "lg:col-span-3" };
 
-export default async function CartesPages({ apercus }: { apercus: Apercus }) {
+export default async function CartesPages({ apercus, accueil }: { apercus: Apercus; accueil: Accueil }) {
   const masquees = await pagesMasquees();
   const maintenant = new Date();
-  const pages = AUTRES.filter((slug) => !masquees.includes(slug)).map((slug) => PAGES.find((p) => p.slug === slug)!);
+  const pages = PAGES_BAS[accueil].filter((slug) => !masquees.includes(slug)).map((slug) => PAGES.find((p) => p.slug === slug)!);
   const haut = Math.ceil(pages.length / 2); // cartes de la 1re rangée ; la 2e prend le reste
   return (
     <nav aria-label="Autres pages" className="grid min-h-full grid-cols-12 grid-rows-2 gap-5 2xl:gap-6">

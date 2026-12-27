@@ -71,7 +71,7 @@ async function polices(page: Page): Promise<Defaut[]> {
   }, POLICE_MIN);
 }
 
-for (const p of PAGES) {
+for (const p of [...PAGES, { slug: "menu", titre: "Menu" }]) {
   const chemin = `/${p.slug}`;
   test(`écran ${p.titre} (${chemin})`, async ({ page, isMobile }, info) => {
     await page.goto(chemin);
@@ -131,7 +131,7 @@ test("mode app : manifeste, icônes et réglages Apple", async ({ page, request 
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
 });
 
-test("barre d'onglets : sur téléphone et tablette en portrait, mène aux pages et ouvre le menu", async ({ page, isMobile }) => {
+test("barre d'onglets : sur téléphone et tablette en portrait, mène aux pages et au menu en cartes", async ({ page, isMobile }) => {
   await page.goto("/");
   const barre = page.getByRole("navigation", { name: "Navigation principale" });
   // Mise en page téléphone : écran étroit, ou écran tactile tenu en portrait (iPad debout).
@@ -142,20 +142,23 @@ test("barre d'onglets : sur téléphone et tablette en portrait, mène aux pages
     return;
   }
   await expect(page.getByRole("button", { name: "Ouvrir le menu (Ctrl+K)" })).toBeHidden();
-  await expect(barre.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
-  await barre.getByRole("link", { name: "Santé" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Santé" })).toBeVisible();
-  await expect(barre.getByRole("link", { name: "Santé" })).toHaveAttribute("aria-current", "page");
-  await barre.getByRole("link", { name: "Note" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Note du jour" })).toBeVisible();
+  await expect(barre.getByRole("link", { name: "Jarvis" })).toHaveAttribute("aria-current", "page");
+  await expect(barre.getByRole("link")).toHaveCount(3);
+  await barre.getByRole("link", { name: "Concentration" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Concentration" })).toBeVisible();
+  await expect(barre.getByRole("link", { name: "Concentration" })).toHaveAttribute("aria-current", "page");
+  await barre.getByRole("link", { name: "Menu" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
+  // Toutes les pages sans onglet en bas ont leur carte.
+  const cartes = page.getByRole("navigation", { name: "Toutes les pages" });
+  await expect(cartes.getByRole("link")).toHaveCount(PAGES.filter((p) => !p.onglet).length);
   // La barre ne cache pas le bas de la page : le dernier élément reste atteignable au-dessus d'elle.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const finContenu = await page.evaluate(() => document.getElementById("contenu")!.lastElementChild!.getBoundingClientRect().bottom);
   expect(finContenu).toBeLessThanOrEqual((await barre.boundingBox())!.y);
 
-  await barre.getByRole("button", { name: /ouvrir le menu/i }).click();
-  await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Aller à la page" })).not.toBeFocused();
+  await cartes.getByRole("link", { name: /^Note du jour/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Note du jour" })).toBeVisible();
 });
 
 test("accueil : aucun bloc n'en chevauche un autre", async ({ page }) => {
@@ -176,10 +179,13 @@ test("accueil : aucun bloc n'en chevauche un autre", async ({ page }) => {
   expect(chevauchements).toEqual([]);
 });
 
-test("accueil en tableau de bord : cibles, champs et largeur", async ({ page, context, isMobile }, info) => {
-  await context.addCookies([{ name: "jarvis_accueil", value: "tableau", url: info.project.use.baseURL! }]);
+for (const accueil of ["cartes", "tableau"]) test(`accueil « ${accueil} » : cibles, champs, largeur et cartes entières`, async ({ page, context, isMobile }, info) => {
+  await context.addCookies([{ name: "jarvis_accueil", value: accueil, url: info.project.use.baseURL! }]);
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Ma journée" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+  // Aucune carte ne coupe son contenu (le lien étiré et les ombres n'en font pas partie).
+  const coupees = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".carte-onglet")].filter((c) => c.offsetParent && (c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1)).map((c) => c.dataset.onglet));
+  expect.soft(coupees, "cartes coupées").toEqual([]);
   await page.evaluate(() => document.fonts.ready);
   const largeur = page.viewportSize()!.width;
   const debordent = await page.evaluate(
@@ -199,9 +205,7 @@ test("accueil en tableau de bord : cibles, champs et largeur", async ({ page, co
       ["champs sous 16 px", await polices(page)],
       ["cibles tactiles sous 44 × 44 px", await cibles(page)],
     ] as [string, Defaut[]][]) {
-      // La vue du bas (inerte et hors écran) n'est pas comptée
-      const visibles = defauts.filter((d) => !/Finances|Ce que Jarvis sait|Bilan|Revue|Pilote|Système|Personnalisation/.test(d.quoi));
-      if (TACTILE_BLOQUANT) expect.soft(visibles, titre).toEqual([]);
+      if (TACTILE_BLOQUANT) expect.soft(defauts, titre).toEqual([]);
     }
   }
 });
@@ -210,7 +214,7 @@ test("accueil en tableau de bord : cibles, champs et largeur", async ({ page, co
 // (barre de défilement de 22 px en 1920×1080 avant la correction).
 test("accueil sur grand écran : tient pile dans l'écran, sans barre de défilement", async ({ page, context, isMobile }, info) => {
   test.skip(isMobile, "sur téléphone et tablette, l'accueil défile normalement");
-  for (const visuel of ["jarvis", "tableau"]) {
+  for (const visuel of ["jarvis", "cartes", "tableau"]) {
     await context.addCookies([{ name: "jarvis_accueil", value: visuel, url: info.project.use.baseURL! }]);
     for (const [width, height] of [[1920, 1080], [1536, 864]]) {
       await page.setViewportSize({ width, height });

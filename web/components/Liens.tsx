@@ -10,7 +10,7 @@ import { PAGES } from "@/lib/pages";
 const clicSimple = (e: React.MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 
 // Lien qui anime la navigation dans un sens donné (et reste un vrai lien : clic molette, Ctrl+clic…).
-export function LienAnime({ href, direction, className, children, ...reste }: { href: string; direction?: Direction; className?: string; children: ReactNode; "aria-label"?: string }) {
+export function LienAnime({ href, direction, className, children, ...reste }: { href: string; direction?: Direction; className?: string; children: ReactNode; "aria-label"?: string; "data-h"?: number; "data-grande"?: boolean }) {
   const { naviguer } = useTransitions();
   return (
     <Link

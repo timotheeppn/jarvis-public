@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 
 import { CLE_VUE } from "@/components/DeuxVues";
+import { TELEPHONE, vueDe } from "@/lib/accueil";
 import { PAGES } from "@/lib/pages";
 
 // Animations directionnelles entre les vues, avec l'API native View Transitions (aucune dépendance).
@@ -21,6 +22,9 @@ export const useTransitions = () => useContext(Contexte);
 
 const inverse = (d?: Direction | null): Direction | undefined =>
   d ? ({ gauche: "droite", droite: "gauche", bas: "haut", haut: "bas" } as const)[d] : undefined;
+
+/** Dernière page de départ (« / » ou « /menu »), notée par la barre d'onglets : le bouton « Menu » du téléphone y ramène. */
+export const CLE_ORIGINE = "jarvis:origine";
 
 // Sens de chaque navigation, gardé le temps de l'onglet pour rejouer le retour à l'envers.
 const CLE = "jarvis:directions";
@@ -109,18 +113,20 @@ export default function Transitions({ children }: { children: ReactNode }) {
   );
 
   // Toujours à l'accueil (bouton « ← Menu »), quelle que soit la page d'où l'on vient :
-  // l'historique de Jarvis repart de zéro. Une des grandes cartes du bas revient sur les cartes
-  // (vue 2), toute autre page sur Jarvis, en haut (vue 1).
+  // l'historique de Jarvis repart de zéro. On revient sur la vue où la page a sa carte (`vueDe`). Au
+  // téléphone, une page ouverte depuis le menu en cartes y retourne.
   const accueil = useCallback(() => {
     if (window.location.pathname === "/") return;
     ecrirePile([]);
     const page = PAGES.find((p) => `/${p.slug}` === window.location.pathname);
+    let cible = "/";
     try {
-      sessionStorage.setItem(CLE_VUE, page?.cote === "bas" ? "2" : "1");
+      sessionStorage.setItem(CLE_VUE, String(vueDe(page?.slug ?? "")));
+      if (window.matchMedia(TELEPHONE).matches && sessionStorage.getItem(CLE_ORIGINE) === "/menu") cible = "/menu";
     } catch {
       /* stockage indisponible : l'accueil s'ouvre sur Jarvis */
     }
-    animer(inverse(page?.cote), () => attendreChemin(() => router.push("/")));
+    animer(inverse(page?.cote), () => attendreChemin(() => router.push(cible)));
   }, [router, attendreChemin]);
 
   // Retour à la vue précédente, en glissant dans le sens inverse de l'aller.

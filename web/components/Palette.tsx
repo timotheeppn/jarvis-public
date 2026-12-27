@@ -8,7 +8,7 @@ import { useTransitions } from "@/components/Transitions";
 import { EVENEMENT_PALETTE } from "@/lib/palette";
 import { usePagesVisibles } from "@/components/PagesVisibles";
 import { hrefPage, normaliser } from "@/lib/pages";
-import { ACCUEILS, choisirAccueil } from "@/lib/accueil";
+import { ACCUEILS, choisirAccueil, TELEPHONE } from "@/lib/accueil";
 import { appliquerMode, appliquerTheme, MODES, THEMES } from "@/lib/theme";
 
 // Une entrée de la palette : une page à ouvrir, ou une commande (couleurs, mode clair ou sombre).
@@ -78,7 +78,7 @@ export default function Palette() {
   ];
   const liste = entrees.filter((e) => !f || normaliser(e.titre).includes(f) || normaliser(e.id).includes(f) || e.autre?.includes(f));
 
-  // `clavier` : ouvert par Ctrl+K / Cmd+K. Sinon (bouton, onglet « Plus », Jarvis), au doigt,
+  // `clavier` : ouvert par Ctrl+K / Cmd+K. Sinon (bouton, Jarvis), au doigt,
   // le focus va à la fenêtre et non au champ, pour que le clavier virtuel ne cache pas la liste.
   const ouvrir = useCallback((clavier = false) => {
     const d = dialogue.current;
@@ -100,13 +100,14 @@ export default function Palette() {
       }
     };
     window.addEventListener("keydown", clavier);
-    const parEvenement = () => ouvrir();
+    // Au téléphone, « menu » dit à Jarvis mène au menu en cartes.
+    const parEvenement = () => (window.matchMedia(TELEPHONE).matches ? naviguer("/menu") : ouvrir());
     window.addEventListener(EVENEMENT_PALETTE, parEvenement);
     return () => {
       window.removeEventListener("keydown", clavier);
       window.removeEventListener(EVENEMENT_PALETTE, parEvenement);
     };
-  }, [ouvrir]);
+  }, [ouvrir, naviguer]);
 
   function aller(e: Entree | undefined) {
     e?.faire();

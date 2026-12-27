@@ -909,13 +909,15 @@ h3 {
   color: var(--accent);
 }
 /* Lien étiré : il couvre toute la zone ; le contenu laisse passer les clics, sauf ses commandes. */
-.onglet-libre .lien-etire::after {
+.onglet-libre .lien-etire::after,
+.carte-onglet .lien-etire::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
-.onglet-libre .contenu {
+.onglet-libre .contenu,
+.carte-onglet .contenu {
   pointer-events: none;
 }
 .onglet-libre .contenu :is(button, a, input, select, textarea, label, [role="button"]) {
@@ -985,17 +987,17 @@ h3 {
   align-self: center;
 }
 /* L'orbe de l'accueil, au creux du cadran ; les textes posés dessus sont à pleine encre. */
-.chrono-bande .orbe {
+:is(.chrono-bande, .chrono-carte) .orbe {
   position: absolute;
   inset: 5%;
   overflow: hidden;
   border-radius: 50%;
   opacity: 0.55;
 }
-.chrono-bande .cadran-anneau svg {
+:is(.chrono-bande, .chrono-carte) .cadran-anneau svg {
   position: relative;
 }
-.chrono-bande .cadran-anneau .texte-doux {
+:is(.chrono-bande, .chrono-carte) .cadran-anneau .texte-doux {
   color: var(--texte);
 }
 .chrono-bande .chiffres-cadran {
@@ -1129,6 +1131,15 @@ h3 {
     display: none;
   }
 }
+/* Ruban étroit (carte, téléphone) : une heure sur trois. */
+.ecran-ruban .heures {
+  container-type: inline-size;
+}
+@container (max-width: 700px) {
+  .ecran-ruban .heures .fine {
+    display: none;
+  }
+}
 .ecran-ruban .moment[data-rdv] {
   background: var(--fond-1);
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -1160,7 +1171,7 @@ h3 {
   }
 }
 
-/* Accueil « Tableau de bord » (TableauDeBord.tsx) : les mêmes morceaux, « Maintenant » en plus grand. */
+/* Titre des tâches dans la carte Agenda du tableau de bord (TableauDeBord.tsx). */
 .titre-section {
   display: flex;
   flex: none;
@@ -1173,8 +1184,7 @@ h3 {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--bord-survol);
 }
-.titre-section h2,
-.tableau-maintenant h2 {
+.titre-section h2 {
   font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: normal;
@@ -1197,34 +1207,12 @@ h3 {
     color: var(--texte);
   }
 }
-/* Le ruban est une barre pleine : son titre se passe de filet. */
-.titre-section:has(+ .ecran-ruban) {
-  min-height: 44px;
-  margin-bottom: 4px;
-  padding-bottom: 0;
-  border: 0;
-}
-/* Colonnes du bas côte à côte : un filet entre elles (même palier que lg:). */
-@media (min-width: 64rem) and (orientation: landscape), (min-width: 64rem) and (pointer: fine) {
-  .tableau-colonnes > * + * {
-    margin-left: 24px;
-    padding-left: 24px;
-    border-left: 1px solid var(--bord-survol);
-  }
-}
-.tableau-maintenant > section {
-  flex: 1;
-  gap: 4px;
-}
-.tableau-maintenant > section > p:first-of-type {
-  font-size: clamp(2.25rem, 4vw, 3.5rem);
-}
-
 /* Accueil Jarvis en deux vues distinctes (DeuxVues.tsx), sur grand écran en paysage : même
    condition que la variante hud:. La vue 2 (tableau de bord) est fixée hors de l'écran, en
    dessous ; à la bascule elle monte par-dessus Jarvis, qui recule et s'assombrit (sans flou).
-   Pas d'état intermédiaire : la transition part d'un geste et va jusqu'au bout. Ailleurs, le
-   tableau suit simplement Jarvis dans la page. */
+   Pas d'état intermédiaire : la transition part d'un geste et va jusqu'au bout. Même chose sur
+   téléphone et iPad en portrait quand la vue 2 y a ses cartes (data-telephone). Ailleurs, la
+   vue 2 suit simplement Jarvis dans la page. */
 .deux-vues-bas {
   margin-top: 3rem;
 }
@@ -1262,6 +1250,422 @@ h3 {
     border-radius: 0;
   }
 }
+/* Mêmes conditions que la variante max-md: */
+@media (max-width: 47.99rem), (pointer: coarse) and (orientation: portrait) {
+  .deux-vues[data-telephone] .deux-vues-haut {
+    transform-origin: 50% 40%;
+    transition:
+      transform 0.75s var(--courbe-vues),
+      opacity 0.75s var(--courbe-vues),
+      filter 0.75s var(--courbe-vues);
+  }
+  .deux-vues[data-telephone][data-vue="2"] .deux-vues-haut {
+    transform: scale(0.9);
+    opacity: 0.45;
+    filter: brightness(0.7);
+  }
+  .deux-vues[data-telephone] .deux-vues-bas {
+    position: fixed;
+    inset: 0;
+    z-index: 30; /* sous la barre d'onglets (z-40) */
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(0.75rem + var(--zone-haut)) calc(0.75rem + var(--zone-droite)) calc(var(--hauteur-onglets) + 0.75rem + var(--zone-bas)) calc(0.75rem + var(--zone-gauche));
+    background: var(--fond-1);
+    border-top: 1px solid var(--bord-verre);
+    border-radius: 1.5rem 1.5rem 0 0;
+    transform: translateY(100%);
+    transition:
+      transform 0.75s var(--courbe-vues),
+      border-radius 0.75s var(--courbe-vues);
+  }
+  .deux-vues[data-telephone][data-vue="2"] .deux-vues-bas {
+    transform: none;
+    border-radius: 0;
+  }
+  html:has(.deux-vues[data-telephone]) {
+    overscroll-behavior-y: none; /* le geste vers le haut ramène à Jarvis, il ne recharge pas la page */
+  }
+  /* Vue 1 : la nébuleuse seule, sur exactement un écran ; la discussion se loge dessous. */
+  .vue-telephone {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 1rem - var(--hauteur-onglets) - 4.5rem - var(--zone-haut) - var(--zone-bas));
+    min-height: 18rem;
+  }
+  .vue-telephone :is(.hud-centre, .modules) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .vue-telephone .hud-coeur {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .vue-telephone .hud-coeur .aspect-square:has(> button) {
+    width: auto;
+    height: min(100%, 86vw, 34rem);
+  }
+  .vue-telephone #discussion-jarvis {
+    max-height: 55dvh;
+  }
+  .vers-cartes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--texte-doux);
+  }
+  .cartes-telephone {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 100%;
+  }
+  .cartes-telephone div {
+    gap: 8px;
+    min-height: auto;
+  }
+  .deux-vues .cartes-telephone > * {
+    flex-basis: auto;
+  }
+}
+/* ---------- Cartes des onglets principaux (CarteOnglet.tsx) ----------
+   Chiffres clés : 55, 34, 26, 21 px (Fibonacci, 26 entre deux) selon l'importance de la carte. */
+.carte-onglet {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 13px;
+  overflow: clip; /* et non hidden : la carte ne descend pas sous la hauteur de son contenu */
+  border-radius: 21px;
+}
+.carte-onglet:has(.lien-etire:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Le lien étiré couvre toute la carte ; sa propre boîte garde aussi 44 px. */
+.carte-onglet .lien-etire {
+  min-height: 44px;
+}
+.carte-onglet .nom {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.carte-onglet .valeur {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.carte-onglet .detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.carte-onglet[data-taille="1"] .valeur {
+  font-size: 44px;
+  line-height: 1.1;
+}
+.carte-onglet[data-taille="2"] .valeur {
+  font-size: 30px;
+  line-height: 1.15;
+}
+.carte-onglet[data-taille="3"] .valeur {
+  font-size: 26px;
+}
+@media (min-width: 80rem) and (min-height: 43rem) {
+  .carte-onglet {
+    padding: 16px 21px;
+  }
+  .carte-onglet[data-taille="4"] {
+    padding: 13px 16px;
+  }
+  .carte-onglet[data-taille="1"] .valeur {
+    font-size: 55px;
+  }
+  .carte-onglet[data-taille="2"] .valeur {
+    font-size: 34px;
+  }
+}
+
+/* Accueil « Nébuleuse et cartes » : trois modules égaux, la nébuleuse au milieu. */
+.nebuleuse-cartes {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.nebuleuse-cartes .modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.nebuleuse-cartes .hud-coeur {
+  grid-column: 1 / -1;
+}
+.nebuleuse-cartes .module {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-height: 34rem;
+}
+@media (max-width: 47.99rem), (pointer: coarse) and (orientation: portrait) {
+  .nebuleuse-cartes .module {
+    display: none;
+  }
+}
+@media (min-width: 80rem) and (min-height: 43rem) {
+  .nebuleuse-cartes {
+    height: calc(100dvh - 2rem - var(--zone-haut) - var(--zone-bas));
+  }
+  .nebuleuse-cartes .modules {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .nebuleuse-cartes .module {
+    min-height: 0;
+  }
+  .nebuleuse-cartes .hud-coeur {
+    grid-area: 1 / 2;
+  }
+  .nebuleuse-cartes .gauche {
+    grid-area: 1 / 1;
+  }
+  .nebuleuse-cartes .droite {
+    grid-area: 1 / 3;
+  }
+}
+
+/* Minuteur dans une carte : cadran, domaine et boutons ; les autres boutons en icônes. */
+.chrono-carte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.chrono-carte .tete {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chrono-carte .tete a {
+  min-height: 44px;
+}
+.chrono-carte .tete .champ {
+  width: auto;
+  min-width: 0;
+}
+.chrono-carte .place-cadran {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 160px;
+  container-type: size;
+}
+.chrono-carte .cadran-anneau {
+  width: min(100cqw, 100cqh);
+}
+.chrono-carte .chiffres-cadran {
+  font-size: 32px;
+}
+.chrono-carte .cadran-anneau .texte-doux {
+  display: none; /* le domaine est déjà dans la liste au-dessus */
+}
+
+.chrono-carte > .flex:has(> .bouton-principal) {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.chrono-carte .bouton-principal {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.chrono-carte .bouton:not(.bouton-principal) {
+  min-width: 44px;
+  justify-content: center;
+}
+/* Boutons secondaires en icône : le libellé reste lu par VoiceOver. */
+.chrono-carte .bouton:not(.bouton-principal) .libelle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Accueil « Tableau de bord » : sur téléphone, deux colonnes, l'agenda et le minuteur sur toute la
+   largeur ; en paysage, deux colonnes au nombre d'or, chacune recoupée de même. */
+.tableau-onglets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tableau-onglets .groupe {
+  display: contents;
+}
+.tableau-onglets .carte-onglet {
+  min-height: 144px;
+}
+/* Hauteur libre (hors grand écran) : la carte prend celle de son contenu. */
+.tableau-onglets .chrono-carte,
+.tableau-onglets .place-cadran {
+  flex: none;
+}
+.tableau-onglets :is([data-onglet="agenda"], [data-onglet="concentration"], [data-onglet="bilan"]) {
+  grid-column: 1 / -1;
+}
+.tableau-onglets [data-onglet="agenda"] {
+  order: -2;
+  justify-content: flex-start;
+}
+.tableau-onglets [data-onglet="concentration"] {
+  order: -1;
+}
+.tete-agenda {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (min-width: 64rem) and (orientation: landscape), (min-width: 64rem) and (pointer: fine) {
+  .tableau-onglets,
+  .tableau-onglets .groupe {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    gap: 13px;
+  }
+  .tableau-onglets .groupe {
+    flex: 1 1 0;
+  }
+  .tableau-onglets .colonne > :is(.carte-onglet, .rangee) {
+    flex-basis: auto; /* sur grand écran : 0, la hauteur se partage au nombre d'or */
+  }
+  .tableau-onglets .colonne {
+    flex-direction: column;
+  }
+  .tableau-onglets .colonne > [data-onglet="agenda"] {
+    flex-grow: 1.618;
+  }
+  .tableau-onglets :is([data-onglet="agenda"], [data-onglet="concentration"]) {
+    order: 0;
+  }
+  .tableau-onglets [data-onglet="concentration"] {
+    flex: 233 1 0;
+  }
+  .tableau-onglets .colonne > .rangee:has([data-onglet="sport"], [data-onglet="bilan"]) {
+    flex-grow: 144;
+  }
+  .tete-agenda {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr);
+    align-items: center;
+    gap: 21px;
+  }
+  .tableau-onglets .ecran-liste {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 21px;
+    align-content: start;
+  }
+}
+@media (min-width: 80rem) and (min-height: 43rem) {
+  .tableau-onglets {
+    flex: 1;
+  }
+  .tableau-onglets .chrono-carte,
+  .tableau-onglets .place-cadran {
+    flex: 1;
+    min-height: 0;
+  }
+  .tableau-onglets .carte-onglet {
+    min-height: 0;
+  }
+  .tableau-onglets .colonne > :is(.carte-onglet, .rangee) {
+    flex-basis: 0;
+  }
+}
+
+/* Écran bas (PC portable avec la barre du navigateur) : cadran à gauche, domaine et bouton à droite. */
+@media (min-width: 80rem) and (min-height: 43rem) and (max-height: 56rem) {
+  .chrono-carte {
+    display: grid;
+    grid-template: 1fr auto auto 1fr / minmax(0, 1fr) minmax(0, 1.618fr);
+    column-gap: 21px;
+  }
+  .chrono-carte .place-cadran {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+  .chrono-carte > :not(.place-cadran, .sr-only) {
+    grid-column: 2;
+  }
+  .chrono-carte .tete {
+    grid-row: 2;
+  }
+  .chrono-carte > .flex:has(> .bouton-principal) {
+    grid-row: 3;
+  }
+}
+/* Écran très bas : les petites cartes gardent leur chiffre, sans graphe. */
+@media (min-width: 80rem) and (min-height: 43rem) and (max-height: 47rem) {
+  .tableau-onglets .carte-onglet[data-taille="4"] .contenu {
+    display: none;
+  }
+}
+
+/* Menu du téléphone (app/menu) : cartes de 144, 89 et 55 px, larges au nombre d'or. */
+.carte-menu {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 13px;
+  border-radius: 21px;
+  line-height: 1.25;
+}
+.carte-menu[data-grande] {
+  flex-grow: 1.618;
+}
+.carte-menu[data-h="144"] {
+  min-height: 144px;
+}
+.carte-menu[data-h="89"] {
+  min-height: 89px;
+}
+.carte-menu[data-h="55"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 55px;
+  padding: 8px 13px;
+  font-size: 0.875rem;
+}
+.carte-menu:active {
+  background: var(--verre-fort);
+}
+
 :root {
   --courbe-vues: cubic-bezier(0.7, 0, 0.2, 1); /* départ franc, arrivée douce */
 }

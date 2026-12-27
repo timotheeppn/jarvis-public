@@ -68,6 +68,8 @@ dependances
 etape "Construction de l'interface (Jarvis tourne encore)"
 # Deux dossiers en alternance : celui en service reste intact, la nouvelle version se construit
 # dans l'autre. Next inscrit le nom du dossier dans ce qu'il construit : on ne peut pas renommer.
+# `npm run build` efface les types générés des deux dossiers : tsconfig.json les lit, et une page
+# supprimée depuis ferait échouer la construction. Ils ne servent pas au Jarvis qui tourne.
 ACTIF="$(cat web/.dist-actif 2>/dev/null || echo .next)"
 if [ "$ACTIF" = ".next" ]; then NOUVEAU=".next-b"; else NOUVEAU=".next"; fi
 LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/jarvis"

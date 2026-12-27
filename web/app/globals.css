@@ -438,6 +438,7 @@ button:focus-visible {
     /* côtés égaux, centre = phi × côté (≈ 27,6 % / 44,8 % / 27,6 %) ; « fr » n'accepte pas var(), d'où le calcul */
     --hud-cote: calc((100% - 2 * var(--hud-ecart)) / (2 + var(--phi)));
     grid-template-columns: var(--hud-cote) calc(var(--hud-cote) * var(--phi)) var(--hud-cote);
+    grid-template-rows: minmax(0, 1fr); /* un écran pile, même cartes pleines : sinon la discussion sort par le bas */
   }
   .hud-cote {
     display: grid;
@@ -489,32 +490,6 @@ html:has(dialog.palette[open]) {
 .palette::backdrop {
   background: rgba(3, 8, 16, 0.55);
   backdrop-filter: blur(4px);
-}
-
-/* ---------- Ouverture et fermeture d'une page (View Transitions natives, Transitions.tsx) ----------
-   `--carte` : place de la carte à l'écran. Ouverture : la page se découvre depuis la carte pendant que
-   l'accueil recule. Fermeture : l'inverse, la page quittée au-dessus. Sans carte : fondu. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 380ms;
-  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
-  animation-fill-mode: both;
-}
-html[data-transition]::view-transition-old(root),
-html[data-transition]::view-transition-new(root) {
-  mix-blend-mode: normal;
-}
-html[data-transition="ouvre"]::view-transition-old(root) { animation-name: vt-recule; }
-html[data-transition="ouvre"]::view-transition-new(root) { animation-name: vt-ouvre; }
-html[data-transition="ferme"]::view-transition-old(root) { z-index: 1; animation-name: vt-ferme; }
-html[data-transition="ferme"]::view-transition-new(root) { animation-name: vt-avance; }
-@keyframes vt-ouvre { from { clip-path: var(--carte); opacity: 0; } 35% { opacity: 1; } to { clip-path: inset(0 round 0); } }
-@keyframes vt-ferme { from { clip-path: inset(0 round 0); } 65% { opacity: 1; } to { clip-path: var(--carte); opacity: 0; } }
-@keyframes vt-recule { to { transform: scale(0.96); opacity: 0.5; } }
-@keyframes vt-avance { from { transform: scale(0.96); opacity: 0.5; } }
-/* La barre du téléphone ne bouge pas pendant l'animation. */
-.barre-onglets {
-  view-transition-name: barre;
 }
 
 /* ---------- Bande « Menu » des pages (Liens.tsx) et dernières notifications qui y défilent ---------- */
@@ -585,14 +560,6 @@ html[data-transition="ferme"]::view-transition-new(root) { animation-name: vt-av
   }
   .notifs button {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }
 

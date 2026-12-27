@@ -3,14 +3,21 @@ import path from "node:path";
 
 import { type Page, test as base } from "@playwright/test";
 
+import { couloir } from "./couloirs";
+
 export { expect } from "@playwright/test";
 
+/** `test` de Playwright sur l'interface de son couloir (couloirs.ts), sans attendre React : pages statiques. */
+export const testSansReact = base.extend({
+  baseURL: async ({}, use, info) => use(couloir(info.parallelIndex).web),
+});
+
 /**
- * `test` de Playwright dont `page.goto` et `page.reload` attendent que React ait hydraté la page
+ * Le `test` à utiliser : le même, dont `page.goto` et `page.reload` attendent que React ait hydraté la page
  * (marqueur `<html data-pret>` posé par Transitions.tsx). Sans cela, WebKit tape parfois dans un
  * formulaire pas encore actif : la saisie est perdue, doublée, ou le formulaire part en natif.
  */
-export const test = base.extend({
+export const test = testSansReact.extend({
   page: async ({ page }, use) => {
     const pret = () => page.locator("html[data-pret]").waitFor({ state: "attached" });
     const goto = page.goto.bind(page);
@@ -31,8 +38,7 @@ export const test = base.extend({
 
 /**
  * Crée une pochette de révision dans la base e2e avec le vrai service Python (aucune API ne le
- * fait sans Claude) : cours d'exemple indexés, puis `pochettes.regrouper`. Mêmes réglages que
- * l'API de playwright.config.ts ; une pochette du même titre le même jour est remplacée.
+ * fait sans Claude) : cours d'exemple indexés, puis `pochettes.regrouper`. Une pochette du même titre le même jour est remplacée.
  */
 export function preparerPochette(titre: string, matiere = "AI38") {
   const script = [
@@ -87,18 +93,11 @@ export function preparerSante() {
   python(script);
 }
 
-/** Lance un script Python sur la base e2e, avec les réglages de l'API de playwright.config.ts. */
+/** Lance un script Python sur la base du couloir, avec les réglages de son API. */
 function python(script: string, ...args: string[]) {
   execFileSync(process.env.PYTHON ?? "python", ["-c", script, ...args], {
     cwd: path.resolve(__dirname, "../.."),
-    env: {
-      ...process.env,
-      JARVIS_DB: "data/e2e/jarvis-e2e.db",
-      JARVIS_SAVOIRS_DOSSIERS: "tests/fixtures/savoirs/Cours:tests/fixtures/savoirs/Ecole",
-      JARVIS_OBSIDIAN: "data/e2e/obsidian",
-      JARVIS_IA: "0",
-      JARVIS_LOG_FILE: path.resolve(__dirname, "../../data/e2e/jarvis.log"),
-    },
+    env: { ...process.env, ...couloir(test.info().parallelIndex).env },
   });
 }
 

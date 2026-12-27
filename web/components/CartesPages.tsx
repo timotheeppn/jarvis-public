@@ -1,5 +1,5 @@
 import ApercuPage, { type Apercus } from "@/components/ApercuPage";
-import { LienAnime } from "@/components/Liens";
+import { LienPage } from "@/components/Liens";
 import { PAGES_BAS, type Accueil } from "@/lib/accueil";
 import { pagesMasquees } from "@/lib/api";
 import { PAGES } from "@/lib/pages";
@@ -22,7 +22,7 @@ export default async function CartesPages({ apercus, accueil }: { apercus: Aperc
       {pages.map((p, i) => {
         const apercu = ApercuPage({ slug: p.slug, a: apercus, maintenant });
         return (
-          <LienAnime
+          <LienPage
             key={p.slug}
             href={`/${p.slug}`}
             className={`verre bloc flex min-h-40 min-w-0 flex-col gap-3 p-6 transition-colors hover:border-[var(--bord-survol)] 2xl:p-8 col-span-6 ${LARGEUR[i < haut ? haut : pages.length - haut] ?? "lg:col-span-3"}`}
@@ -31,7 +31,7 @@ export default async function CartesPages({ apercus, accueil }: { apercus: Aperc
             <span className="texte-doux line-clamp-2 text-sm 2xl:text-base">{p.resume}</span>
             {/* Aperçu (chiffre clé, courbe, barre ou courte liste) poussé en bas de la carte */}
             {apercu && <span className="mt-auto flex min-w-0 flex-col gap-2">{apercu}</span>}
-          </LienAnime>
+          </LienPage>
         );
       })}
     </nav>

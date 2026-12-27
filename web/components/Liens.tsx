@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUp } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -9,8 +8,8 @@ import { useTransitions } from "@/components/Transitions";
 
 const clicSimple = (e: React.MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 
-// Lien dont la page s'ouvre depuis la carte touchée (et reste un vrai lien : clic molette, Ctrl+clic…).
-export function LienAnime({ href, className, children, ...reste }: { href: string; className?: string; children: ReactNode; "aria-label"?: string; "data-h"?: number; "data-grande"?: boolean }) {
+// Lien interne compté dans l'historique de Jarvis (et reste un vrai lien : clic molette, Ctrl+clic…).
+export function LienPage({ href, className, children, ...reste }: { href: string; className?: string; children: ReactNode; "aria-label"?: string; "data-h"?: number; "data-grande"?: boolean }) {
   const { naviguer } = useTransitions();
   return (
     <Link
@@ -20,7 +19,7 @@ export function LienAnime({ href, className, children, ...reste }: { href: strin
       onClick={(e) => {
         if (!clicSimple(e)) return;
         e.preventDefault();
-        naviguer(href, e.currentTarget);
+        naviguer(href);
       }}
     >
       {children}
@@ -45,7 +44,7 @@ export function RetourAujourdhui() {
           accueil();
         }}
       >
-        <ArrowUp aria-hidden size={16} /> Menu
+        Menu
       </Link>
       <DernieresNotifications />
     </div>

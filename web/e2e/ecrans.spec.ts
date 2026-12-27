@@ -10,7 +10,7 @@ import { PAGES } from "../lib/pages";
  * 1. rien ne déborde à l'horizontale ;
  * 2. sur écran tactile, les champs font au moins 16 px (sinon Safari iOS zoome à la saisie) ;
  * 3. sur écran tactile, les cibles font au moins 44 × 44 px (Apple HIG) ;
- * et une capture plein écran par page dans test-results/ecrans/<appareil>/ pour relecture.
+ * et, hors CI (personne ne les y regarde), une capture par page dans test-results/ecrans/<appareil>/.
  */
 
 test.beforeAll(() => preparerSante()); // la page Santé avec ses mesures importées
@@ -109,6 +109,7 @@ for (const p of [...PAGES, { slug: "menu", titre: "Menu" }]) {
       }
     }
 
+    if (process.env.CI) return;
     // Captures en dernier : la capture pleine page de Chromium redéfinit l'émulation de l'appareil
     // (le navigateur perd « pointer: coarse »), ce qui fausserait les mesures. Le premier écran est
     // donc fidèle ; la page complète peut montrer les styles « souris » sur iPhone et iPad en local.
@@ -179,8 +180,8 @@ test("accueil : aucun bloc n'en chevauche un autre", async ({ page }) => {
   expect(chevauchements).toEqual([]);
 });
 
-for (const accueil of ["cartes", "tableau"]) test(`accueil « ${accueil} » : cibles, champs, largeur et cartes entières`, async ({ page, context, isMobile }, info) => {
-  await context.addCookies([{ name: "jarvis_accueil", value: accueil, url: info.project.use.baseURL! }]);
+for (const accueil of ["cartes", "tableau"]) test(`accueil « ${accueil} » : cibles, champs, largeur et cartes entières`, async ({ page, context, isMobile, baseURL }) => {
+  await context.addCookies([{ name: "jarvis_accueil", value: accueil, url: baseURL! }]);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
   // Aucune carte ne coupe son contenu (le lien étiré et les ombres n'en font pas partie).
@@ -212,10 +213,10 @@ for (const accueil of ["cartes", "tableau"]) test(`accueil « ${accueil} » : ci
 
 // La brume de la nébuleuse déborde de son cercle : elle ne doit jamais rallonger la page
 // (barre de défilement de 22 px en 1920×1080 avant la correction).
-test("accueil sur grand écran : tient pile dans l'écran, sans barre de défilement", async ({ page, context, isMobile }, info) => {
+test("accueil sur grand écran : tient pile dans l'écran, sans barre de défilement", async ({ page, context, isMobile, baseURL }) => {
   test.skip(isMobile, "sur téléphone et tablette, l'accueil défile normalement");
   for (const visuel of ["jarvis", "cartes", "tableau"]) {
-    await context.addCookies([{ name: "jarvis_accueil", value: visuel, url: info.project.use.baseURL! }]);
+    await context.addCookies([{ name: "jarvis_accueil", value: visuel, url: baseURL! }]);
     for (const [width, height] of [[1920, 1080], [1536, 864]]) {
       await page.setViewportSize({ width, height });
       await page.goto("/");

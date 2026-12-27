@@ -4,7 +4,7 @@ import { Maximize2, Pause, Play, SkipForward, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { LienAnime } from "@/components/Liens";
+import { LienPage } from "@/components/Liens";
 import Reacteur from "@/components/Reacteur";
 import { appel, envoyer, ErreurApi } from "@/lib/client";
 import type { EtatConcentration, EtatMinuteur, Objectif, ReponseMinuteur } from "@/lib/types";
@@ -663,9 +663,9 @@ export default function ChronoVue({ initial, domaines, objectifs, disposition = 
     return (
       <div className="chrono-carte">
         <div className="tete">
-          <LienAnime href="/concentration" className="nom flex items-center rounded-lg">
+          <LienPage href="/concentration" className="nom flex items-center rounded-lg">
             Concentration
-          </LienAnime>
+          </LienPage>
           <select className="champ compact" aria-label="Domaine" value={domaineAffiche ?? ""} disabled={reglagesBloques} onChange={(e) => setDomaine(e.target.value)}>
             {Object.entries(domaines).map(([cle, libelle]) => (
               <option key={cle} value={cle}>

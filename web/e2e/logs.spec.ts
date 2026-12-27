@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./outils";
 
 // Journal des logs : une erreur de l'API et une erreur JavaScript du navigateur y arrivent,
 // et l'onglet Logs de Système les montre, filtrées par niveau.

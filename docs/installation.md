@@ -23,7 +23,7 @@ scripts/mettre-a-jour.sh                      # installe le vrai Jarvis dans ~/J
 |---|---|---|---|
 | Vrai Jarvis | `~/Jarvis` (`JARVIS_PROD`), toujours sur `origin/main` | 8520 / 8521, Radicale 5232 | `~/.local/share/jarvis/` (`JARVIS_DONNEES`) : `jarvis.db`, `revisions/` |
 | Dev | le dépôt, branche en cours | 8530 / 8531 | `data/dev/` : copie de la vraie base, Obsidian de test, agenda coupé |
-| Tests e2e | le dépôt | 8540 / 8541 | `data/e2e/`, recréé à chaque lancement |
+| Tests e2e | le dépôt | 8540 à 8547 | `data/e2e/`, recréé à chaque lancement |
 
 - `scripts/dev.sh` lance le Jarvis de dev (rechargement automatique, badge « DEV ») ; `scripts/dev.sh copie` reprend une copie fraîche de la vraie base. Les migrations de la branche s'appliquent à la copie.
 - Depuis l'iPhone ou l'iPad : `https://<nom-du-pc>.ts.net:8444` (installé une fois avec `tailscale serve --bg --https=8444 http://127.0.0.1:8530`). Ne répond que pendant que `scripts/dev.sh` tourne ; `dev.sh` lit le nom Tailscale du PC et l'autorise tout seul.

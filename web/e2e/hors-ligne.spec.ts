@@ -1,5 +1,5 @@
-// Page statique, sans React : le `test` de base, sans attente d'hydratation.
-import { expect, test } from "@playwright/test";
+// Page statique, sans React : pas d'attente d'hydratation.
+import { expect, testSansReact as test } from "./outils";
 
 // Page « Jarvis est éteint » (public/hors-ligne.html, servie par sw.js quand le PC ne répond
 // pas) : la note est gardée sur l'appareil, puis envoyée dès que Jarvis répond.

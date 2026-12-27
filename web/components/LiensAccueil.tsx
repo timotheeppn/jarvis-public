@@ -1,6 +1,6 @@
 "use client";
 
-import { LienAnime } from "@/components/Liens";
+import { LienPage } from "@/components/Liens";
 import { usePagesVisibles } from "@/components/PagesVisibles";
 import { ouvrirPalette } from "@/lib/palette";
 
@@ -10,9 +10,9 @@ export default function LiensAccueil({ pages: slugs = [] }: { pages?: string[] }
   return (
     <nav aria-label="Autres accès" className="ecran-raccourcis flex flex-none flex-wrap justify-center max-md:hidden">
       {pages.map((p) => (
-        <LienAnime key={p.slug} href={`/${p.slug}`}>
+        <LienPage key={p.slug} href={`/${p.slug}`}>
           {p.titre}
-        </LienAnime>
+        </LienPage>
       ))}
       <button type="button" onClick={ouvrirPalette}>
         Toutes les pages

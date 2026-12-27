@@ -47,7 +47,7 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - **Le bouton « Menu » ramène là où tu as ouvert la page** : la nébuleuse si tu en viens, les grandes cartes sinon.
 - **Le bouton « Menu » prend toute la largeur du contenu**, à la même place sur toutes les pages, sur PC comme sur iPhone et iPad.
 - **Tes dernières notifications défilent dans cette bande** : les 3 dernières non lues des deux derniers jours, sans les alertes techniques. Un bouton arrête le défilement.
-- **Une page s'ouvre depuis la carte que tu touches** et se referme dedans, là où elle est vraiment sur ton appareil et ton accueil.
+- **Les pages s'ouvrent et se ferment sans animation.**
 - L'ancien tableau de bord est remplacé. Un accueil non choisi n'est plus téléchargé : la page d'accueil est plus légère.
 
 ### Changé et corrigé (révisions)
@@ -60,6 +60,12 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 
 ### Corrigé (mise à jour)
 - **Mise à jour après la suppression d'une page** : la construction efface d'abord les types générés de l'ancienne version, qui la faisaient échouer.
+
+### Corrigé (accueil)
+- **Fenêtre de PC basse et accueil bien rempli** : la barre de discussion reste dans l'écran, le bouton « Envoyer » ne sort plus par le bas.
+
+### Tests
+- **Tests e2e deux fois plus rapides** : quatre couloirs en parallèle, chacun avec son API, son interface et sa base (`web/e2e/couloirs.ts`). `parcours.spec.ts` est découpé par domaine, et une PR de doc seule ne les lance plus.
 
 ### Ajouté (météo)
 - **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.

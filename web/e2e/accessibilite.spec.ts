@@ -18,8 +18,11 @@ const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // Les trois accueils au choix (cookie), puis toutes les pages, le menu du téléphone et le mois d'Objectifs.
 const CHEMINS = [...ACCUEILS.map((a) => ({ chemin: "/", accueil: a.cle })), ...[...PAGES.filter((p) => p.slug), { slug: "menu" }, { slug: "objectifs?vue=mois" }].map((p) => ({ chemin: `/${p.slug}`, accueil: "jarvis" }))];
 
+test.describe.configure({ mode: "parallel" }); // clair et sombre, chacun dans un couloir
+
 for (const mode of ["clair", "sombre"] as const) {
   test(`accessibilité WCAG 2.2 AA, mode ${mode}`, async ({ page, baseURL }) => {
+    test.setTimeout(120_000); // toutes les pages dans un seul test
     await page.addInitScript((m) => localStorage.setItem("jarvis:mode", m), mode);
     const defauts: string[] = [];
     for (const { chemin, accueil } of CHEMINS) {

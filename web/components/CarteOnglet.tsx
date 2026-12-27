@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import Carrousel from "@/components/Carrousel";
-import { LienAnime } from "@/components/Liens";
+import { LienPage } from "@/components/Liens";
 import MiniCourbe from "@/components/MiniCourbe";
 import { duree } from "@/lib/ecran";
 import { PAGES } from "@/lib/pages";
@@ -21,7 +21,7 @@ export default function CarteOnglet({ slug, taille, valeur, detail, corps, part 
   const page = PAGES.find((p) => p.slug === slug)!;
   return (
     <section data-onglet={slug} data-taille={taille} className="carte-onglet verre" style={{ flexGrow: part }}>
-      <LienAnime href={`/${slug}`} className="lien-etire flex min-w-0 flex-col">
+      <LienPage href={`/${slug}`} className="lien-etire flex min-w-0 flex-col">
         <span className="nom">{slug === "finances" ? "Finances" : page.titre}</span>
         <span className="sr-only"> : </span>
         {valeur && <span className="valeur truncate">{valeur}</span>}
@@ -29,7 +29,7 @@ export default function CarteOnglet({ slug, taille, valeur, detail, corps, part 
           <span className="sr-only"> · </span>
           {valeur ? detail : page.resume}
         </span>
-      </LienAnime>
+      </LienPage>
       {corps && <div className="contenu">{corps}</div>}
     </section>
   );

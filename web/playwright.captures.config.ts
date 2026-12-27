@@ -9,4 +9,4 @@ const demo = { JARVIS_PRENOM: "Alex", JARVIS_PAGES_MASQUEES: "pilote,projet-pers
 api.env = { ...api.env, ...demo, JARVIS_SAVOIRS_DOSSIERS: "web/captures/savoirs" };
 web.env = { ...web.env, ...demo };
 
-export default { ...config, testDir: "./captures", projects: config.projects!.slice(0, 2), retries: 0 };
+export default { ...config, testDir: "./captures", projects: config.projects!.slice(0, 2), retries: 0, workers: 1, webServer: [api, web] };

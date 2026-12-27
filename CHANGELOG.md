@@ -50,6 +50,9 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - **Plus de révision après l'examen** : le plan redistribué arrête chaque UV à son examen, ou à sa dernière date dans le plan d'origine. Les créneaux d'avant vont d'abord aux UV qui n'en auront plus ensuite.
 - **Le plan du jour connaît l'heure des examens**, même écrite seulement dans le titre (« Final MA10 14h ») : rien n'est placé pendant, et les révisions de l'UV passent avant.
 
+### Corrigé (mise à jour)
+- **Mise à jour après la suppression d'une page** : la construction efface d'abord les types générés de l'ancienne version, qui la faisaient échouer.
+
 ### Ajouté (météo)
 - **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.
 

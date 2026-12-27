@@ -23,8 +23,10 @@ export default async function PageBilan() {
         <RetourAujourdhui />
       </div>
       <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Bilan</h1>
-      <TendancesVue t={tendances} />
-      <ResumeSemaine />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi-inverse">
+        <TendancesVue t={tendances} />
+        <ResumeSemaine />
+      </div>
       <BilanVue initial={semaine} />
     </div>
   );

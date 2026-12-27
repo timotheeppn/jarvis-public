@@ -230,7 +230,7 @@ export default function EcoleVue({ initial }: { initial: TableauEcole }) {
           {erreur}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi">
         <div className="flex flex-col gap-5">
           <form onSubmit={ajouterTravail} className="verre bloc grid grid-cols-1 gap-3 p-5 sm:grid-cols-[auto_1fr]" aria-label="Ajouter un devoir ou un examen">
             <div role="radiogroup" aria-label="Type" className="segment self-end">

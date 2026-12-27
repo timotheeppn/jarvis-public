@@ -338,7 +338,7 @@ export default function ProjetsVue({ initial, objectifs }: { initial: TableauPro
       </p>
 
       {/* NLH en premier */}
-      <article className="verre bloc grid grid-cols-1 gap-5 p-5 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]" aria-label="NLH">
+      <article className="verre bloc grid grid-cols-1 gap-5 p-5 lg:grid-cols-phi" aria-label="NLH">
         <div className="flex flex-col gap-4">
           <header className="flex items-end justify-between gap-3">
             <div>

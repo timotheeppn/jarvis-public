@@ -491,118 +491,158 @@ export default function FinancesVue({ initial, epargne, banque }: { initial: Tab
         {message}
       </p>
 
-      {/* ── Projets : le cœur de la page ─────────────────────────────── */}
-      <section aria-labelledby="titre-projets" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="titre-projets" className={titre}>
-            Projets
-          </h2>
-          <p className="text-sm" data-testid="capacite">
-            {capacite > 0 ? (
-              <>
-                Chaque mois, tu peux mettre <strong className="tabular-nums">{euros(capacite)}</strong> de côté
-                <span className="texte-doux">
-                  {" "}
-                  {e.epargne_max_centimes !== null && e.epargne_max_centimes < e.reste_apres_frais_centimes
-                    ? `(ton épargne possible ; il reste ${euros(e.reste_apres_frais_centimes)} après les frais fixes)`
-                    : `(${euros(e.revenus_mensuels_centimes)} de revenus − ${euros(e.frais_fixes_centimes)} de frais fixes)`}
-                </span>
-              </>
-            ) : (
-              <span style={{ color: e.revenus_mensuels_centimes ? "var(--attention)" : undefined }} className={e.revenus_mensuels_centimes ? "" : "texte-doux"}>
-                {e.revenus_mensuels_centimes ? `Tes frais fixes (${euros(e.frais_fixes_centimes)}) dépassent tes revenus (${euros(e.revenus_mensuels_centimes)}) : rien à mettre de côté.` : "Renseigne tes revenus et tes frais fixes plus bas : Jarvis calculera quand tes projets seront atteints."}
-              </span>
+      {/* Grand écran : les projets et ce qui les finance en grand (nombre d'or), le mois en colonne à droite. */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-phi">
+        <div className="flex min-w-0 flex-col gap-5">
+          {/* ── Projets : le cœur de la page ─────────────────────────────── */}
+          <section aria-labelledby="titre-projets" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="titre-projets" className={titre}>
+                Projets
+              </h2>
+              <p className="text-sm" data-testid="capacite">
+                {capacite > 0 ? (
+                  <>
+                    Chaque mois, tu peux mettre <strong className="tabular-nums">{euros(capacite)}</strong> de côté
+                    <span className="texte-doux">
+                      {" "}
+                      {e.epargne_max_centimes !== null && e.epargne_max_centimes < e.reste_apres_frais_centimes
+                        ? `(ton épargne possible ; il reste ${euros(e.reste_apres_frais_centimes)} après les frais fixes)`
+                        : `(${euros(e.revenus_mensuels_centimes)} de revenus − ${euros(e.frais_fixes_centimes)} de frais fixes)`}
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ color: e.revenus_mensuels_centimes ? "var(--attention)" : undefined }} className={e.revenus_mensuels_centimes ? "" : "texte-doux"}>
+                    {e.revenus_mensuels_centimes ? `Tes frais fixes (${euros(e.frais_fixes_centimes)}) dépassent tes revenus (${euros(e.revenus_mensuels_centimes)}) : rien à mettre de côté.` : "Renseigne tes revenus et tes frais fixes plus bas : Jarvis calculera quand tes projets seront atteints."}
+                  </span>
+                )}
+              </p>
+            </div>
+            <BlocPlan plan={e.plan} agir={agirEpargne} />
+            {e.projets.length > 0 && (
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Projets en cours">
+                {e.projets.map((p) => (
+                  <CarteProjet key={`${p.id}-${p.couvert_centimes}-${p.nom}-${p.cible_centimes}-${p.date_cible}`} p={p} capacite={capacite} agir={agirEpargne} />
+                ))}
+              </ul>
             )}
-          </p>
-        </div>
-        <BlocPlan plan={e.plan} agir={agirEpargne} />
-        {e.projets.length > 0 && (
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Projets en cours">
-            {e.projets.map((p) => (
-              <CarteProjet key={`${p.id}-${p.couvert_centimes}-${p.nom}-${p.cible_centimes}-${p.date_cible}`} p={p} capacite={capacite} agir={agirEpargne} />
-            ))}
-          </ul>
-        )}
-        <form onSubmit={creerProjet} className="verre bloc grid grid-cols-1 gap-3 p-5 sm:grid-cols-[1fr_9rem_11rem_auto] sm:items-end" aria-label="Nouveau projet">
-          <h3 className={`${titre} sm:col-span-4`}>Nouveau projet</h3>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Nom
-            <input className="champ" maxLength={60} placeholder="Permis moto, voyage en Martinique…" value={projet.nom} onChange={(ev) => setProjet({ ...projet, nom: ev.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Montant visé (€)
-            <input className="champ text-right tabular-nums" inputMode="decimal" placeholder="1 200" value={projet.cible} onChange={(ev) => setProjet({ ...projet, cible: ev.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Pour quand (facultatif)
-            <input type="date" className="champ" value={projet.date} onChange={(ev) => setProjet({ ...projet, date: ev.target.value })} />
-          </label>
-          <button type="submit" className="bouton bouton-principal flex items-center justify-center gap-2">
-            <Plus aria-hidden size={18} /> Ajouter
-          </button>
-          <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-4">
-            Descriptif (facultatif)
-            <input className="champ" maxLength={500} placeholder="Ce qu'il faut acheter ou prévoir" value={projet.description} onChange={(ev) => setProjet({ ...projet, description: ev.target.value })} />
-          </label>
-          <p className="texte-doux text-xs sm:col-span-4">Sans date, Jarvis estime quand le projet sera prêt. Les projets sont financés l&apos;un après l&apos;autre : ceux dont la date est la plus proche d&apos;abord, puis ceux sans date.</p>
-        </form>
-      </section>
+            <form onSubmit={creerProjet} className="verre bloc grid grid-cols-1 gap-3 p-5 sm:grid-cols-[1fr_9rem_11rem_auto] sm:items-end" aria-label="Nouveau projet">
+              <h3 className={`${titre} sm:col-span-4`}>Nouveau projet</h3>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Nom
+                <input className="champ" maxLength={60} placeholder="Permis moto, voyage en Martinique…" value={projet.nom} onChange={(ev) => setProjet({ ...projet, nom: ev.target.value })} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Montant visé (€)
+                <input className="champ text-right tabular-nums" inputMode="decimal" placeholder="1 200" value={projet.cible} onChange={(ev) => setProjet({ ...projet, cible: ev.target.value })} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Pour quand (facultatif)
+                <input type="date" className="champ" value={projet.date} onChange={(ev) => setProjet({ ...projet, date: ev.target.value })} />
+              </label>
+              <button type="submit" className="bouton bouton-principal flex items-center justify-center gap-2">
+                <Plus aria-hidden size={18} /> Ajouter
+              </button>
+              <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-4">
+                Descriptif (facultatif)
+                <input className="champ" maxLength={500} placeholder="Ce qu'il faut acheter ou prévoir" value={projet.description} onChange={(ev) => setProjet({ ...projet, description: ev.target.value })} />
+              </label>
+              <p className="texte-doux text-xs sm:col-span-4">Sans date, Jarvis estime quand le projet sera prêt. Les projets sont financés l&apos;un après l&apos;autre : ceux dont la date est la plus proche d&apos;abord, puis ceux sans date.</p>
+            </form>
+          </section>
 
-      {/* ── Le mois : revenus et dépenses lus à la banque ────────────── */}
-      <section aria-labelledby="titre-mois" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button type="button" className="bouton pilule compact !px-2 pointer-coarse:min-w-11" aria-label="Mois précédent" onClick={() => changerMois(-1)}>
-              <ChevronLeft aria-hidden size={18} />
-            </button>
-            <h2 id="titre-mois" className="min-w-40 text-center text-xl font-extrabold first-letter:uppercase" aria-live="polite">
-              {nomMois(t.mois)}
+          {/* ── Livrets : saisis à la main, la banque ne les partage pas ── */}
+          <section aria-labelledby="titre-livrets" className="verre bloc flex flex-col gap-3 p-5">
+            <h2 id="titre-livrets" className={titre}>
+              Livrets
             </h2>
-            <button type="button" className="bouton pilule compact !px-2 pointer-coarse:min-w-11" aria-label="Mois suivant" onClick={() => changerMois(1)}>
-              <ChevronRight aria-hidden size={18} />
-            </button>
-          </div>
-          {t.jours_restants > 0 && <p className="texte-doux text-sm">{t.jours_restants} jour{t.jours_restants > 1 ? "s" : ""} restant{t.jours_restants > 1 ? "s" : ""} dans le mois</p>}
+            {e.livrets.length === 0 ? (
+              <p className="texte-doux text-sm">Ta banque ne partage pas tes livrets : ajoute-les ici, puis mets leur solde à jour une fois par mois.</p>
+            ) : (
+              <ul className="flex flex-col gap-1" aria-label="Livrets">
+                {e.livrets.map((l) => (
+                  <li key={l.id} className="flex items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{l.nom}</span>
+                    <span className="texte-doux text-xs">au {jourCourt(l.maj_le)}</span>
+                    <ChampMontant key={`${l.id}-${l.solde_centimes}`} label={`Solde ${l.nom} (€)`} centimes={l.solde_centimes} enregistrer={(c) => agirEpargne("finances/epargne/livrets", "PUT", { nom: l.nom, solde_centimes: c })} />
+                    <button type="button" className="texte-doux grid place-items-center rounded p-0.5 hover:text-[var(--alerte)] pointer-coarse:size-11" aria-label={`Retirer le livret ${l.nom}`} onClick={() => agirEpargne(`finances/epargne/livrets/${l.id}`, "DELETE")}>
+                      <Trash2 aria-hidden size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form onSubmit={reglerLivret} className="grid grid-cols-[1fr_7rem] items-end gap-2 border-t border-[var(--bord-verre)] pt-3 sm:grid-cols-[1fr_7rem_auto]" aria-label="Nouveau livret">
+              <h3 className="col-span-full text-sm font-bold">Nouveau livret</h3>
+              <label className="flex flex-col gap-1 text-xs font-semibold">
+                Nom
+                <input className="champ compact text-sm" placeholder="Livret A, LDD, LEP…" maxLength={60} value={livret.nom} onChange={(ev) => setLivret({ ...livret, nom: ev.target.value })} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold">
+                Solde (€)
+                <input className="champ compact text-right text-sm" placeholder="3 450" inputMode="decimal" value={livret.solde} onChange={(ev) => setLivret({ ...livret, solde: ev.target.value })} />
+              </label>
+              <button type="submit" className="bouton compact col-span-full flex items-center justify-center gap-1 text-sm sm:col-span-1">
+                <Plus aria-hidden size={14} /> Ajouter
+              </button>
+            </form>
+          </section>
         </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <p className="verre bloc flex flex-col gap-0.5 p-4">
-            <span className="text-sm font-semibold">Entré</span>
-            <span className="text-xl font-extrabold tabular-nums sm:text-2xl">{euros(t.revenus_centimes)}</span>
-            <span className="texte-doux text-xs">salaire, aides, remboursements…</span>
-          </p>
-          <p className="verre bloc flex flex-col gap-0.5 p-4">
-            <span className="text-sm font-semibold">Sorti</span>
-            <span className="valeur text-xl font-extrabold tabular-nums sm:text-2xl" data-testid="depense-totale">
-              {euros(t.depense_totale_centimes)}
-            </span>
-            <span className="texte-doux text-xs">achats, factures, loyer (détail dans Bankin&apos;)</span>
-          </p>
-          <p className="verre bloc flex flex-col gap-0.5 p-4">
-            <span className="text-sm font-semibold">{t.epargne_centimes < 0 ? "Manque" : "Reste"}</span>
-            <span className="text-xl font-extrabold tabular-nums sm:text-2xl" style={{ color: t.epargne_centimes < 0 ? "var(--alerte)" : t.epargne_centimes > 0 ? "var(--ok)" : undefined }}>
-              {euros(t.epargne_centimes, true)}
-            </span>
-            <span className="texte-doux text-xs">entré − sorti, sur le mois</span>
-          </p>
-          <p className="verre bloc flex flex-col gap-0.5 p-4">
-            <span className="text-sm font-semibold">Sur tes comptes</span>
-            <span className="text-xl font-extrabold tabular-nums sm:text-2xl">{euros(soldeComptes + e.total_livrets_centimes)}</span>
-            <span className="texte-doux text-xs">
-              {banque.comptes.length ? `${euros(soldeComptes)} courant + ` : ""}
-              {euros(e.total_livrets_centimes)} livrets, aujourd&apos;hui
-            </span>
-          </p>
-        </div>
-        {t.virements_internes_centimes > 0 && (
-          <p className="texte-doux text-xs" data-testid="virements-internes">
-            {euros(t.virements_internes_centimes)} de virements entre tes comptes (ou vers tes livrets) ne sont comptés ni en entrée ni en sortie.
-          </p>
-        )}
-      </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* ── Revenus et frais fixes : ce qui fixe le rythme des projets ── */}
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
+          {/* ── Le mois : revenus et dépenses lus à la banque ────────────── */}
+          <section aria-labelledby="titre-mois" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <button type="button" className="bouton pilule compact !px-2 pointer-coarse:min-w-11" aria-label="Mois précédent" onClick={() => changerMois(-1)}>
+                  <ChevronLeft aria-hidden size={18} />
+                </button>
+                <h2 id="titre-mois" className="min-w-40 text-center text-xl font-extrabold first-letter:uppercase" aria-live="polite">
+                  {nomMois(t.mois)}
+                </h2>
+                <button type="button" className="bouton pilule compact !px-2 pointer-coarse:min-w-11" aria-label="Mois suivant" onClick={() => changerMois(1)}>
+                  <ChevronRight aria-hidden size={18} />
+                </button>
+              </div>
+              {t.jours_restants > 0 && <p className="texte-doux text-sm">{t.jours_restants} jour{t.jours_restants > 1 ? "s" : ""} restant{t.jours_restants > 1 ? "s" : ""} dans le mois</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <p className="verre bloc flex flex-col gap-0.5 p-4">
+                <span className="text-sm font-semibold">Entré</span>
+                <span className="text-xl font-extrabold tabular-nums sm:text-2xl">{euros(t.revenus_centimes)}</span>
+                <span className="texte-doux text-xs">salaire, aides, remboursements…</span>
+              </p>
+              <p className="verre bloc flex flex-col gap-0.5 p-4">
+                <span className="text-sm font-semibold">Sorti</span>
+                <span className="valeur text-xl font-extrabold tabular-nums sm:text-2xl" data-testid="depense-totale">
+                  {euros(t.depense_totale_centimes)}
+                </span>
+                <span className="texte-doux text-xs">achats, factures, loyer (détail dans Bankin&apos;)</span>
+              </p>
+              <p className="verre bloc flex flex-col gap-0.5 p-4">
+                <span className="text-sm font-semibold">{t.epargne_centimes < 0 ? "Manque" : "Reste"}</span>
+                <span className="text-xl font-extrabold tabular-nums sm:text-2xl" style={{ color: t.epargne_centimes < 0 ? "var(--alerte)" : t.epargne_centimes > 0 ? "var(--ok)" : undefined }}>
+                  {euros(t.epargne_centimes, true)}
+                </span>
+                <span className="texte-doux text-xs">entré − sorti, sur le mois</span>
+              </p>
+              <p className="verre bloc flex flex-col gap-0.5 p-4">
+                <span className="text-sm font-semibold">Sur tes comptes</span>
+                <span className="text-xl font-extrabold tabular-nums sm:text-2xl">{euros(soldeComptes + e.total_livrets_centimes)}</span>
+                <span className="texte-doux text-xs">
+                  {banque.comptes.length ? `${euros(soldeComptes)} courant + ` : ""}
+                  {euros(e.total_livrets_centimes)} livrets, aujourd&apos;hui
+                </span>
+              </p>
+            </div>
+            {t.virements_internes_centimes > 0 && (
+              <p className="texte-doux text-xs" data-testid="virements-internes">
+                {euros(t.virements_internes_centimes)} de virements entre tes comptes (ou vers tes livrets) ne sont comptés ni en entrée ni en sortie.
+              </p>
+            )}
+          </section>
+
+          {/* ── Revenus et frais fixes : ce qui fixe le rythme des projets ── */}
           <section aria-labelledby="titre-revenus" className="verre bloc flex flex-col gap-3 p-5">
             <h2 id="titre-revenus" className={`${titre} flex justify-between`}>
               Revenus par mois
@@ -646,45 +686,6 @@ export default function FinancesVue({ initial, epargne, banque }: { initial: Tab
               Le maximum que tu veux mettre de côté chaque mois pour tes projets. Vide : tout ce qui reste après les frais fixes ({euros(e.reste_apres_frais_centimes)}).
             </p>
             <ChampEpargneMax key={e.epargne_max_centimes ?? "vide"} centimes={e.epargne_max_centimes} agir={agirEpargne} />
-          </section>
-        </div>
-
-        <div className="flex flex-col gap-5">
-          {/* ── Livrets : saisis à la main, la banque ne les partage pas ── */}
-          <section aria-labelledby="titre-livrets" className="verre bloc flex flex-col gap-3 p-5">
-            <h2 id="titre-livrets" className={titre}>
-              Livrets
-            </h2>
-            {e.livrets.length === 0 ? (
-              <p className="texte-doux text-sm">Ta banque ne partage pas tes livrets : ajoute-les ici, puis mets leur solde à jour une fois par mois.</p>
-            ) : (
-              <ul className="flex flex-col gap-1" aria-label="Livrets">
-                {e.livrets.map((l) => (
-                  <li key={l.id} className="flex items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate font-semibold">{l.nom}</span>
-                    <span className="texte-doux text-xs">au {jourCourt(l.maj_le)}</span>
-                    <ChampMontant key={`${l.id}-${l.solde_centimes}`} label={`Solde ${l.nom} (€)`} centimes={l.solde_centimes} enregistrer={(c) => agirEpargne("finances/epargne/livrets", "PUT", { nom: l.nom, solde_centimes: c })} />
-                    <button type="button" className="texte-doux grid place-items-center rounded p-0.5 hover:text-[var(--alerte)] pointer-coarse:size-11" aria-label={`Retirer le livret ${l.nom}`} onClick={() => agirEpargne(`finances/epargne/livrets/${l.id}`, "DELETE")}>
-                      <Trash2 aria-hidden size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form onSubmit={reglerLivret} className="grid grid-cols-[1fr_7rem] items-end gap-2 border-t border-[var(--bord-verre)] pt-3 sm:grid-cols-[1fr_7rem_auto]" aria-label="Nouveau livret">
-              <h3 className="col-span-full text-sm font-bold">Nouveau livret</h3>
-              <label className="flex flex-col gap-1 text-xs font-semibold">
-                Nom
-                <input className="champ compact text-sm" placeholder="Livret A, LDD, LEP…" maxLength={60} value={livret.nom} onChange={(ev) => setLivret({ ...livret, nom: ev.target.value })} />
-              </label>
-              <label className="flex flex-col gap-1 text-xs font-semibold">
-                Solde (€)
-                <input className="champ compact text-right text-sm" placeholder="3 450" inputMode="decimal" value={livret.solde} onChange={(ev) => setLivret({ ...livret, solde: ev.target.value })} />
-              </label>
-              <button type="submit" className="bouton compact col-span-full flex items-center justify-center gap-1 text-sm sm:col-span-1">
-                <Plus aria-hidden size={14} /> Ajouter
-              </button>
-            </form>
           </section>
 
           {/* ── Grosses opérations : écarter ce qui n'est ni dépense ni revenu ── */}

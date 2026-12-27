@@ -147,6 +147,10 @@ def _lancer_boucle(monkeypatch, heures, *, revisions_en_panne=False):
         assert fini.wait(5)
     finally:
         journee.arreter()
+        # Sans l'attendre, la boucle finissait son tour dans le test suivant et lui volait ses instants.
+        for fil in threading.enumerate():
+            if fil.name == "journee":
+                fil.join(5)
     return appels
 
 

@@ -198,7 +198,7 @@ export default function SportVue({ initial }: { initial: TableauSport }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi">
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <Periode titre="7 derniers jours" resume={t.semaine} categories={t.categories} kine={t.kine} />

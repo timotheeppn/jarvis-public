@@ -29,7 +29,7 @@ export default async function PageConcentration() {
       </div>
       <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Concentration</h1>
       {/* Chrono et jour choisi côte à côte (grand écran), courbe sur toute la largeur en dessous */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi">
         <ChronoVue initial={etat} domaines={liste.domaines} objectifs={liste.objectifs.filter((o) => o.statut === "actif")} />
         <HistoriqueConcentration courbe={courbe} initial={etat.concentration} domaines={liste.domaines} />
       </div>

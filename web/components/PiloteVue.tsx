@@ -165,7 +165,7 @@ export default function PiloteVue({ initial }: { initial: TableauPilote }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi">
         <section aria-labelledby="titre-programmes" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="titre-programmes" className="text-xs font-bold tracking-widest uppercase texte-doux">

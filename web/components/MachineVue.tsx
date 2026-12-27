@@ -48,7 +48,7 @@ export default function MachineVue() {
   }, []);
 
   return (
-    <section className="verre bloc flex flex-col gap-3 p-5 text-sm lg:col-span-2" aria-labelledby="titre-machine">
+    <section className="verre bloc flex h-fit min-w-0 flex-col gap-3 p-5 text-sm" aria-labelledby="titre-machine">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="titre-machine" className="text-xs font-bold tracking-widest uppercase texte-doux">
           Ce qui tourne sur le PC {m && <span className="valeur font-normal normal-case tracking-normal">{m.machine}</span>}

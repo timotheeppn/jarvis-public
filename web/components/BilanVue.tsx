@@ -122,46 +122,49 @@ export default function BilanVue({ initial }: { initial: Bilan }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi lg:grid-rows-[auto_1fr]">
         <section className="verre bloc p-5" aria-label="Concentration par jour">
-          <Barres titre="Concentration par jour" points={b.serie.map((p) => ({ date: p.date, valeur: p.focus_min }))} format={duree} />
+          <Barres grand titre="Concentration par jour" points={b.serie.map((p) => ({ date: p.date, valeur: p.focus_min }))} format={duree} />
         </section>
-        <section className="verre bloc p-5" aria-label="Sport par jour">
-          <Barres titre="Sport par jour (hors kiné)" couleur="var(--ok)" points={b.serie.map((p) => ({ date: p.date, valeur: p.sport_min }))} format={duree} />
-        </section>
+        {/* Colonne de droite : sur grand écran, elle longe la concentration et le sommeil. */}
+        <div className="flex min-w-0 flex-col gap-5 lg:row-span-2">
+          <section className="verre bloc p-5" aria-label="Sport par jour">
+            <Barres titre="Sport par jour (hors kiné)" couleur="var(--ok)" points={b.serie.map((p) => ({ date: p.date, valeur: p.sport_min }))} format={duree} />
+          </section>
+          <section className="verre bloc flex flex-col gap-3 p-5" aria-labelledby="titre-objectifs-bilan">
+            <h2 id="titre-objectifs-bilan" className="flex items-baseline justify-between text-xs font-bold tracking-widest uppercase texte-doux">
+              Objectifs actifs
+              {b.objectifs.avancement_moyen != null && <span className="valeur text-base normal-case tracking-normal">{Math.round(b.objectifs.avancement_moyen * 100)} % en moyenne</span>}
+            </h2>
+            {b.objectifs.liste.length === 0 ? (
+              <p className="texte-doux text-sm">Aucun objectif actif.</p>
+            ) : (
+              <ul className="flex flex-col gap-2" aria-label="Avancement des objectifs">
+                {b.objectifs.liste.map((o) => (
+                  <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_6rem_3rem] items-center gap-3 text-sm">
+                    <span className="truncate">
+                      {o.titre}
+                      {o.etat !== "ok" && (
+                        <span className="ml-2 text-xs font-bold" style={{ color: o.etat === "depasse" ? "var(--alerte)" : "var(--attention)" }}>
+                          {o.etat === "depasse" ? "dépassé" : "en retard"}
+                        </span>
+                      )}
+                    </span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-[var(--bord-verre)]" aria-hidden>
+                      <span className="barre block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.round(o.avancement * 100)}%` }} />
+                    </span>
+                    <span className="text-right font-bold tabular-nums">{Math.round(o.avancement * 100)} %</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
         <section className="verre bloc grid grid-cols-1 gap-5 p-5 sm:grid-cols-2" aria-label="Sommeil et poids">
           <Courbe titre="Sommeil" periode={`${b.jours} jours`} couleur="var(--ok)" points={b.serie.map((p) => ({ date: p.date, valeur: p.sommeil_min }))} format={(v) => duree(v)} />
           <Courbe titre="Poids" periode={`${b.jours} jours`} relier points={b.serie.map((p) => ({ date: p.date, valeur: p.poids_kg }))} format={(v) => `${v.toFixed(1).replace(".", ",")} kg`} />
         </section>
         <SuivisBilan suivis={b.suivis} jours={b.jours} />
-        <section className="verre bloc flex flex-col gap-3 p-5" aria-labelledby="titre-objectifs-bilan">
-          <h2 id="titre-objectifs-bilan" className="flex items-baseline justify-between text-xs font-bold tracking-widest uppercase texte-doux">
-            Objectifs actifs
-            {b.objectifs.avancement_moyen != null && <span className="valeur text-base normal-case tracking-normal">{Math.round(b.objectifs.avancement_moyen * 100)} % en moyenne</span>}
-          </h2>
-          {b.objectifs.liste.length === 0 ? (
-            <p className="texte-doux text-sm">Aucun objectif actif.</p>
-          ) : (
-            <ul className="flex flex-col gap-2" aria-label="Avancement des objectifs">
-              {b.objectifs.liste.map((o) => (
-                <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_6rem_3rem] items-center gap-3 text-sm">
-                  <span className="truncate">
-                    {o.titre}
-                    {o.etat !== "ok" && (
-                      <span className="ml-2 text-xs font-bold" style={{ color: o.etat === "depasse" ? "var(--alerte)" : "var(--attention)" }}>
-                        {o.etat === "depasse" ? "dépassé" : "en retard"}
-                      </span>
-                    )}
-                  </span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-[var(--bord-verre)]" aria-hidden>
-                    <span className="barre block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.round(o.avancement * 100)}%` }} />
-                  </span>
-                  <span className="text-right font-bold tabular-nums">{Math.round(o.avancement * 100)} %</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
         <section className="verre bloc flex flex-col gap-3 p-5 lg:col-span-2" aria-labelledby="titre-budget-bilan">
           <h2 id="titre-budget-bilan" className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-bold tracking-widest uppercase texte-doux">
             Argent et projets

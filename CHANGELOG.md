@@ -4,17 +4,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Cha
 
 ## Non publié
 
-### Ajouté (discussion, finances)
-- **Virements vers un livret, dits à Jarvis** : « j'ai viré 150 € vers mon Livret A » met à jour son solde et le plan d'épargne, « j'ai 2 500 € sur mon LDDS » le fixe. Jarvis relit ensuite tes comptes à la banque ; « actualise mes comptes » le fait aussi.
+## 1.1.0 — 27 décembre 2026
 
-### Ajouté (notifications)
-- **Jarvis te relance** dans les notifications de l'iPhone (Scriptable) : rien noté depuis 3 jours, sommeil pas saisi, heures de concentration, séances de sport ou sessions Pilotest qui manquent pour tenir ta semaine. Peu de messages : un genre revient au plus tous les 2 ou 3 jours. Ce qui est importé tout seul ne compte pas comme une saisie.
-- Le rappel de 21 h 45 devient « Rien noté depuis 2 jours : raconte-moi en une phrase » quand Jarvis reste vide.
+Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fais vraiment, tes habitudes deviennent des règles si tu les acceptes, et tout ce qu'il sait de toi se corrige. S'ajoutent tes propres suivis, des routines, une **pause du chrono commune** au PC, à l'iPhone et à l'iPad, la **météo**, les données de l'**app Santé** et un Jarvis en **blanc et bleu lavande**.
 
-### Ajouté (ce que Jarvis sait)
-- **Page « Ce que Jarvis sait »** : ce qu'il a retenu sur toi, tes règles (heures, durées, délais) à changer d'un geste, ses méthodes et tes documents. Tout se corrige et s'efface.
-- **« Retiens que… »** dans la discussion ajoute un fait. Le soir, Jarvis peut en proposer d'après tes discussions ; rien n'est utilisé sans ton accord. Migration 052.
-- **Logs dans Système**, en onglet. Les méthodes apprises quittent Automatisations.
+### Changé (révisions)
+- **Le plan de révisions suit ce que tu fais vraiment** : une séance ratée ne s'empile plus. Chaque matin, les créneaux restants vont d'abord aux UV en danger (peu avancées, beaucoup d'heures prévues), sans ajouter d'heures ni toucher aux jours de repos. La page École montre la suite et ce qui ne rentre plus.
+- **Dis ce que tu as révisé** : « j'ai fait 1 h de MA10 hier » dans la discussion, ou dans la page École. Le chrono École et le journal comptent aussi. Migration 050.
+- **Heures du plan au choix** : aucune révision après 20 h 30, aucune session avant 8 h. « Rien avant midi » dans la discussion change la règle.
+- Une tâche trop longue pour un trou du plan est coupée au lieu d'être oubliée.
 
 ### Ajouté (tendances et habitudes)
 - **Tes cibles et tes tendances** dans le Bilan : la semaine face à ton mode P.A.C.E., ce qui baisse ou monte sur les 4 dernières semaines, et une seule chose à corriger d'abord. La même analyse arrive en notification le dimanche à 17 h. Tout est compté, sans IA.
@@ -23,20 +21,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Cha
 - **Alertes de retard seulement pour ce qui compte** : devoir, examen ou priorité 1. Les séances de révision ratées ne gonflent plus « à rendre » ni « En retard » : elles ressortent dans les tendances du Bilan et l'analyse du dimanche. Les petites tâches passées attendent, repliées, dans « Pas faites ».
 - Autres règles au choix dans la discussion : fin du plan, durée des sessions, délais des relances.
 
-### Changé (révisions)
-- **Le plan de révisions suit ce que tu fais vraiment** : une séance ratée ne s'empile plus. Chaque matin, les créneaux restants vont d'abord aux UV en danger (peu avancées, beaucoup d'heures prévues), sans ajouter d'heures ni toucher aux jours de repos. La page École montre la suite et ce qui ne rentre plus.
-- **Dis ce que tu as révisé** : « j'ai fait 1 h de MA10 hier » dans la discussion, ou dans la page École. Le chrono École et le journal comptent aussi. Migration 050.
-- **Heures du plan au choix** : aucune révision après 20 h 30, aucune session avant 8 h. « Rien avant midi » dans la discussion change la règle.
-- Une tâche trop longue pour un trou du plan est coupée au lieu d'être oubliée.
+### Ajouté (ce que Jarvis sait)
+- **Page « Ce que Jarvis sait »** : ce qu'il a retenu sur toi, tes règles (heures, durées, délais) à changer d'un geste, ses méthodes et tes documents. Tout se corrige et s'efface.
+- **« Retiens que… »** dans la discussion ajoute un fait. Le soir, Jarvis peut en proposer d'après tes discussions ; rien n'est utilisé sans ton accord. Migration 052.
+- **Logs dans Système**, en onglet. Les méthodes apprises quittent Automatisations.
+
+### Ajouté (notifications)
+- **Jarvis te relance** dans les notifications de l'iPhone (Scriptable) : rien noté depuis 3 jours, sommeil pas saisi, heures de concentration, séances de sport ou sessions Pilotest qui manquent pour tenir ta semaine. Peu de messages : un genre revient au plus tous les 2 ou 3 jours. Ce qui est importé tout seul ne compte pas comme une saisie.
+- Le rappel de 21 h 45 devient « Rien noté depuis 2 jours : raconte-moi en une phrase » quand Jarvis reste vide.
 
 ### Changé (notifications iPhone)
 - **Liste Scriptable refaite** aux couleurs de Jarvis, en clair et en sombre : le titre dit la chose à faire, plus rien ne se chevauche, un rond marque comme lu et « Tout marquer lu » vide la liste.
 - **GitHub ne noie plus le reste** : un groupe par dépôt dans la liste, un compteur dans le widget, une seule notification iOS par passage. Les messages de Jarvis passent en premier.
 - Jarvis injoignable : un message clair et « Réessayer », au lieu d'une erreur Scriptable. À recoller dans Scriptable (`docs/mails.md`).
-
-## 1.1.0 — 26 décembre 2026
-
-Jarvis **s'adapte à toi** : tes propres suivis, des routines qui se lancent seules et des méthodes qu'il retient avec ton accord. La **pause du chrono est commune** au PC, à l'iPhone et à l'iPad, la **météo** et les données de l'**app Santé** arrivent, et Jarvis s'ouvre en **blanc et bleu lavande** avec un nouveau logo.
 
 ### Ajouté (météo)
 - **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.
@@ -56,6 +53,7 @@ Jarvis **s'adapte à toi** : tes propres suivis, des routines qui se lancent seu
 - Tout se gère dans la discussion ou dans la nouvelle page Automatisations. Migration 048.
 
 ### Ajouté (discussion, finances)
+- **Virements vers un livret, dits à Jarvis** : « j'ai viré 150 € vers mon Livret A » met à jour son solde et le plan d'épargne, « j'ai 2 500 € sur mon LDDS » le fixe. Jarvis relit ensuite tes comptes à la banque ; « actualise mes comptes » le fait aussi.
 - **Projets financiers depuis la discussion** : « ajoute un projet voyage, train et hôtel, 200 euros pour le 15 juin » crée le projet dans Finances, avec son montant, sa date et son descriptif. Redemandé avec un autre montant ou une autre date, il est modifié, pas doublé. Sans montant, Jarvis le demande.
 - **Descriptif d'un projet** : ce qu'il faut acheter ou prévoir, sur la carte du projet et dans ses formulaires. Migration 046.
 
@@ -77,6 +75,9 @@ Jarvis **s'adapte à toi** : tes propres suivis, des routines qui se lancent seu
 ### Corrigé (tendances)
 - **Bilan** : les valeurs à gauche des histogrammes (« 2 h 17 ») ne sont plus coupées.
 - **Accueil** : les tendances de la carte Santé s'affichent en entier, et le dernier point des petites courbes est rond.
+
+### Changé (mise en page)
+- **Bilan, Santé, Système, Finances et projets, Agenda** sur grand écran : l'essentiel dans une grande colonne, le reste à côté, au nombre d'or comme l'accueil. Moins de vide et moins de défilement (Finances : 2 466 → 1 796 px de haut). Rien ne change sur téléphone, sauf l'ordre : dans le Bilan, les objectifs passent avant le sommeil ; dans Finances, les livrets suivent les projets.
 
 ### Changé (thème)
 - **Blanc et bleu lavande par défaut** : sans choix gardé, Jarvis s'ouvre en mode clair avec les couleurs « Graphite et lavande », même sur un appareil en sombre. Un choix déjà fait dans Personnalisation est gardé ; ambre, sauge, sombre et automatique restent disponibles. L'app installée et la page « Jarvis est éteint » suivent.

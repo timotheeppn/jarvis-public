@@ -1,9 +1,11 @@
 // Histogramme SVG maison : une barre par jour, axe des valeurs lisible, résumé texte accessible.
+// `grand` : dans la grande colonne (nombre d'or), le dessin est agrandi ; les légendes gardent la taille des petits graphes.
 type Point = { date: string; valeur: number };
 
-export default function Barres({ points, titre, format, couleur = "var(--accent)" }: { points: Point[]; titre: string; format: (v: number) => string; couleur?: string }) {
+export default function Barres({ points, titre, format, couleur = "var(--accent)", grand = false }: { points: Point[]; titre: string; format: (v: number) => string; couleur?: string; grand?: boolean }) {
+  const legende = grand ? "lg:text-[5.6px]" : "";
   const L = 320;
-  const H = 130;
+  const H = grand ? 108 : 130;
   const max = Math.max(...points.map((p) => p.valeur), 0);
   const valeursAxe = [0, 0.5, 1].map((f) => max * f);
   // Marge gauche à la mesure du plus long libellé (« 2 h 17 ») : chasse fixe, environ 5,4 par signe en corps 9.
@@ -30,7 +32,7 @@ export default function Barres({ points, titre, format, couleur = "var(--accent)
           <g key={i}>
             <line x1={m.g} x2={L - m.d} y1={y(v)} y2={y(v)} stroke="var(--bord-verre)" strokeDasharray={i ? "2 4" : undefined} />
             {max > 0 && (
-              <text x={m.g - 4} y={y(v) + 3} textAnchor="end" fontSize="9" fill="var(--texte-doux)" className="tabular-nums">
+              <text x={m.g - 4} y={y(v) + 3} textAnchor="end" fontSize="9" fill="var(--texte-doux)" className={`tabular-nums ${legende}`}>
                 {format(v)}
               </text>
             )}
@@ -46,7 +48,7 @@ export default function Barres({ points, titre, format, couleur = "var(--accent)
           );
         })}
         {etiquettes.map((i) => (
-          <text key={i} x={m.g + i * pas + pas / 2} y={H - 4} textAnchor="middle" fontSize="9" fill="var(--texte-doux)">
+          <text key={i} x={m.g + i * pas + pas / 2} y={H - 4} textAnchor="middle" fontSize="9" fill="var(--texte-doux)" className={legende}>
             {jour(points[i].date)}
           </text>
         ))}

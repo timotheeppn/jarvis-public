@@ -4,6 +4,7 @@ import { Maximize2, Pause, Play, SkipForward, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { LienAnime } from "@/components/Liens";
 import Reacteur from "@/components/Reacteur";
 import { appel, envoyer, ErreurApi } from "@/lib/client";
 import type { EtatConcentration, EtatMinuteur, Objectif, ReponseMinuteur } from "@/lib/types";
@@ -139,13 +140,16 @@ const ecrireLocal = (cle: string, valeur: string) => {
  * revenant au premier plan (`visibilitychange` → `verifier`).
  * Une fin de phase détectée localement déclenche une lecture du serveur, qui fait réellement
  * avancer la phase et renvoie les `evenements` à annoncer (son, notification, aria-live).
- * `bande` : la même chose couchée, cadran à gauche et réglages à droite, pour le ScreenPad
- * (EcranVue.tsx) et l'accueil « Tableau de bord ».
+ * `disposition` : « bande », la même chose couchée, cadran à gauche et réglages à droite, pour le
+ * ScreenPad (EcranVue.tsx) ; « carte », le cadran, le domaine et les boutons seulement, pour la carte
+ * Concentration du tableau de bord (la durée et le reste se règlent sur la page).
  * Plusieurs appareils : tant que la page est visible, elle relit le serveur (`SUIVI_*_MS`) ; une
  * pause ou un arrêt fait sur l'iPhone se voit sur le PC, et inversement.
  * `raccourcis` : touches Espace et F, coupées sur l'accueil (Espace y fait défiler la page).
  */
-export default function ChronoVue({ initial, domaines, objectifs, bande = false, raccourcis = true }: { initial: ReponseMinuteur; domaines: Record<string, string>; objectifs: Objectif[]; bande?: boolean; raccourcis?: boolean }) {
+export default function ChronoVue({ initial, domaines, objectifs, disposition = "page", raccourcis = true }: { initial: ReponseMinuteur; domaines: Record<string, string>; objectifs: Objectif[]; disposition?: "page" | "bande" | "carte"; raccourcis?: boolean }) {
+  const carte = disposition === "carte";
+  const bande = disposition !== "page"; // hors de sa page : orbe au creux du cadran, titre de l'onglet laissé
   const [etat, setEtat] = useState<EtatConcentration>(initial.concentration);
   const [minuteur, setMinuteur] = useState<EtatMinuteur>(initial.minuteur);
   const [mode, setMode] = useState<Mode>(initial.minuteur.phase !== "inactif" ? "minuteur" : "chrono");
@@ -174,7 +178,7 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
   // Préférences d'affichage (mode, préréglage) : simple confort, gardé dans ce navigateur.
   useEffect(() => {
     const m = lireLocal("jarvis:chrono-mode");
-    if (initial.minuteur.phase === "inactif" && !initial.concentration.active && !initial.concentration.en_pause && (m === "chrono" || m === "minuteur")) setMode(m);
+    if (initial.minuteur.phase === "inactif" && !initial.concentration.active && !initial.concentration.en_pause && (m === "chrono" || m === "minuteur" || carte)) setMode(m === "chrono" ? "chrono" : "minuteur");
     const p = lireLocal("jarvis:prereglage");
     if (p && (p in PREREGLAGES || p === "perso")) setPrereglage(p as Prereglage);
     const t = lireLocal("jarvis:perso");
@@ -582,7 +586,7 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
     </button>
     {!enChrono && enPausePomodoro && !(bande && phase === "pret") && (
       <button type="button" className="bouton flex items-center gap-2" disabled={envoi} onClick={() => agir("minuteur/passer")}>
-        <SkipForward aria-hidden size={18} /> Passer la pause
+        <SkipForward aria-hidden size={18} /> <span className="libelle">Passer la pause</span>
       </button>
     )}
     {((enChrono && (chronoActif || chronoEnPause)) || (!enChrono && minuteurActif)) && (
@@ -592,7 +596,7 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
         disabled={envoi}
         onClick={() => agir(enChrono ? "concentration/arreter" : "minuteur/arreter")}
       >
-        <Square aria-hidden size={16} /> Arrêter
+        <Square aria-hidden size={16} /> <span className="libelle">Arrêter</span>
       </button>
     )}
   </div>
@@ -654,6 +658,30 @@ export default function ChronoVue({ initial, domaines, objectifs, bande = false,
       </button>
     </div>
   );
+
+  if (carte) {
+    return (
+      <div className="chrono-carte">
+        <div className="tete">
+          <LienAnime href="/concentration" direction="gauche" className="nom flex items-center rounded-lg">
+            Concentration
+          </LienAnime>
+          <select className="champ compact" aria-label="Domaine" value={domaineAffiche ?? ""} disabled={reglagesBloques} onChange={(e) => setDomaine(e.target.value)}>
+            {Object.entries(domaines).map(([cle, libelle]) => (
+              <option key={cle} value={cle}>
+                {libelle}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="place-cadran">{cadran}</div>
+        {boutons}
+        {alerte}
+        {annonceVocale}
+        {pleinEcran}
+      </div>
+    );
+  }
 
   if (bande) {
     return (

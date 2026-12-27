@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { expect, preparerSante, test } from "./outils";
 
+import { ACCUEILS, COOKIE_ACCUEIL } from "../lib/accueil";
 import { PAGES } from "../lib/pages";
 
 /**
@@ -14,19 +15,21 @@ import { PAGES } from "../lib/pages";
 test.beforeAll(() => preparerSante()); // la page Santé avec ses mesures importées
 
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const CHEMINS = ["/", ...PAGES.map((p) => `/${p.slug}`)];
+// Les trois accueils au choix (cookie), puis toutes les pages et le menu du téléphone.
+const CHEMINS = [...ACCUEILS.map((a) => ({ chemin: "/", accueil: a.cle })), ...[...PAGES.filter((p) => p.slug), { slug: "menu" }].map((p) => ({ chemin: `/${p.slug}`, accueil: "jarvis" }))];
 
 for (const mode of ["clair", "sombre"] as const) {
-  test(`accessibilité WCAG 2.2 AA, mode ${mode}`, async ({ page }) => {
+  test(`accessibilité WCAG 2.2 AA, mode ${mode}`, async ({ page, baseURL }) => {
     await page.addInitScript((m) => localStorage.setItem("jarvis:mode", m), mode);
     const defauts: string[] = [];
-    for (const chemin of CHEMINS) {
+    for (const { chemin, accueil } of CHEMINS) {
+      await page.context().addCookies([{ name: COOKIE_ACCUEIL, value: accueil, url: baseURL! }]);
       await page.goto(chemin);
       await page.locator("html[data-pret]").waitFor();
       const { violations } = await new AxeBuilder({ page }).withTags(REGLES).analyze();
       for (const v of violations) {
         const ou = v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ");
-        defauts.push(`${chemin} · ${v.id} (${v.impact}) : ${v.help} → ${ou}`);
+        defauts.push(`${chemin} (${accueil}) · ${v.id} (${v.impact}) : ${v.help} → ${ou}`);
       }
     }
     expect(defauts, defauts.join("\n")).toEqual([]);

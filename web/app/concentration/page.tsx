@@ -1,8 +1,10 @@
+import AjoutConcentration from "@/components/AjoutConcentration";
 import ApiAbsente from "@/components/ApiAbsente";
 import ChronoVue from "@/components/ChronoVue";
 import HistoriqueConcentration from "@/components/HistoriqueConcentration";
 import { RetourAujourdhui } from "@/components/Liens";
 import { ApiIndisponible, apiJarvis } from "@/lib/api";
+import { instantDe } from "@/lib/ecran";
 import type { CourbeConcentration, ListeObjectifs, ReponseMinuteur } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +29,10 @@ export default async function PageConcentration() {
       <div>
         <RetourAujourdhui />
       </div>
-      <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Concentration</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Concentration</h1>
+        <AjoutConcentration dateDefaut={instantDe(new Date()).jour} />
+      </div>
       {/* Chrono et jour choisi côte à côte (grand écran), courbe sur toute la largeur en dessous */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-phi">
         <ChronoVue initial={etat} domaines={liste.domaines} objectifs={liste.objectifs.filter((o) => o.statut === "actif")} />

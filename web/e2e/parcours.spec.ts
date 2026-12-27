@@ -1,4 +1,4 @@
-import { expect, test } from "./outils";
+import { allerParLeMenu, expect, montrerOnglets, test } from "./outils";
 
 test.describe.configure({ mode: "serial" });
 
@@ -9,9 +9,9 @@ test("la page Aujourd'hui s'affiche avec la progression et les messages", async 
   await expect(
     page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: /champs sur 5 remplis/ }),
-  ).toBeVisible();
+  // Sur téléphone, l'accueil s'ouvre sur la nébuleuse seule.
+  const progression = page.getByRole("img", { name: /champs sur 5 remplis/ }).first();
+  await expect(progression).toBeVisible({ visible: test.info().project.name !== "iphone" });
   await expect(
     page.getByRole("list", { name: "Messages de Jarvis" }),
   ).toBeHidden(); // discussion fermée
@@ -93,23 +93,27 @@ test("le journal d'un autre jour s'ouvre avec Veille, vide", async ({
 test("la carte Remplir ma journée ouvre le journal, et on en revient", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: /^Remplir ma journée :/ }).click();
+  // Téléphone : la carte est dans le menu, et on y revient.
+  const telephone = test.info().project.name === "iphone";
+  const depart = telephone ? "Menu" : "Aujourd'hui";
+  const carte = page.getByRole("link", { name: telephone ? /^Remplir ma journée/ : /^Remplir ma journée :/ });
+  await page.goto(telephone ? "/menu" : "/");
+  await carte.click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Remplir ma journée" }),
   ).toBeVisible();
   await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+    page.getByRole("heading", { level: 1, name: depart }),
   ).toBeVisible();
-  await page.getByRole("link", { name: /^Remplir ma journée :/ }).click();
+  await carte.click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Remplir ma journée" }),
   ).toBeVisible();
   await page.locator("body").click({ position: { x: 5, y: 300 } });
   await page.keyboard.press("Control+z");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+    page.getByRole("heading", { level: 1, name: depart }),
   ).toBeVisible();
 });
 
@@ -180,15 +184,13 @@ test("la palette mène aux pages à venir, et on revient à Aujourd'hui", async 
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
-  await page.getByRole("combobox", { name: "Aller à la page" }).fill("spo");
-  await page.keyboard.press("Enter");
+  await allerParLeMenu(page, "spo", "Santé");
   await expect(
     page.getByRole("heading", { level: 1, name: "Santé" }),
   ).toBeVisible();
   await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+    page.getByRole("heading", { level: 1, name: test.info().project.name === "iphone" ? "Menu" : "Aujourd'hui" }),
   ).toBeVisible();
 });
 
@@ -200,24 +202,23 @@ test("le bouton Menu ramène à l'accueil, pas à la page précédente", async (
     ["spo", "Santé"],
     ["obj", "Objectifs"],
   ]) {
-    await page.getByRole("button", { name: /ouvrir le menu/i }).click();
-    await page
-      .getByRole("combobox", { name: "Aller à la page" })
-      .fill(recherche);
-    await page.keyboard.press("Enter");
+    await allerParLeMenu(page, recherche, titre);
     await expect(
       page.getByRole("heading", { level: 1, name: titre }),
     ).toBeVisible();
   }
   await page.getByRole("link", { name: /^Retour au menu/ }).click();
+  // Téléphone : la page a été ouverte depuis le menu en cartes, on y retourne.
+  const telephone = test.info().project.name === "iphone";
   await expect(
-    page.getByRole("heading", { level: 1, name: "Aujourd'hui" }),
+    page.getByRole("heading", { level: 1, name: telephone ? "Menu" : "Aujourd'hui" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(telephone ? /\/menu$/ : /\/$/);
 });
 
 test("une carte de colonne mène à sa page", async ({ page }) => {
   await page.goto("/");
+  await montrerOnglets(page);
   await page.getByRole("link", { name: /^Concentration :/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Concentration" }),
@@ -263,6 +264,7 @@ test("créer un objectif, ajouter et cocher des tâches fait avancer la barre", 
     carte.getByRole("img", { name: "Avancement : 50 % des tâches faites" }),
   ).toBeVisible();
   // La carte Objectifs de l'accueil reflète les objectifs (elle affichait « — » en dur).
+  if (test.info().project.name === "iphone") return; // pas de carte Objectifs sur l'accueil du téléphone
   await page.goto("/");
   await expect(
     page.getByRole("link", { name: /^Objectifs : \d+ actifs?( ·|$)/ }),
@@ -306,9 +308,11 @@ test("concentration notée après coup pour un jour passé, avec la courbe", asy
   await jour.fill(veille.toISOString().slice(0, 10));
   await page.getByLabel("Minutes", { exact: true }).fill("30");
   await page.getByRole("button", { name: /^Ajouter au / }).click();
+  // Pas forcément la dernière : la séance hors ligne d'un autre test peut finir la veille au soir
+  // quand la suite tourne la nuit.
   await expect(
-    page.getByRole("list", { name: "Sessions de ce jour" }).getByRole("listitem").last(),
-  ).toContainText(/23:\d\d → 23:59/);
+    page.getByRole("list", { name: "Sessions de ce jour" }).getByRole("listitem").filter({ hasText: /23:\d\d → 23:59/ }).first(),
+  ).toBeVisible();
 });
 
 test("minuteur Perso 1/1 : le temps restant diminue, puis la pause commence", async ({
@@ -444,6 +448,7 @@ test("bilan : les valeurs de l'axe des histogrammes ne sont pas coupées", async
 
 test("sport : ajouter puis supprimer une séance", async ({ page }) => {
   await page.goto("/");
+  await montrerOnglets(page);
   await page.getByRole("link", { name: /^Santé :/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Santé" }),
@@ -511,7 +516,7 @@ test("projet perso : liens rapides NLH, avancée du jour et note", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^Projet perso :/ }).click();
+  await allerParLeMenu(page, "projet perso", "Projet perso");
   await expect(
     page.getByRole("heading", { level: 1, name: "Projet perso" }),
   ).toBeVisible();
@@ -566,9 +571,7 @@ test("pilote : badge de date limite proche et statut en un clic", async ({
     },
   });
   expect(lien.ok()).toBeTruthy();
-  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
-  await page.getByRole("combobox", { name: "Aller à la page" }).fill("pilote");
-  await page.keyboard.press("Enter");
+  await allerParLeMenu(page, "pilote", "Pilote");
   await expect(
     page.getByRole("heading", { level: 1, name: "Pilote" }),
   ).toBeVisible();
@@ -600,6 +603,7 @@ test("école : un cours, un devoir pour aujourd'hui, coché", async ({
   page,
 }) => {
   await page.goto("/");
+  await montrerOnglets(page);
   await page.getByRole("link", { name: /^École :/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "École" }),
@@ -638,9 +642,7 @@ test("finances : revenus et frais fixes détaillés donnent la date d'un projet"
 }) => {
   const nom = `Permis ${test.info().project.name}`;
   await page.goto("/");
-  await page.getByRole("button", { name: /ouvrir le menu/i }).click();
-  await page.getByRole("combobox", { name: "Aller à la page" }).fill("finan");
-  await page.keyboard.press("Enter");
+  await allerParLeMenu(page, "finan", "Finances et projets");
   await expect(
     page.getByRole("heading", { level: 1, name: "Finances et projets" }),
   ).toBeVisible();
@@ -767,9 +769,20 @@ test("bilan : résumé texte, graphiques accessibles, 7 et 30 jours", async ({
   ).toBeVisible();
 });
 
+test("concentration : du temps ajouté à la main depuis la page", async ({ page }) => {
+  await page.goto("/concentration");
+  await page.getByRole("button", { name: "Ajouter du temps" }).click();
+  await page.getByLabel("Minutes de concentration").fill("25");
+  const envoi = page.waitForResponse((r) => r.url().endsWith("/concentration/ajouter"));
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  expect((await envoi).ok()).toBeTruthy();
+  await expect(page.getByRole("button", { name: "Ajouter du temps" })).toBeVisible();
+});
+
 test("accueil : concentration ajoutée à la main, champs du jour et to-do NLH", async ({
   page,
 }) => {
+  test.skip(test.info().project.name === "iphone", "sur téléphone, l'accueil est la nébuleuse puis les 7 onglets");
   await page.goto("/");
   const lien = page.getByRole("link", { name: /^Concentration :/ });
   const avant = await lien.getAttribute("aria-label");
@@ -919,28 +932,96 @@ test("accueil : passer au tableau de bord depuis Personnalisation, sans nébuleu
   await page.goto("/personnalisation");
   await page.getByRole("radio", { name: "Tableau de bord" }).check();
   await page.goto("/");
-  for (const nom of ["Maintenant", "Concentration", "Ma journée", "Tâches", "Suivi", "Mes domaines"]) {
+  for (const nom of ["Agenda et tâches", "Ma journée", "Tâches", "Concentration"]) {
     await expect(page.getByRole("region", { name: nom, exact: true })).toBeVisible();
   }
-  // Les six domaines de l'accueil Jarvis
-  const domaines = page.getByRole("navigation", { name: "Domaines", exact: true });
-  await expect(domaines.getByRole("link")).toHaveCount(6);
+  // Les 7 onglets principaux, chacun avec son lien
+  const haut = page.locator(".deux-vues-haut");
+  for (const nom of ["Agenda", "École", "Pilote", "Santé", "Finances", "Bilan"]) {
+    await expect(haut.getByRole("link", { name: new RegExp(`^${nom} :`) })).toBeVisible();
+  }
+  await expect(haut.getByRole("link", { name: "Concentration" })).toBeVisible();
   await expect(page.locator("canvas:not(.orbe canvas)")).toHaveCount(0); // plus de nébuleuse, seulement l'orbe du cadran
+  // Le minuteur se lance et s'arrête depuis la carte
+  const minuteur = page.getByRole("region", { name: "Concentration", exact: true });
+  await minuteur.getByLabel("Domaine").selectOption({ label: "École" });
+  await minuteur.getByRole("button", { name: "Commencer" }).click();
+  await minuteur.getByRole("button", { name: "Arrêter" }).click();
+  await expect(minuteur.getByRole("button", { name: "Commencer" })).toBeVisible();
   await page.getByRole("button", { name: "Parler à Jarvis" }).click();
   await expect(page.locator("#question-jarvis")).toBeFocused();
   await page.getByRole("button", { name: "Fermer la discussion" }).click();
   await expect(page.locator("#question-jarvis")).toHaveCount(0);
   if (info.project.name === "ordinateur") {
-    // Vue du bas : toujours les 8 grandes cartes
+    // Vue du bas : les 8 pages sans carte en haut
     await page.keyboard.press("PageDown");
     await expect(page.locator(".deux-vues")).toHaveAttribute("data-vue", "2");
-    await expect(page.getByRole("navigation", { name: "Autres pages" }).getByRole("link")).toHaveCount(8);
+    const cartes = page.getByRole("navigation", { name: "Autres pages" });
+    await expect(cartes.getByRole("link")).toHaveCount(8);
+    await expect(cartes.getByRole("link", { name: /Finances/ })).toHaveCount(0);
   }
   await page.goto("/personnalisation");
   await page.getByRole("radio", { name: "Jarvis (nébuleuse)" }).check();
   await page.goto("/");
   await expect(page.locator("canvas")).not.toHaveCount(0);
   await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+});
+
+test("accueil nébuleuse et cartes : les 7 onglets autour de Jarvis, et le bouton Menu y ramène", async ({ page }, info) => {
+  test.skip(info.project.name !== "ordinateur", "sur téléphone, c'est le même accueil que Jarvis");
+  await page.goto("/personnalisation");
+  await page.getByRole("radio", { name: "Nébuleuse et cartes" }).check();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
+  const [gauche, droite] = ["Onglets de gauche", "Onglets de droite"].map((name) => page.getByRole("navigation", { name }));
+  await expect(gauche.getByRole("link", { name: /^Agenda : (\d\d:\d\d|Libre)/ })).toBeVisible(); // lu après l'affichage
+  await expect(gauche.getByRole("link")).toHaveCount(3);
+  await expect(droite.getByRole("link")).toHaveCount(4);
+  await droite.getByRole("link", { name: /^Finances :/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Finances et projets" })).toBeVisible();
+  // Finances a sa carte en haut sur cet accueil : le retour se fait sur la vue 1
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
+  await expect(page.locator(".deux-vues")).toHaveAttribute("data-vue", "1");
+  await page.goto("/objectifs");
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
+  await expect(page.locator(".deux-vues")).toHaveAttribute("data-vue", "2");
+});
+
+test("accueil sur téléphone : la nébuleuse seule, puis les onglets d'un glissé, et retour par Jarvis", async ({ page }, info) => {
+  test.skip(info.project.name !== "iphone", "téléphone seulement");
+  await page.goto("/");
+  const vues = page.locator(".deux-vues");
+  const cartes = page.getByRole("navigation", { name: "Onglets principaux" });
+  await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeInViewport();
+  await expect(cartes).not.toBeInViewport();
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  const glisser = (de: number, a: number) =>
+    page.evaluate(
+      ([de, a]) => {
+        const cible = document.elementFromPoint(200, 300)!;
+        // Événements simples portant les points touchés : WebKit interdit `new Touch()`.
+        const envoyer = (type: string, touches: object[], y: number) =>
+          cible.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches, changedTouches: [{ clientX: 200, clientY: y }] }));
+        envoyer("touchstart", [{ clientX: 200, clientY: de }], de);
+        envoyer("touchend", [], a);
+      },
+      [de, a],
+    );
+  await glisser(600, 300);
+  await expect(vues).toHaveAttribute("data-vue", "2");
+  await expect(cartes.getByRole("link")).toHaveCount(7);
+  await expect(cartes.getByRole("link", { name: /^Bilan :/ })).toBeInViewport();
+  await page.waitForTimeout(1000); // la pause qui absorbe l'inertie
+  await glisser(300, 600);
+  await expect(vues).toHaveAttribute("data-vue", "1");
+  // Le bouton fait la même chose ; une page ouverte d'une carte y ramène ; l'onglet Jarvis revient en haut
+  await montrerOnglets(page);
+  await cartes.getByRole("link", { name: /^Agenda :/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
+  await page.getByRole("link", { name: /^Retour au menu/ }).click();
+  await expect(vues).toHaveAttribute("data-vue", "2");
+  await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Jarvis" }).click();
+  await expect(vues).toHaveAttribute("data-vue", "1");
 });
 
 test("accueil Jarvis : deux vues distinctes, Jarvis puis le tableau de bord, au défilement", async ({ page }, info) => {
@@ -972,7 +1053,7 @@ test("accueil Jarvis : deux vues distinctes, Jarvis puis le tableau de bord, au 
   await expect(page.getByRole("heading", { level: 1, name: "Personnalisation" })).toBeVisible();
 });
 
-test("accueil Jarvis : pas de tableau de bord en bas sur téléphone et iPad en portrait", async ({ page }, info) => {
+test("accueil Jarvis : pas de grandes cartes du PC sur téléphone et iPad en portrait", async ({ page }, info) => {
   test.skip(!["iphone", "ipad-portrait"].includes(info.project.name), "téléphone et iPad en portrait seulement");
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();

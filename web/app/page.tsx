@@ -1,20 +1,24 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { type ReactNode, Suspense } from "react";
+import { cache, type ReactNode, Suspense } from "react";
 
+import { carte, CartesDroite, CartesGauche, CartesTelephone, type Lectures } from "@/components/AccueilCartes";
+import { AgendaDuJour } from "@/components/AgendaDuJour";
 import ApiAbsente from "@/components/ApiAbsente";
 import CoeurJarvis from "@/components/CoeurJarvis";
 import DeuxVues from "@/components/DeuxVues";
 import AjoutConcentration from "@/components/AjoutConcentration";
 import Carrousel from "@/components/Carrousel";
+import TableauDeBord from "@/components/TableauAuBesoin";
 import TitreJour from "@/components/TitreJour";
 import { LienAnime } from "@/components/Liens";
 import Meteo from "@/components/Meteo";
 import MiniCourbe from "@/components/MiniCourbe";
 import CartesPages from "@/components/CartesPages";
-import TableauDeBord from "@/components/TableauDeBord";
+import type { Apercus } from "@/components/ApercuPage";
+import LiensAccueil from "@/components/LiensAccueil";
 import type { Donnees } from "@/components/Journee";
-import { COOKIE_ACCUEIL } from "@/lib/accueil";
+import { COOKIE_ACCUEIL, lireAccueil, type Accueil } from "@/lib/accueil";
 import { ApiIndisponible, apiJarvis, pagesMasquees } from "@/lib/api";
 import { dateChoisie, formatDate } from "@/lib/dates";
 import { instantDe } from "@/lib/ecran";
@@ -37,6 +41,7 @@ import type {
 } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
 
 const duree = (min: number | null | undefined) =>
   min === null || min === undefined
@@ -145,27 +150,34 @@ function DiapoObjectif({ o }: { o: Objectif }) {
 }
 
 const ou = <T,>(chemin: string) => apiJarvis<T>(chemin).catch(() => null);
+// Une seule lecture par affichage, partagée entre les cartes du haut et celles du bas.
+const lireBilan = cache(() => ou<Bilan>("bilan?periode=semaine"));
+const lirePilote = cache(() => ou<TableauPilote>("pilote"));
+
+type DejaLus = Pick<Apercus, "jour" | "objectifs" | "accueil">;
 const SANS_APERCUS = { finances: null, bilan: null, memoire: null, semaine: null, pilote: null, systeme: null, cours: null };
 
 /** Les 8 grandes cartes avec leurs aperçus, lus à part (Système prend ~0,5 s) : l'accueil
  * s'affiche sans les attendre, les cartes montrent leur résumé puis leur aperçu. */
-async function CartesBas() {
+async function CartesBas({ accueil, lus }: { accueil: Accueil; lus: DejaLus }) {
   const [finances, bilan, memoire, semaine, pilote, systeme, cours] = await Promise.all([
-    ou<TableauBudget>("finances"),
-    ou<Bilan>("bilan?periode=semaine"),
+    accueil === "jarvis" ? ou<TableauBudget>("finances") : null,
+    accueil === "jarvis" ? lireBilan() : null,
     ou<EtatMemoire>("memoire"),
     ou<EtatSemaine>("semaine"),
-    ou<TableauPilote>("pilote"),
+    accueil === "jarvis" ? lirePilote() : null,
     ou<EtatSysteme>("systeme"),
     ou<{ etat: EtatSavoirs }>("savoirs").then((t) => t?.etat ?? null),
   ]);
-  return <CartesPages apercus={{ finances, bilan, memoire, semaine, pilote, systeme, cours }} />;
+  return <CartesPages accueil={accueil} apercus={{ ...lus, finances, bilan, memoire, semaine, pilote, systeme, cours }} />;
 }
 
 type Props = { searchParams: Promise<{ date?: string }> };
 
 /**
- * Page d'accueil (un seul écran) : trois cartes-onglets de chaque côté, Jarvis au centre.
+ * Page d'accueil : trois visuels au choix sur PC et iPad en paysage (lib/accueil.ts), Jarvis et ses six
+ * domaines, Jarvis entouré des 7 onglets, ou le tableau de bord ; sur téléphone, la nébuleuse puis les
+ * cartes des onglets.
  * Rendu serveur à chaque requête (`force-dynamic`) : les chiffres clés reflètent toujours la
  * base. Les proportions (nombre d'or, part du chat) sont dans `globals.css`, pas ici.
  */
@@ -175,7 +187,9 @@ export default async function PageAujourdhui({ searchParams }: Props) {
   let jour: Aujourdhui;
   let objectifs: ListeObjectifs["objectifs"];
   let cartes: CartesAccueil;
-  let tableau: ReactNode = null;
+  let bas: ReactNode = null;
+  let visuel: Accueil = "jarvis";
+  let lectures: Lectures;
   try {
     let liste: ListeObjectifs;
     [jour, liste, cartes] = await Promise.all([
@@ -186,17 +200,19 @@ export default async function PageAujourdhui({ searchParams }: Props) {
       apiJarvis<CartesAccueil>("accueil"),
     ]);
     objectifs = liste.objectifs.filter((o) => o.statut === "actif");
-    // Aujourd'hui seulement : deux vues (DeuxVues, au défilement sur PC et iPad en paysage). En
-    // haut, Jarvis et sa nébuleuse, ou le tableau de bord (visuel choisi dans Personnalisation) ;
-    // en bas, les 8 grandes cartes avec leurs aperçus. Pour un autre jour, l'accueil Jarvis seul.
+    lectures = { accueil: cartes, bilan: lireBilan, pilote: lirePilote, masquees: await pagesMasquees() };
+    // Aujourd'hui seulement : deux vues (DeuxVues). En haut, le visuel choisi dans Personnalisation ;
+    // en bas, les 8 grandes cartes avec leurs aperçus (sur téléphone, les cartes des onglets). Pour
+    // un autre jour, l'accueil Jarvis seul.
     if (!choisie) {
-      const seul = (await cookies()).get(COOKIE_ACCUEIL)?.value === "tableau";
-      const cartesBas = (
-        <Suspense fallback={<CartesPages apercus={SANS_APERCUS} />}>
-          <CartesBas />
+      visuel = lireAccueil((await cookies()).get(COOKIE_ACCUEIL)?.value);
+      const lus = { jour, objectifs, accueil: cartes };
+      bas = (
+        <Suspense fallback={<CartesPages accueil={visuel} apercus={{ ...SANS_APERCUS, ...lus }} />}>
+          <CartesBas accueil={visuel} lus={lus} />
         </Suspense>
       );
-      if (seul) {
+      if (visuel === "tableau") {
         // Tableau de bord : ce qui est rapide est lu ici ; l'agenda (~0,7 s) arrive juste après,
         // lu par le navigateur (useJournee), pour ne pas retarder l'affichage.
         const [taches, plan, minuteur, semaine] = await Promise.all([
@@ -205,16 +221,29 @@ export default async function PageAujourdhui({ searchParams }: Props) {
           ou<ReponseMinuteur>("minuteur"),
           ou<EtatSemaine>("semaine"),
         ]);
-        const lus = { taches, plan, minuteur, semaine, objectifs: liste, accueil: cartes };
-        const donnees = Object.fromEntries(Object.entries(lus).filter(([, v]) => v !== null)) as Donnees;
+        const recus = { taches, plan, minuteur, semaine, objectifs: liste, accueil: cartes };
+        const donnees = Object.fromEntries(Object.entries(recus).filter(([, v]) => v !== null)) as Donnees;
         return (
           <DeuxVues
-            haut={<TableauDeBord donnees={donnees} instant={{ ...instantDe(new Date()), jour: jour.date }} aujourdhui={jour} masquees={await pagesMasquees()} />}
-            bas={cartesBas}
+            haut={
+              <TableauDeBord
+                donnees={donnees}
+                instant={{ ...instantDe(new Date()), jour: jour.date }}
+                aujourdhui={jour}
+                masquees={lectures.masquees}
+                cartes={{
+                  ecole: carte("ecole", lectures, { taille: 2, part: 233 }),
+                  pilote: carte("pilote", lectures, { taille: 2, part: 144 }),
+                  finances: carte("finances", lectures, { taille: 3, part: 144 }),
+                  sport: carte("sport", lectures, { taille: 4, part: 144 }),
+                  bilan: carte("bilan", lectures, { taille: 4, part: 89, nu: true }),
+                }}
+              />
+            }
+            bas={bas}
           />
         );
       }
-      tableau = cartesBas;
     }
   } catch (e) {
     if (e instanceof ApiIndisponible) return <ApiAbsente detail={e.message} />;
@@ -232,44 +261,47 @@ export default async function PageAujourdhui({ searchParams }: Props) {
         : `${conc.ecart_min > 0 ? "▲" : "▼"} ${duree(Math.round(Math.abs(conc.ecart_min)))} ${conc.ecart_min > 0 ? "de plus" : "de moins"} que ta moyenne sur 7 jours`;
   const todo = cartes.nlh_todo;
   const aRendre = cartes.devoirs.filter((d) => d.important);
+  const entete = (
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <TitreJour
+          titre={choisie ? "Ma journée" : "Aujourd'hui"}
+          date={jour.date}
+        />
+        {/* La date n'apparaît que pour un autre jour que celui d'aujourd'hui */}
+        {choisie && (
+          <p className="texte-doux truncate text-sm font-semibold first-letter:uppercase">
+            {formatDate(jour.date)}
+          </p>
+        )}
+      </div>
+      {!choisie && <Meteo />}
+      {/* Changer de jour : clic sur le titre (TitreJour) ; ici, seulement le retour au jour même. */}
+      {choisie && (
+        <Link
+          className="bouton pilule compact !px-3 text-sm font-semibold"
+          href="/"
+        >
+          Revenir à aujourd&apos;hui
+        </Link>
+      )}
+    </header>
+  );
   const jarvis = (
     <>
       {/* Trois mises en page (globals.css) : téléphone (une colonne), tablette (cercle et discussion
           côte à côte, cartes en 3 × 2), HUD (un seul écran, cartes de part et d'autre de Jarvis). */}
-      <div className="hud grid grid-cols-[minmax(0,1fr)] gap-4 hud:h-[calc(100dvh-2rem-var(--zone-haut)-var(--zone-bas))]">
+      <div className={`hud grid grid-cols-[minmax(0,1fr)] gap-4 ${bas ? "vue-telephone" : ""} hud:h-[calc(100dvh-2rem-var(--zone-haut)-var(--zone-bas))]`}>
         {/* Centre : Jarvis seul */}
         <div className="hud-centre grid grid-cols-1 min-w-0 gap-4 hud:col-start-2 hud:row-start-1">
-          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex min-w-0 items-center gap-3">
-              <TitreJour
-                titre={choisie ? "Ma journée" : "Aujourd'hui"}
-                date={jour.date}
-              />
-              {/* La date n'apparaît que pour un autre jour que celui d'aujourd'hui */}
-              {choisie && (
-                <p className="texte-doux truncate text-sm font-semibold first-letter:uppercase">
-                  {formatDate(jour.date)}
-                </p>
-              )}
-            </div>
-            {!choisie && <Meteo />}
-            {/* Changer de jour : clic sur le titre (TitreJour) ; ici, seulement le retour au jour même. */}
-            {choisie && (
-              <Link
-                className="bouton pilule compact !px-3 text-sm font-semibold"
-                href="/"
-              >
-                Revenir à aujourd&apos;hui
-              </Link>
-            )}
-          </header>
+          {entete}
           <CoeurJarvis suggestions={jour.messages} />
         </div>
 
         {/* Colonne gauche : 3 onglets égaux */}
         <nav
           aria-label="Domaines de gauche"
-          className="hud-cote grid grid-cols-1 gap-4 sm:grid-cols-3 hud:col-start-1 hud:row-start-1"
+          className={`hud-cote grid ${bas ? "max-md:hidden" : ""} grid-cols-1 gap-4 sm:grid-cols-3 hud:col-start-1 hud:row-start-1`}
         >
           <Onglet
             slug="concentration"
@@ -368,7 +400,7 @@ export default async function PageAujourdhui({ searchParams }: Props) {
         {/* Colonne droite : 3 onglets égaux, alignés sur ceux de gauche */}
         <nav
           aria-label="Domaines de droite"
-          className="hud-cote grid grid-cols-1 gap-4 sm:grid-cols-3 hud:col-start-3 hud:row-start-1"
+          className={`hud-cote grid ${bas ? "max-md:hidden" : ""} grid-cols-1 gap-4 sm:grid-cols-3 hud:col-start-3 hud:row-start-1`}
         >
           <Onglet
             slug="objectifs"
@@ -477,6 +509,33 @@ export default async function PageAujourdhui({ searchParams }: Props) {
       </div>
     </>
   );
-  // Aujourd'hui : Jarvis puis, sur PC et iPad en paysage, les 8 grandes cartes (deux vues distinctes)
-  return tableau ? <DeuxVues haut={jarvis} bas={tableau} /> : <div className="flex flex-col">{jarvis}</div>;
+  if (!bas) return <div className="flex flex-col">{jarvis}</div>;
+  const instant = { ...instantDe(new Date()), jour: jour.date };
+  return (
+    <AgendaDuJour instant={instant} seulementTelephone={visuel === "jarvis"}>
+      <DeuxVues
+        haut={
+          visuel === "jarvis" ? (
+            jarvis
+          ) : (
+            <div className="nebuleuse-cartes vue-telephone">
+              {entete}
+              <div className="modules">
+                <CoeurJarvis suggestions={jour.messages} />
+                <nav aria-label="Onglets de gauche" className="module gauche">
+                  <CartesGauche l={lectures} />
+                </nav>
+                <nav aria-label="Onglets de droite" className="module droite">
+                  <CartesDroite l={lectures} />
+                </nav>
+              </div>
+              <LiensAccueil progression={jour.progression} />
+            </div>
+          )
+        }
+        bas={bas}
+        telephone={<CartesTelephone l={lectures} />}
+      />
+    </AgendaDuJour>
+  );
 }

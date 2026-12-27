@@ -6,7 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Cha
 
 ## 1.1.0 — 27 décembre 2026
 
-Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fais vraiment, tes habitudes deviennent des règles si tu les acceptes, et tout ce qu'il sait de toi se corrige. S'ajoutent tes propres suivis, des routines, une **pause du chrono commune** au PC, à l'iPhone et à l'iPad, la **météo**, les données de l'**app Santé** et un Jarvis en **blanc et bleu lavande**.
+Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fais vraiment, tes habitudes deviennent des règles si tu les acceptes, et tout ce qu'il sait de toi se corrige. S'ajoutent tes propres suivis, des routines, une **pause du chrono commune** au PC, à l'iPhone et à l'iPad, de **nouveaux accueils**, la **météo**, les données de l'**app Santé** et un Jarvis en **blanc et bleu lavande**.
 
 ### Changé (révisions)
 - **Le plan de révisions suit ce que tu fais vraiment** : une séance ratée ne s'empile plus. Chaque matin, les créneaux restants vont d'abord aux UV en danger (peu avancées, beaucoup d'heures prévues), sans ajouter d'heures ni toucher aux jours de repos. La page École montre la suite et ce qui ne rentre plus.
@@ -34,6 +34,15 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - **Liste Scriptable refaite** aux couleurs de Jarvis, en clair et en sombre : le titre dit la chose à faire, plus rien ne se chevauche, un rond marque comme lu et « Tout marquer lu » vide la liste.
 - **GitHub ne noie plus le reste** : un groupe par dépôt dans la liste, un compteur dans le widget, une seule notification iOS par passage. Les messages de Jarvis passent en premier.
 - Jarvis injoignable : un message clair et « Réessayer », au lieu d'une erreur Scriptable. À recoller dans Scriptable (`docs/mails.md`).
+
+### Ajouté (accueil)
+- **iPhone : la nébuleuse d'abord, tes onglets ensuite**. L'accueil s'ouvre sur Jarvis seul ; un glissé vers le bas fait monter les 7 onglets principaux en cartes, avec leurs chiffres du jour.
+- **iPhone : trois onglets en bas** (Jarvis, Concentration, Menu). Le menu montre toutes les pages en cartes, les plus utiles en grand, la note et le journal en premier.
+- **Trois accueils au choix sur PC et iPad**, dans Personnalisation : la nébuleuse d'origine (toujours par défaut), la **nébuleuse entourée des 7 onglets**, et un nouveau **tableau de bord** avec les 7 onglets, les tâches à cocher et le minuteur. La taille de chaque carte suit son importance, au nombre d'or.
+- « Ajouter du temps » est aussi dans la page Concentration.
+
+### Changé (accueil)
+- L'ancien tableau de bord est remplacé. Un accueil non choisi n'est plus téléchargé : la page d'accueil est plus légère.
 
 ### Ajouté (météo)
 - **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.

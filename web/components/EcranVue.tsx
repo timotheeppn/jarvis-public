@@ -4,7 +4,8 @@ import { Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import ChronoVue from "@/components/ChronoVue";
-import { AFaire, Maintenant, Ruban, Statut, Suivi, useJournee } from "@/components/Journee";
+import { AFaire, Maintenant, Statut, Suivi, useJournee } from "@/components/Journee";
+import Ruban from "@/components/Ruban";
 import { basculerNuitEcran } from "@/lib/theme";
 
 /**
@@ -43,7 +44,7 @@ export default function EcranVue() {
             <Maintenant moments={moments} minute={minute} />
 
             {d.minuteur && d.objectifs ? (
-              <ChronoVue bande initial={d.minuteur} domaines={d.objectifs.domaines} objectifs={d.objectifs.objectifs.filter((o) => o.statut === "actif")} />
+              <ChronoVue disposition="bande" initial={d.minuteur} domaines={d.objectifs.domaines} objectifs={d.objectifs.objectifs.filter((o) => o.statut === "actif")} />
             ) : (
               <p className="texte-doux w-[36rem] self-center">Le minuteur ne répond pas encore.</p>
             )}

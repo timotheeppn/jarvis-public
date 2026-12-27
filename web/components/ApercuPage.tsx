@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import MiniCourbe from "@/components/MiniCourbe";
 import { isoJour } from "@/lib/ecran";
-import type { Bilan, EtatMemoire, EtatSavoirs, EtatSemaine, EtatSysteme, TableauBudget, TableauPilote } from "@/lib/types";
+import type { Bilan, Aujourdhui, CartesAccueil, EtatMemoire, EtatSavoirs, EtatSemaine, EtatSysteme, Objectif, TableauBudget, TableauPilote } from "@/lib/types";
 
 /** Données des aperçus de la vue 2 ; chacune peut manquer (API en erreur) : la carte garde alors son résumé. */
 export type Apercus = {
@@ -13,6 +13,9 @@ export type Apercus = {
   pilote: TableauPilote | null;
   systeme: EtatSysteme | null;
   cours: EtatSavoirs | null;
+  jour: Aujourdhui | null;
+  objectifs: Objectif[] | null; // actifs
+  accueil: CartesAccueil | null;
 };
 
 const euros = (centimes: number) =>
@@ -57,6 +60,38 @@ const dateSauvegarde = (nom: string) => {
  */
 export default function ApercuPage({ slug, a, maintenant }: { slug: string; a: Apercus; maintenant: Date }): ReactNode {
   switch (slug) {
+    case "journal": {
+      const p = a.jour?.progression;
+      if (!p) return null;
+      return (
+        <>
+          <Chiffre valeur={`${p.fait}/${p.total} champs`} detail={p.total > p.fait ? `${p.total - p.fait} à remplir` : "journée complète"} />
+          <Barre part={p.total ? p.fait / p.total : 0} libelle={`${p.fait} champs sur ${p.total} remplis`} />
+        </>
+      );
+    }
+    case "objectifs": {
+      const o = a.objectifs;
+      if (!o) return null;
+      const retard = o.filter((x) => x.etat !== "ok").length;
+      return (
+        <>
+          <Chiffre valeur={o.length ? `${o.length} actif${o.length > 1 ? "s" : ""}` : "Aucun"} detail={retard ? `${retard} en retard` : o.length ? "tous en bonne voie" : undefined} />
+          {o[0] && <span className="texte-doux truncate text-xs">{`${o[0].titre} : ${Math.round(o[0].avancement * 100)} %`}</span>}
+        </>
+      );
+    }
+    case "projet-perso": {
+      const t = a.accueil?.nlh_todo;
+      if (!t) return null;
+      return (
+        <>
+          <Chiffre valeur={`NLH ${t.faites}/${t.total}`} detail="tâches faites" />
+          <Barre part={t.total ? t.faites / t.total : 0} libelle={`${t.faites} tâches faites sur ${t.total}`} />
+          {t.prochaines[0] && <span className="texte-doux truncate text-xs">{t.prochaines[0].libelle}</span>}
+        </>
+      );
+    }
     case "cours": {
       const c = a.cours;
       if (!c || c.racines.length === 0) return null;

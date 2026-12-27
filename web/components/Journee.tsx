@@ -4,13 +4,13 @@ import { Check } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { appel, envoyer, ErreurApi } from "@/lib/client";
-import { aVenir, bornes, decouper, duree, heure, instantDe, isoJour, type Instant, type Moment, momentsDuJour, trierTaches } from "@/lib/ecran";
+import { aVenir, decouper, duree, heure, instantDe, isoJour, type Instant, momentsDuJour, trierTaches } from "@/lib/ecran";
 import type { AgendaEvenements, CartesAccueil, EtatSemaine, ListeObjectifs, PlanJour, ReponseMinuteur, Tache } from "@/lib/types";
 
 /**
  * La journée en direct, partagée par la bande du ScreenPad (EcranVue) et l'accueil « Tableau de
  * bord » (TableauDeBord) : `useJournee` lit, rafraîchit et agit (cocher, reporter, planifier, avec
- * « Annuler ») ; Maintenant, AFaire, Suivi, Ruban et Statut l'affichent. Chaque vue ne fait que la
+ * « Annuler ») ; Maintenant, AFaire, Suivi et Statut (avec Ruban) l'affichent. Chaque vue ne fait que la
  * mise en page.
  */
 
@@ -62,52 +62,6 @@ const Rond = () => (
 );
 
 const Matiere = ({ uv }: { uv: string | null }) => uv && <span className="flex-none font-mono text-sm font-semibold text-[var(--accent)]">{uv}</span>;
-
-/** La journée à l'échelle : sessions pleines, rendez-vous cernés, passé estompé, repère de l'instant. */
-export function Ruban({ moments, minute }: { moments: Moment[]; minute: number }) {
-  const [debut, fin] = bornes(moments, minute);
-  const pct = (m: number) => `${(m / (fin - debut)) * 100}%`;
-  const heures = Array.from({ length: (fin - debut) / 60 + 1 }, (_, i) => debut / 60 + i);
-  const deuxRangs = moments.some((m) => m.rang === 1);
-  return (
-    <section aria-label="Ma journée" className="ecran-ruban">
-      <ol className="relative h-12">
-        {moments.map((m) => {
-          const { uv, texte } = decouper(m.titre);
-          return (
-            <li
-              key={`${m.debut}-${m.titre}`}
-              className="moment"
-              data-etat={m.fin <= minute ? "passe" : m.debut <= minute ? "encours" : "avenir"}
-              data-rdv={m.rdv || undefined}
-              style={{ left: pct(m.debut - debut), width: `calc(${pct(m.fin - m.debut)} - 2px)`, top: m.rang ? "50%" : 0, height: deuxRangs ? "calc(50% - 1px)" : "100%" }}
-            >
-              <span className="sr-only">
-                De {heure(m.debut)} à {heure(m.fin)} : {m.titre}
-              </span>
-              <span aria-hidden className="block truncate text-sm font-semibold">
-                {uv ?? texte}
-              </span>
-              {uv && !deuxRangs && (
-                <span aria-hidden className="block truncate text-[13px]">
-                  {texte}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <div aria-hidden className="relative h-5 text-xs tabular-nums">
-        {heures.map((h, i) => (
-          <span key={h} className={`texte-doux absolute top-1 whitespace-nowrap ${i % 3 ? "max-md:hidden" : ""}`} style={{ left: pct(h * 60 - debut), transform: `translateX(${i === 0 ? "0" : i === heures.length - 1 ? "-100%" : "-50%"})` }}>
-            {h} h
-          </span>
-        ))}
-      </div>
-      <span aria-hidden className="aiguille" style={{ left: pct(minute - debut) }} />
-    </section>
-  );
-}
 
 /**
  * `depart` : données et instant lus par le serveur (accueil), affichés tout de suite. Sans lui
@@ -310,9 +264,8 @@ export function AFaire({ journee: { d, jour, cochees, occupe, cocher, reporter }
   );
 }
 
-/** Échéances à venir, ou la semaine : mode, priorités à cocher et objectifs mesurés. `titre` : la vue
- * affichée donne son nom à la section, et un bouton passe à l'autre (accueil). */
-export function Suivi({ journee: { d, agir }, titre = false }: { journee: Journee; titre?: boolean }) {
+/** Échéances à venir, ou la semaine : mode, priorités à cocher et objectifs mesurés. */
+export function Suivi({ journee: { d, agir } }: { journee: Journee }) {
   const [vueSuivi, setVueSuivi] = useState("echeances");
   const mesures = (d?.objectifs?.objectifs ?? []).filter((o) => o.statut === "actif" && o.mesure);
   const echeances = aVenir(d?.accueil?.devoirs ?? []);
@@ -320,23 +273,15 @@ export function Suivi({ journee: { d, agir }, titre = false }: { journee: Journe
   const priorites = (sem?.priorites ?? []).map((p, i) => ({ ...p, i })).filter((p) => p.texte);
   return (
     <section aria-label="Suivi" className="flex min-h-0 min-w-0 flex-col">
-      {titre ? (
-        <TitreSection titre={vueSuivi === "echeances" ? "Échéances" : "Ma semaine"}>
-          <button type="button" className="lien-section" onClick={() => setVueSuivi(vueSuivi === "echeances" ? "semaine" : "echeances")}>
-            {vueSuivi === "echeances" ? "Voir la semaine" : "Voir les échéances"}
-          </button>
-        </TitreSection>
-      ) : (
-        <Choix
-          nom="Suivi affiché"
-          valeur={vueSuivi}
-          changer={setVueSuivi}
-          options={[
-            ["echeances", "Échéances"],
-            ["semaine", "Semaine"],
-          ]}
-        />
-      )}
+      <Choix
+        nom="Suivi affiché"
+        valeur={vueSuivi}
+        changer={setVueSuivi}
+        options={[
+          ["echeances", "Échéances"],
+          ["semaine", "Semaine"],
+        ]}
+      />
       {vueSuivi === "echeances" ? (
         echeances.length === 0 ? (
           <p className="texte-doux my-auto text-base">Aucune échéance à venir.</p>

@@ -7,12 +7,12 @@ import { CLE_VUE } from "@/components/DeuxVues";
 import { TELEPHONE, vueDe } from "@/lib/accueil";
 import { PAGES } from "@/lib/pages";
 
-// Animations directionnelles entre les vues, avec l'API native View Transitions (aucune dépendance).
-// Sans support (Firefox) ou avec « moins d'animations » : navigation normale, sans effet.
-export type Direction = "gauche" | "droite" | "bas" | "haut";
-
+// Une page s'ouvre depuis la carte touchée et se referme dans cette carte, avec l'API native View
+// Transitions (aucune dépendance). La place de la carte est mesurée à l'écran : l'animation suit
+// donc l'appareil et l'accueil choisi. Carte absente de l'écran : simple fondu. Sans support
+// (Firefox) ou avec « moins d'animations » : navigation normale, sans effet.
 type Outils = {
-  naviguer: (href: string, direction?: Direction) => void;
+  naviguer: (href: string, lien?: Element) => void; // `lien` : ce qui a été touché
   revenir: () => void;
   accueil: () => void;
 };
@@ -20,57 +20,84 @@ type Outils = {
 const Contexte = createContext<Outils>({ naviguer: () => {}, revenir: () => {}, accueil: () => {} });
 export const useTransitions = () => useContext(Contexte);
 
-const inverse = (d?: Direction | null): Direction | undefined =>
-  d ? ({ gauche: "droite", droite: "gauche", bas: "haut", haut: "bas" } as const)[d] : undefined;
-
 /** Dernière page de départ (« / » ou « /menu »), notée par la barre d'onglets : le bouton « Menu » du téléphone y ramène. */
 export const CLE_ORIGINE = "jarvis:origine";
 
 /** Page ouverte depuis l'accueil et vue où on l'a ouverte (« /journal 1 ») : le bouton « Menu » y ramène. */
 const CLE_DEPART = "jarvis:depart";
 
-// Sens de chaque navigation, gardé le temps de l'onglet pour rejouer le retour à l'envers.
-const CLE = "jarvis:directions";
-const lirePile = (): (Direction | null)[] => {
+// Nombre de pages ouvertes dans Jarvis (le temps de l'onglet) : à zéro, « retour » mène à l'accueil.
+const CLE_PROFONDEUR = "jarvis:profondeur";
+const lireProfondeur = () => {
   try {
-    return JSON.parse(sessionStorage.getItem(CLE) ?? "[]");
+    return Number(sessionStorage.getItem(CLE_PROFONDEUR)) || 0;
   } catch {
-    return [];
+    return 0;
   }
 };
-const ecrirePile = (pile: (Direction | null)[]) => {
+const ecrireProfondeur = (n: number) => {
   try {
-    sessionStorage.setItem(CLE, JSON.stringify(pile.slice(-50)));
+    sessionStorage.setItem(CLE_PROFONDEUR, String(Math.max(0, n)));
   } catch {
-    /* stockage indisponible : le retour marche quand même, sans le bon sens */
+    /* stockage indisponible : « retour » mène à l'accueil */
   }
 };
 
+const avecCartes = (chemin: string) => chemin === "/" || chemin === "/menu";
+
+/** Place de la carte à l'écran, en `clip-path` ; `null` si elle n'y est pas. */
+function placeDe(lien: Element): string | null {
+  const carte = lien.closest(".carte-onglet, .onglet-libre") ?? lien;
+  if (carte.closest("[inert]")) return null;
+  const r = carte.getBoundingClientRect();
+  const [haut, droite, bas, gauche] = [r.top, innerWidth - r.right, innerHeight - r.bottom, r.left].map((v) => Math.max(0, v));
+  if (!r.width || !r.height || haut + bas >= innerHeight || gauche + droite >= innerWidth) return null;
+  return `inset(${haut}px ${droite}px ${bas}px ${gauche}px round 21px)`;
+}
+
+/** La plus grande carte d'une page affichée à l'écran (accueil ou menu), amenée à l'écran s'il défile. */
+function placeDeLaPage(chemin: string): string | null {
+  const surface = (el: Element) => el.getBoundingClientRect().width * el.getBoundingClientRect().height;
+  const liens = [...document.querySelectorAll(`main a[href="${chemin}"], main a[href^="${chemin}?"]`)].filter((el) => surface(el) > 0 && !el.closest("[inert]"));
+  const carte = liens.sort((a, b) => surface(b) - surface(a))[0];
+  if (carte && !placeDe(carte)) carte.scrollIntoView({ block: "center", behavior: "instant" });
+  return carte ? placeDe(carte) : null;
+}
+
 /**
- * Lance `maj` dans une transition de vue orientée.
- * Le sens est posé sur <html data-direction> AVANT `startViewTransition`, car le navigateur
- * capture l'ancienne vue à ce moment-là : poser l'attribut après ferait animer dans le mauvais
- * sens. Sans support ou avec « moins d'animations », `maj` est appelée directement.
+ * Lance `maj` dans une transition de vue. `place` : la carte d'où la page s'ouvre. Sans elle, une page
+ * quittée (`quittee`) pour l'accueil ou le menu se referme dans sa carte, mesurée une fois la vue affichée.
  */
-function animer(direction: Direction | undefined, maj: () => Promise<void> | void) {
+function animer(maj: () => Promise<void> | void, place: string | null = null, quittee = window.location.pathname) {
   const racine = document.documentElement;
   const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!document.startViewTransition || reduit) {
     void maj();
     return;
   }
-  // Le sens est posé AVANT la capture de l'ancienne vue, et retiré à la fin.
-  if (direction) racine.dataset.direction = direction;
-  else delete racine.dataset.direction;
-  const t = document.startViewTransition(maj);
-  t.finished.finally(() => delete racine.dataset.direction);
+  const poser = (sens: "ouvre" | "ferme", carte: string) => {
+    racine.dataset.transition = sens;
+    racine.style.setProperty("--carte", carte);
+  };
+  delete racine.dataset.transition;
+  if (place) poser("ouvre", place);
+  const t = document.startViewTransition(async () => {
+    await maj();
+    if (place || avecCartes(quittee) || !avecCartes(window.location.pathname)) return;
+    await new Promise((r) => setTimeout(r, 30)); // l'accueil se remet sur sa vue (DeuxVues)
+    const retour = placeDeLaPage(quittee);
+    if (retour) poser("ferme", retour);
+  });
+  t.finished.finally(() => {
+    delete racine.dataset.transition;
+    racine.style.removeProperty("--carte");
+  });
 }
 
 /**
  * Fournit `naviguer`, `revenir` (page précédente) et `accueil` (Aujourd'hui) à toute l'application.
- * Invariant : chaque navigation animée empile son sens dans `sessionStorage` ; un retour
- * (Ctrl+Z, Alt+←, bouton du navigateur) dépile et rejoue le sens inverse. Si la pile est vide,
- * le retour ramène à Aujourd'hui depuis la colonne d'origine de la page courante.
+ * Le retour (Ctrl+Z, Alt+←, bouton du navigateur) suit l'historique ; sans historique dans Jarvis,
+ * il ramène à Aujourd'hui.
  */
 export default function Transitions({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -109,24 +136,24 @@ export default function Transitions({ children }: { children: ReactNode }) {
   );
 
   const naviguer = useCallback(
-    (href: string, direction?: Direction) => {
+    (href: string, lien?: Element) => {
       const cible = href.split(/[?#]/)[0] || "/";
       if (cible === window.location.pathname) {
         router.push(href);
         return;
       }
-      ecrirePile([...lirePile(), direction ?? null]);
-      animer(direction, () => attendreChemin(() => router.push(href)));
+      ecrireProfondeur(lireProfondeur() + 1);
+      animer(() => attendreChemin(() => router.push(href)), lien ? placeDe(lien) : null);
     },
     [router, attendreChemin],
   );
 
-  // Toujours à l'accueil (bouton « ← Menu »), quelle que soit la page d'où l'on vient :
+  // Toujours à l'accueil (bouton « Menu »), quelle que soit la page d'où l'on vient :
   // l'historique de Jarvis repart de zéro. On revient sur la vue d'où la page a été ouverte, sinon
   // sur celle où elle a sa carte (`vueDe`). Au téléphone, une page ouverte depuis le menu en cartes y retourne.
   const accueil = useCallback(() => {
     if (window.location.pathname === "/") return;
-    ecrirePile([]);
+    ecrireProfondeur(0);
     const page = PAGES.find((p) => `/${p.slug}` === window.location.pathname);
     let cible = "/";
     try {
@@ -136,23 +163,20 @@ export default function Transitions({ children }: { children: ReactNode }) {
     } catch {
       /* stockage indisponible : l'accueil s'ouvre sur Jarvis */
     }
-    animer(inverse(page?.cote), () => attendreChemin(() => router.push(cible)));
+    animer(() => attendreChemin(() => router.push(cible)));
   }, [router, attendreChemin]);
 
-  // Retour à la vue précédente, en glissant dans le sens inverse de l'aller.
+  // Retour à la vue précédente.
   const revenir = useCallback(() => {
-    const pile = lirePile();
-    if (pile.length === 0) {
+    const profondeur = lireProfondeur();
+    if (profondeur === 0) {
       // Pas d'historique dans Jarvis : on rentre à Aujourd'hui depuis une autre page.
-      if (window.location.pathname === "/") return;
-      const page = PAGES.find((p) => `/${p.slug}` === window.location.pathname);
-      animer(inverse(page?.cote), () => attendreChemin(() => router.push("/")));
+      if (window.location.pathname !== "/") animer(() => attendreChemin(() => router.push("/")));
       return;
     }
-    const direction = inverse(pile.pop());
-    ecrirePile(pile);
+    ecrireProfondeur(profondeur - 1);
     retourEnCours.current = true;
-    animer(direction, () => attendreChemin(() => router.back()));
+    animer(() => attendreChemin(() => router.back()));
   }, [router, attendreChemin]);
 
   useEffect(() => {
@@ -166,19 +190,16 @@ export default function Transitions({ children }: { children: ReactNode }) {
       e.preventDefault();
       revenir();
     };
-    // Bouton « retour » du navigateur : même animation inversée.
-    const historique = () => {
+    // Bouton « retour » du navigateur : même animation, sauf si l'appareil a déjà la sienne (glissé
+    // du bord sur iPhone). L'adresse a déjà changé : la page quittée est celle encore affichée.
+    const historique = (e: PopStateEvent) => {
       if (retourEnCours.current) {
         retourEnCours.current = false;
         return;
       }
-      const pile = lirePile();
-      const direction = inverse(pile.pop());
-      ecrirePile(pile);
-      // Next peut avoir déjà affiché la page quand la capture a lieu : on n'attend alors pas.
-      animer(direction, () =>
-        cheminAffiche.current === window.location.pathname ? undefined : attendreChemin(() => {}),
-      );
+      ecrireProfondeur(lireProfondeur() - 1);
+      if (e.hasUAVisualTransition || cheminAffiche.current === window.location.pathname) return;
+      animer(() => (cheminAffiche.current === window.location.pathname ? undefined : attendreChemin(() => {})), null, cheminAffiche.current);
     };
     window.addEventListener("keydown", clavier);
     window.addEventListener("popstate", historique);

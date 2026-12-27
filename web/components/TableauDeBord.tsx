@@ -47,7 +47,7 @@ export default function TableauDeBord({ donnees, instant, aujourdhui, masquees, 
         <div className="groupe colonne" style={{ flexGrow: 1.618 }}>
           <section aria-label="Agenda et tâches" data-onglet="agenda" data-taille={1} className="carte-onglet verre">
             <div className="tete-agenda">
-              <LienAnime href="/objectifs" direction="droite" className="flex min-w-0 flex-col rounded-lg">
+              <LienAnime href="/objectifs" className="flex min-w-0 flex-col rounded-lg">
                 <span className="nom">Agenda et objectifs</span>
                 <span className="sr-only"> : </span>
                 <span className="valeur truncate">{valeur}</span>

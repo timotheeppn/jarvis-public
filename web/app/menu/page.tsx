@@ -33,7 +33,7 @@ export default async function PageMenu() {
                 const Icone = p.icone;
                 const grande = (pages.indexOf(slug) === 0) !== Boolean(inverse);
                 return (
-                  <LienAnime key={slug} href={hrefPage(p)} direction="bas" className="carte-menu verre" data-h={h} data-grande={grande || undefined}>
+                  <LienAnime key={slug} href={hrefPage(p)} className="carte-menu verre" data-h={h} data-grande={grande || undefined}>
                     <Icone aria-hidden size={h === 144 ? 28 : 20} strokeWidth={1.8} className="flex-none text-[var(--accent)]" />
                     <span className="min-w-0">
                       <span className="block font-bold">{p.titre}</span>

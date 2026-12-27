@@ -9,8 +9,11 @@ import { Children, useEffect, useRef, useState, type ReactNode } from "react";
  * arrêté pour de bon dès qu'on choisit une diapositive (points ou toucher) ; jamais automatique
  * si le système demande moins d'animations. Au doigt, un balayage horizontal change de diapositive. Les diapositives cachées sont `inert`, donc ni lues ni
  * atteignables au clavier.
+ *
+ * `compact` (cartes des onglets) : un seul bouton, les points, dans le coin de la carte ; il passe à la
+ * diapositive suivante. Les diapositives prennent la place disponible au lieu d'agrandir la carte.
  */
-export default function Carrousel({ libelle, children, intervalle = 5000 }: { libelle: string; children: ReactNode; intervalle?: number }) {
+export default function Carrousel({ libelle, children, intervalle = 5000, compact = false }: { libelle: string; children: ReactNode; intervalle?: number; compact?: boolean }) {
   const slides = Children.toArray(children);
   const [i, setI] = useState(0);
   const [pause, setPause] = useState(false);
@@ -32,7 +35,7 @@ export default function Carrousel({ libelle, children, intervalle = 5000 }: { li
   };
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-2"
+      className={compact ? "carrousel-compact" : "flex min-h-0 flex-1 flex-col gap-2"}
       role="region"
       aria-roledescription="carrousel"
       aria-label={libelle}
@@ -45,7 +48,7 @@ export default function Carrousel({ libelle, children, intervalle = 5000 }: { li
           haute, rien n'est coupé. min-h-24 : elle ne s'écrase pas quand la carte est basse (HUD).
           touch-pan-y : le défilement vertical de la page reste au navigateur, l'horizontal est à nous. */}
       <div
-        className="grid min-h-24 flex-1 grid-cols-[minmax(0,1fr)] touch-pan-y"
+        className={`grid flex-1 ${compact ? "min-h-0 grid-rows-[minmax(0,1fr)]" : "min-h-24"} grid-cols-[minmax(0,1fr)] touch-pan-y`}
         onPointerDown={(e) => {
           if (e.pointerType !== "mouse") depart.current = e.clientX;
         }}
@@ -71,7 +74,14 @@ export default function Carrousel({ libelle, children, intervalle = 5000 }: { li
           </div>
         ))}
       </div>
-      {slides.length > 1 && (
+      {compact && slides.length > 1 && (
+        <button type="button" aria-label={`${libelle} : diapositive suivante`} className="carrousel-suite" onClick={() => aller(courant + 1)}>
+          {slides.map((_, n) => (
+            <span key={n} aria-hidden data-actif={n === courant || undefined} />
+          ))}
+        </button>
+      )}
+      {!compact && slides.length > 1 && (
         <div className="flex justify-center">
           {slides.map((_, n) => (
             <button

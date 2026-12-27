@@ -190,7 +190,7 @@ function Notes({ projet, notes, agir, nom }: { projet: string; notes: NoteProjet
         </div>
       </form>
       {notes.length > 0 && (
-        <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1" aria-label={`Notes ${nom}`}>
+        <ul tabIndex={0} className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1" aria-label={`Notes ${nom}`}>
           {notes.map((n) => (
             <li key={n.id} className="group flex items-start gap-2 rounded-xl bg-[var(--verre)] px-3 py-2 text-sm">
               <span className="texte-doux w-24 shrink-0 text-xs tabular-nums">{dateCourte(n.date_note)}</span>

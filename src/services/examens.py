@@ -24,7 +24,12 @@ class Examen:
     fin: int | None
 
     def concerne(self, uv: str) -> bool:
-        return bool(re.search(rf"\b{re.escape(uv.upper())}\b", self.texte))
+        return cite(uv, self.texte)
+
+
+def cite(uv: str, texte: str) -> bool:
+    """`texte` : en majuscules."""
+    return bool(re.search(rf"\b{re.escape(uv.upper())}\b", texte))
 
 
 def horaire(titre: str) -> tuple[int, int] | None:
@@ -65,3 +70,17 @@ def a_venir(conn: sqlite3.Connection, jour: dt.date) -> list[Examen]:
 def dates(conn: sqlite3.Connection, jour: dt.date, uvs: set[str]) -> dict[str, str]:
     """UV → date de son dernier examen à venir."""
     return {uv: e.date for e in a_venir(conn, jour) for uv in uvs if e.concerne(uv)}
+
+
+def passes(conn: sqlite3.Connection, jour: dt.date, uvs: set[str], depuis: str) -> set[str]:
+    """UV dont l'examen a eu lieu entre `depuis` et la veille de `jour`, sans autre examen à venir."""
+    textes = [
+        f"{r['titre']} {r['code'] or ''}".upper()
+        for r in conn.execute(
+            "SELECT t.titre, c.code FROM taches t LEFT JOIN cours_ecole c ON c.id = t.cours_id "
+            "WHERE t.genre = 'examen' AND t.statut != 'annule' "
+            "AND substr(t.date_echeance, 1, 10) >= ? AND substr(t.date_echeance, 1, 10) < ?",
+            (depuis, jour.isoformat()),
+        )
+    ]
+    return {uv for uv in uvs if any(cite(uv, t) for t in textes)} - dates(conn, jour, uvs).keys()

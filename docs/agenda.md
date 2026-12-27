@@ -44,7 +44,8 @@ Tous sont effacés le surlendemain (`src/services/rappels.py`).
 ## Révisions : un plan qui suit ce que tu fais
 
 Un plan de révisions est un fichier JSON dans `data/revisions/` (hors dépôt, il est personnel) :
-des jours, chacun avec ses séances (`id`, `uv`, `titre`, `heures`). Chaque matin à 6 h
+des jours, chacun avec ses séances (`id`, `uv`, `titre`, `heures`), et `alias` si une UV a deux codes
+(`{"RE10": "MA10"}`). Chaque matin à 6 h
 (`src/services/journee.py`), Jarvis crée les séances du jour comme tâches (« AI03 · Fiche…
 (1 h 30) », échéance le jour même), une seule fois. Elles apparaissent dans les tâches de Jarvis, le
 widget, et la liste « École » de Rappels. Activé par le lanceur (`JARVIS_QUOTIDIEN=1`).
@@ -78,7 +79,7 @@ tâches ouvertes dans les créneaux libres du jour (`src/services/planificateur.
 - **Ordre** : en retard ou pour aujourd'hui, puis dans les 3 jours, les 14 jours, plus tard, sans
   date ; à urgence égale, la priorité. Les examens ne sont pas placés :
   leur heure (lue au besoin dans le titre, « Final MA10 14h ») bloque le plan, et les révisions de
-  l'UV passent avant.
+  l'UV passent avant, dès 8 h s'il n'y a pas de place après le début du plan.
 - **Durée** : celle de la tâche (« ~2h », « (1 h 30) » des révisions, « durée estimée » de la
   note du jour), sinon 30 min ; sessions de 25 min à 2 h. Une tâche trop longue pour un trou est coupée
   (1 h dans 50 min libres : 35 min, puis 25 min plus tard).

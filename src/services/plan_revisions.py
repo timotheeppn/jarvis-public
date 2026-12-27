@@ -8,7 +8,8 @@ séance manque, les créneaux restants sont redistribués, sans en ajouter :
   (temps ÷ temps prévu). Celles qui ont le plus d'heures prévues, donc les plus en danger, passent
   d'abord ; une UV facile n'a une séance que s'il reste assez de place ;
 - une UV n'a plus de séance après son examen (`examens.py`) ou, s'il n'est pas connu, après sa
-  dernière date dans le plan d'origine. Le jour de l'examen, seulement si le plan le prévoyait.
+  dernière date dans le plan d'origine. Le jour de l'examen, seulement si le plan le prévoyait ;
+- une séance prévue le jour même de l'examen de son UV (« relire les fiches ») reste telle quelle.
   Les derniers créneaux servent donc aux UV dont l'examen est le plus tard, et les premiers sont
   partagés en tenant compte de ce que ces UV auront plus tard (`_parts`) ;
 - le contenu est celui que le plan prévoit pour cette UV à cette date (fiche, exercices, annale) ;
@@ -124,7 +125,11 @@ def projeter(
         etapes[e["uv"]].append((d, e["titre"]))
     limites = {uv: _limite(e[-1][0], (examens or {}).get(uv)) for uv, e in etapes.items()}
     fait = {uv: faits.get(uv, 0) for uv in total}
-    creneaux = [(d, e) for d, e in seances(plan) if d >= iso]
+    examens = examens or {}
+    a_garder = [(d, e) for d, e in seances(plan) if d >= iso and examens.get(e["uv"]) == d]
+    for _, e in a_garder if not a_jour else []:
+        fait[e["uv"]] += minutes(e)
+    creneaux = [(d, e) for d, e in seances(plan) if d >= iso and (d, e) not in a_garder]
     dates = [d for d, _ in creneaux]
     parts = Counter() if a_jour else _parts(creneaux, fait, total, limites)
     jours: dict[str, list[dict]] = defaultdict(list)
@@ -135,6 +140,9 @@ def projeter(
             jours[d].append(e)
             if minutes(e) > COURT:
                 fait[e["uv"]] += minutes(e)
+            continue
+        if (d, e) in a_garder:
+            jours[d].append(e)
             continue
         dates.pop(0)
         ouvertes = [uv for uv in total if fait[uv] < total[uv] and d <= limites[uv]]

@@ -663,7 +663,7 @@ export default function ChronoVue({ initial, domaines, objectifs, disposition = 
     return (
       <div className="chrono-carte">
         <div className="tete">
-          <LienAnime href="/concentration" direction="gauche" className="nom flex items-center rounded-lg">
+          <LienAnime href="/concentration" className="nom flex items-center rounded-lg">
             Concentration
           </LienAnime>
           <select className="champ compact" aria-label="Domaine" value={domaineAffiche ?? ""} disabled={reglagesBloques} onChange={(e) => setDomaine(e.target.value)}>

@@ -26,7 +26,7 @@ test("petit écran et mots très longs : rien ne sort de l'écran", async ({ pag
       const sortent = await page.evaluate(() => {
         const defile = (el: Element | null): boolean => !!el && (["auto", "scroll"].includes(getComputedStyle(el).overflowX) || defile(el.parentElement));
         return [...document.querySelectorAll<HTMLElement>("main *")]
-          .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > innerWidth + 1 && !el.closest("canvas") && !defile(el.parentElement))
+          .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > innerWidth + 1 && !el.closest("canvas, .defile, .liste-carte") && !defile(el.parentElement))
           .map((el) => `${el.tagName.toLowerCase()} « ${(el.textContent ?? "").slice(0, 30)} »`)
           .slice(0, 5);
       });

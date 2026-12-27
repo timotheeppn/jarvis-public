@@ -27,7 +27,7 @@ click==8.5.1
     #   uvicorn
 ctranslate2==4.9.3
     # via faster-whisper
-fastapi==0.168.3
+fastapi==0.168.4
     # via -r requirements.in
 faster-whisper==1.2.1
     # via -r requirements.in

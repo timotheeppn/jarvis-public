@@ -47,7 +47,7 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - **Le bouton « Menu » ramène là où tu as ouvert la page** : la nébuleuse si tu en viens, les grandes cartes sinon.
 - **Le bouton « Menu » prend toute la largeur du contenu**, à la même place sur toutes les pages, sur PC comme sur iPhone et iPad.
 - **Tes dernières notifications défilent dans cette bande** : les 3 dernières non lues des deux derniers jours, sans les alertes techniques. Un bouton arrête le défilement.
-- **Une page s'ouvre depuis la carte que tu touches** et se referme dedans, là où elle est vraiment sur ton appareil et ton accueil.
+- **Les pages s'ouvrent et se ferment sans animation.**
 - L'ancien tableau de bord est remplacé. Un accueil non choisi n'est plus téléchargé : la page d'accueil est plus légère.
 
 ### Changé et corrigé (révisions)

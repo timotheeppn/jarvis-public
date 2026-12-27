@@ -10,7 +10,7 @@ import AjoutConcentration from "@/components/AjoutConcentration";
 import Carrousel from "@/components/Carrousel";
 import TableauDeBord from "@/components/TableauAuBesoin";
 import TitreJour from "@/components/TitreJour";
-import { LienAnime } from "@/components/Liens";
+import { LienPage } from "@/components/Liens";
 import Meteo from "@/components/Meteo";
 import MiniCourbe from "@/components/MiniCourbe";
 import CartesPages from "@/components/CartesPages";
@@ -81,7 +81,7 @@ async function Onglet({
     // Sans cartes : ni fond ni bordure, du texte et de petits graphes posés sur le fond.
     // Toute la zone est cliquable (lien étiré, globals.css) ; même taille pour les six domaines.
     <section className="onglet-libre relative flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden rounded-2xl px-4 py-3">
-      <LienAnime
+      <LienPage
         href={href ?? `/${slug}`}
         className="lien-etire group flex flex-col gap-1"
       >
@@ -98,7 +98,7 @@ async function Onglet({
             {detail}
           </span>
         )}
-      </LienAnime>
+      </LienPage>
       {children && (
         <div className="contenu flex min-h-0 flex-col gap-2">{children}</div>
       )}

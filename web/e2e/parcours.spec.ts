@@ -1108,38 +1108,6 @@ test("le bouton Menu a la même place sur toutes les pages, sur la largeur du co
   }
 });
 
-test("une page s'ouvre depuis la carte touchée et s'y referme, selon l'accueil choisi", async ({ page }) => {
-  // Relève les transitions : le sens et la place de la carte.
-  await page.addInitScript(() => {
-    const releve: string[][] = [];
-    Object.assign(window, { releve });
-    new MutationObserver(() => {
-      const { dataset, style } = document.documentElement;
-      if (dataset.transition) releve.push([dataset.transition, style.getPropertyValue("--carte")]);
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-transition", "style"] });
-  });
-  const dernier = () => page.evaluate(() => (window as unknown as { releve: string[][] }).releve.at(-1) ?? []);
-  const places = new Set<string>();
-  for (const visuel of ["cartes", "tableau"]) {
-    await page.context().addCookies([{ name: "jarvis_accueil", value: visuel, url: new URL(page.url() === "about:blank" ? "http://127.0.0.1:8540" : page.url()).origin }]);
-    await page.goto("/");
-    test.skip(!(await page.evaluate(() => "startViewTransition" in document)), "navigateur sans transitions de vue");
-    await montrerOnglets(page);
-    // `click` amène la carte à l'écran, et recommence si ses données arrivent (elle est alors remplacée).
-    const carte = page.locator('main a[href="/ecole"]:visible').first();
-    await carte.click();
-    await expect(page).toHaveURL(/\/ecole$/);
-    await expect.poll(async () => (await dernier())[0]).toBe("ouvre");
-    const [, ouverte] = await dernier();
-    expect(ouverte).toMatch(/^inset\(/);
-    places.add(ouverte);
-    await page.getByRole("link", { name: "Retour au menu" }).click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect.poll(async () => (await dernier())[0]).toBe("ferme");
-  }
-  expect(places.size).toBe(2); // une place par accueil
-});
-
 test("les courbes des cartes défilent sur les deux nouveaux accueils, et s'arrêtent au toucher", async ({ page, request }) => {
   const peser = async (poids: (number | null)[]) => {
     for (const [j, poids_kg] of poids.entries()) {

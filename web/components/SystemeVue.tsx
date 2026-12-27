@@ -92,7 +92,7 @@ export default function SystemeVue({ initial }: { initial: EtatSysteme }) {
           {e.sauvegardes.liste.length === 0 ? (
             <p className="texte-doux text-sm">Aucune sauvegarde dans ce dossier.</p>
           ) : (
-            <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto pr-1 text-sm" aria-label="Sauvegardes existantes">
+            <ul tabIndex={0} className="flex max-h-64 flex-col gap-1 overflow-y-auto pr-1 text-sm" aria-label="Sauvegardes existantes">
               {e.sauvegardes.liste.map((s) => (
                 <li key={s.nom} className="flex justify-between gap-2 rounded-lg px-2 py-1 hover:bg-[var(--verre)]">
                   <span>{dateSauvegarde(s.nom)}</span>

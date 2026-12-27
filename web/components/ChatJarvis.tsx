@@ -83,7 +83,7 @@ export default function ChatJarvis({ suggestions }: { suggestions: MessageJarvis
     }
     if (intention?.type === "page") {
       ajouter({ de: "jarvis", texte: `J'ouvre ${intention.page.titre}.` });
-      naviguer(hrefPage(intention.page), intention.page.cote);
+      naviguer(hrefPage(intention.page));
       return;
     }
 

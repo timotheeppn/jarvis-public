@@ -25,7 +25,6 @@ export type PageJarvis = {
   icone: LucideIcon;
   resume: string;
   autre?: string; // autre nom compris dans la discussion et le menu (« ouvre les logs »)
-  cote?: "gauche" | "droite" | "bas"; // d'où vient la page sur l'accueil : colonne gauche ou droite de Jarvis, ou cartes du tableau de bord (vue 2, en bas) ; donne le sens de l'animation et du bouton retour
   onglet?: string; // libellé court : la page a un onglet dans la barre du bas (téléphone)
 };
 
@@ -33,21 +32,21 @@ export type PageJarvis = {
 export const PAGES: PageJarvis[] = [
   { slug: "", onglet: "Jarvis", titre: "Aujourd'hui", icone: Sun, resume: "Ta journée : champs à remplir et messages de Jarvis." },
   { slug: "note", titre: "Note du jour", icone: StickyNote, resume: "Écris en vrac : Jarvis propose tâches, idées et décisions à valider." },
-  { slug: "journal", cote: "droite", titre: "Remplir ma journée", icone: NotebookPen, resume: "Journal du jour : travail, NLH, sport, poids, sommeil." },
-  { slug: "objectifs", autre: "agenda", cote: "droite", titre: "Objectifs", icone: Target, resume: "Ta semaine ou ton mois, tes tâches, et l'avancement de tes objectifs." },
-  { slug: "concentration", onglet: "Concentration", cote: "gauche", titre: "Concentration", icone: Timer, resume: "Chrono, domaine travaillé et objectif du jour." },
-  { slug: "projet-perso", cote: "droite", titre: "Projet perso", icone: Rocket, resume: "NLH et tes autres projets : avancée du jour, phases, pourcentage." },
-  { slug: "sport", cote: "gauche", titre: "Santé", icone: HeartPulse, resume: "Sport par catégorie, kiné, poids et sommeil." },
-  { slug: "ecole", cote: "gauche", titre: "École", icone: BookOpen, resume: "Cours, notions apprises, devoirs, examens et notes." },
-  { slug: "cours", cote: "bas", titre: "Base de connaissance", icone: Library, resume: "Tes fichiers de cours (dossiers, recherche, galaxie) et les pochettes de révision de Jarvis." },
-  { slug: "finances", cote: "bas", titre: "Finances et projets", icone: Wallet, resume: "Projets d'épargne et quand tu les atteindras, salaire, frais fixes, livrets." },
-  { slug: "pilote", cote: "bas", titre: "Pilote", icone: Plane, resume: "Programmes cadets, parcours et liens utiles." },
-  { slug: "revue", cote: "bas", titre: "Revue du dimanche", icone: ClipboardCheck, resume: "Bilan de la semaine, mode P.A.C.E. et 3 priorités pour la suivante." },
-  { slug: "bilan", cote: "bas", titre: "Bilan", icone: BarChart3, resume: "Résumé de la semaine et du mois, courbes et tendances." },
-  { slug: "memoire", cote: "bas", titre: "Ce que Jarvis sait", icone: Brain, resume: "Ce qu'il sait de toi, tes règles, ses méthodes et tes documents : à corriger ou effacer." },
-  { slug: "automatisations", cote: "bas", titre: "Automatisations", icone: Bot, resume: "Ce que Jarvis fait seul et ce que tu veux lui ajouter." },
-  { slug: "personnalisation", cote: "bas", titre: "Personnalisation", icone: Palette, resume: "Accueil, mode clair ou sombre et couleurs de Jarvis." },
-  { slug: "systeme", autre: "logs", cote: "bas", titre: "Système", icone: Settings, resume: "Base, sauvegardes, versions et logs à copier pour Claude." },
+  { slug: "journal", titre: "Remplir ma journée", icone: NotebookPen, resume: "Journal du jour : travail, NLH, sport, poids, sommeil." },
+  { slug: "objectifs", autre: "agenda", titre: "Objectifs", icone: Target, resume: "Ta semaine ou ton mois, tes tâches, et l'avancement de tes objectifs." },
+  { slug: "concentration", onglet: "Concentration", titre: "Concentration", icone: Timer, resume: "Chrono, domaine travaillé et objectif du jour." },
+  { slug: "projet-perso", titre: "Projet perso", icone: Rocket, resume: "NLH et tes autres projets : avancée du jour, phases, pourcentage." },
+  { slug: "sport", titre: "Santé", icone: HeartPulse, resume: "Sport par catégorie, kiné, poids et sommeil." },
+  { slug: "ecole", titre: "École", icone: BookOpen, resume: "Cours, notions apprises, devoirs, examens et notes." },
+  { slug: "cours", titre: "Base de connaissance", icone: Library, resume: "Tes fichiers de cours (dossiers, recherche, galaxie) et les pochettes de révision de Jarvis." },
+  { slug: "finances", titre: "Finances et projets", icone: Wallet, resume: "Projets d'épargne et quand tu les atteindras, salaire, frais fixes, livrets." },
+  { slug: "pilote", titre: "Pilote", icone: Plane, resume: "Programmes cadets, parcours et liens utiles." },
+  { slug: "revue", titre: "Revue du dimanche", icone: ClipboardCheck, resume: "Bilan de la semaine, mode P.A.C.E. et 3 priorités pour la suivante." },
+  { slug: "bilan", titre: "Bilan", icone: BarChart3, resume: "Résumé de la semaine et du mois, courbes et tendances." },
+  { slug: "memoire", titre: "Ce que Jarvis sait", icone: Brain, resume: "Ce qu'il sait de toi, tes règles, ses méthodes et tes documents : à corriger ou effacer." },
+  { slug: "automatisations", titre: "Automatisations", icone: Bot, resume: "Ce que Jarvis fait seul et ce que tu veux lui ajouter." },
+  { slug: "personnalisation", titre: "Personnalisation", icone: Palette, resume: "Accueil, mode clair ou sombre et couleurs de Jarvis." },
+  { slug: "systeme", autre: "logs", titre: "Système", icone: Settings, resume: "Base, sauvegardes, versions et logs à copier pour Claude." },
 ];
 
 // Comparaison souple : sans accents, sans majuscules, ponctuation réduite à des espaces.

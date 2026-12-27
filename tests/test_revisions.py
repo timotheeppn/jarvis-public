@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 import pytest
 
@@ -147,6 +148,15 @@ def test_la_date_d_examen_connue_passe_avant_la_fin_du_plan():
     assert all(d <= "09" for d, uv in _uvs(p) if uv == "PH10")
 
 
+def test_la_relecture_du_jour_de_l_examen_n_est_pas_redistribuee():
+    # MA10 est presque finie, PH10 en retard : la relecture de MA10 du 10, jour de son examen, reste
+    plan = _plan((7, "PH10"), (8, "MA10"), (9, "PH10"), (10, "MA10"), (12, "PH10"))
+    p = calcul.projeter(plan, {"MA10": 240}, J9, {"MA10": "2026-03-10"})
+    assert _uvs(p) == [("09", "PH10"), ("10", "MA10"), ("12", "PH10")]
+    assert p.jours["2026-03-10"][0]["id"] == "3"
+    assert p.laisse == {"PH10": 120}
+
+
 @pytest.mark.parametrize(
     ("titre", "attendu"),
     [
@@ -177,6 +187,20 @@ def test_seances_ratees_retirees_et_plan_recalcule_chaque_matin(conn):
     assert revisions.creer_taches_du_jour(conn, J9, PLANS) == 0  # jour de repos
     revisions.creer_taches_du_jour(conn, J10, PLANS)
     assert _titres(conn, J10)[0] == "MA10 · Annale (2 h)"
+
+
+def test_petite_tache_retiree_apres_l_examen(conn):
+    revisions.creer_taches_du_jour(conn, J7, PLANS)
+    conn.execute(
+        "INSERT INTO taches (titre, genre, date_echeance, statut) "
+        "VALUES ('Final MA10 14h', 'examen', ?, 'fait')",
+        (J8.isoformat(),),
+    )
+    corrige = ["MA10 · Demander le corrigé (15 min)"]
+    revisions.creer_taches_du_jour(conn, J8, PLANS)
+    assert _titres(conn, J7) == corrige  # le jour de l'examen, encore utile
+    revisions.creer_taches_du_jour(conn, J9, PLANS)
+    assert _titres(conn, J7) == []
 
 
 def test_seance_repoussee_par_tim_reste(conn):
@@ -301,7 +325,66 @@ def test_l_examen_bloque_le_plan_et_la_revision_passe_avant(conn):
     assert all(s["fin"] <= "09:50" or s["debut"] >= "12:10" for s in sessions)
     ma10 = [s for s in sessions if s["titre"].startswith("MA10")]
     assert ma10 and all(s["fin"] <= "09:50" for s in ma10)
-    # Plan qui commence après l'examen : aucune révision de cette UV
-    regles.regler(conn, "debut_plan", "13h")
-    sessions = plan(dt.datetime(2026, 3, 7, 7, 0))
+    # Plan refait pendant l'examen : aucune révision de cette UV ensuite
+    conn.execute("DELETE FROM plan_creneaux")
+    sessions = plan(dt.datetime(2026, 3, 7, 10, 5))
     assert sessions and not [s for s in sessions if s["titre"].startswith("MA10")]
+
+
+def test_matin_d_examen_seulement_si_la_revision_ne_tient_pas_ensuite(conn):
+    regles.regler(conn, "debut_plan", "12h")
+    revisions.creer_taches_du_jour(conn, J7, PLANS)  # MA10 : 1 h et 15 min, puis 15 min d'anglais
+    repo.inserer_tache(conn, None, "Projet ~3h", 3, None)
+    examen = conn.execute(
+        "INSERT INTO taches (titre, genre, date_echeance) VALUES ('Final MA10 14h', 'examen', ?)",
+        (J7.isoformat(),),
+    ).lastrowid
+
+    def matin():
+        sessions = pl.planifier(conn, J7, dt.datetime(2026, 3, 7, 6, 0), [])
+        assert all(s["debut"] >= "08:00" for s in sessions)
+        for a, b in zip(sessions, sessions[1:], strict=False):
+            assert a["fin"] <= b["debut"]
+        return [s for s in sessions if s["debut"] < "12:00"], sessions
+
+    tot, sessions = matin()
+    assert tot and all(s["titre"].startswith("MA10") for s in tot)
+    ma10 = [s for s in sessions if s["titre"].startswith("MA10 · Fiche")]
+    duree = sum(pl._min(s["fin"]) - pl._min(s["debut"]) for s in ma10)
+    assert duree == 60 and all(s["fin"] <= "13:50" for s in ma10)
+    # Examen en fin de journée : tout tient l'après-midi, la matinée reste libre
+    conn.execute("UPDATE taches SET titre = 'Final MA10 17h45' WHERE id = ?", (examen,))
+    assert matin()[0] == []
+
+
+def test_uv_sous_deux_codes(conn, tmp_path, monkeypatch):
+    plan = {**_plan((7, "RE10"), (8, "MA10"), (10, "MA10")), "alias": {"RE10": "MA10"}}
+    (tmp_path / "p.json").write_text(json.dumps(plan))
+    monkeypatch.setenv("JARVIS_REVISIONS", str(tmp_path))
+    lu = revisions.plans()["p"]
+    assert calcul.prevu(lu) == {"MA10": 360}
+    # Séance créée avant l'alias, et temps déclaré sous l'ancien code : comptés pour MA10
+    tid = repo.inserer_tache(conn, None, "RE10 · Annale (2 h)", 2, J7.isoformat())
+    conn.execute(
+        "INSERT INTO revisions_taches (plan, element, tache_id, jour, uv, minutes) "
+        "VALUES ('p', '2026-03-07+0', ?, '2026-03-07', 'RE10', 120)",
+        (tid,),
+    )
+    repo.maj_statut_tache(conn, tid, True)
+    assert revisions.noter(conn, "re10", J8, 60, J8)
+    assert revisions.bilan(conn, "p", lu, J8).faits == {"MA10": 180}
+
+
+def test_le_jour_de_l_examen_ses_revisions_passent_d_abord(conn):
+    revisions.creer_taches_du_jour(conn, J8, PLANS)  # MA10 (1 h), anglais
+    conn.execute(
+        "INSERT INTO revisions_taches (plan, element, tache_id, jour, uv, minutes) "
+        "VALUES ('p', 'x', ?, '2026-03-08', 'PH10', 60)",
+        (repo.inserer_tache(conn, None, "PH10 · Relire (1 h)", 3, J8.isoformat()),),
+    )
+    conn.execute(
+        "INSERT INTO taches (titre, genre, date_echeance) VALUES ('Final PH10 14h', 'examen', ?)",
+        (J8.isoformat(),),
+    )
+    sessions = pl.planifier(conn, J8, dt.datetime(2026, 3, 8, 6, 0), [])
+    assert sessions[0]["titre"] == "PH10 · Relire (1 h)"

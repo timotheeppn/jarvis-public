@@ -7,8 +7,7 @@ import { PAGES } from "@/lib/pages";
 /**
  * Vue 2 de l'accueil (DeuxVues), en plein écran : les pages sans carte en haut (`PAGES_BAS`), en
  * grandes cartes sur deux rangées de 12 colonnes (8 pages : 4 + 4 ; 7 pages cachées comprises :
- * 4, puis 3 plus larges). Chaque carte montre un aperçu de sa page (ApercuPage) et l'ouvre en
- * glissant depuis le bas.
+ * 4, puis 3 plus larges). Chaque carte montre un aperçu de sa page (ApercuPage).
  */
 // Largeur d'une carte selon le nombre de cartes de sa rangée (classes écrites en entier pour Tailwind).
 const LARGEUR: Record<number, string> = { 1: "lg:col-span-12", 2: "lg:col-span-6", 3: "lg:col-span-4", 4: "lg:col-span-3" };
@@ -26,7 +25,6 @@ export default async function CartesPages({ apercus, accueil }: { apercus: Aperc
           <LienAnime
             key={p.slug}
             href={`/${p.slug}`}
-            direction="bas"
             className={`verre bloc flex min-h-40 min-w-0 flex-col gap-3 p-6 transition-colors hover:border-[var(--bord-survol)] 2xl:p-8 col-span-6 ${LARGEUR[i < haut ? haut : pages.length - haut] ?? "lg:col-span-3"}`}
           >
             <span className="text-[clamp(1.4rem,2vw,2.6rem)] leading-tight font-extrabold tracking-tight">{p.titre}</span>

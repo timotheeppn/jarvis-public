@@ -5,15 +5,14 @@ import type { Aujourdhui, Bilan, CartesAccueil, Objectif, TableauPilote } from "
 
 /** Données déjà lues, et lectures lentes que la page n'attend pas (partagées avec les cartes du bas). */
 export type Lectures = { jour: Aujourdhui; objectifs: Objectif[]; accueil: CartesAccueil; bilan: () => Promise<Bilan | null>; pilote: () => Promise<TableauPilote | null>; masquees: string[] };
-type Options = { taille: Taille; part?: number; nu?: boolean };
+type Options = { taille: Taille; part?: number };
 
-async function CarteLue({ slug, l, nu, ...reste }: Options & { slug: string; l: Lectures }) {
+async function CarteLue({ slug, l, ...reste }: Options & { slug: string; l: Lectures }) {
   const [bilan, pilote] = await Promise.all([["sport", "finances", "bilan"].includes(slug) ? l.bilan() : null, slug === "pilote" ? l.pilote() : null]);
-  const { corps, ...contenu } = contenuOnglet(slug, { ...l, bilan, pilote });
-  return <CarteOnglet slug={slug} {...contenu} corps={nu ? undefined : corps} {...reste} />;
+  return <CarteOnglet slug={slug} {...contenuOnglet(slug, { ...l, bilan, pilote })} {...reste} />;
 }
 
-/** Carte d'un onglet, remplie dès que ses données arrivent ; rien si la page est cachée. `nu` : sans graphe. */
+/** Carte d'un onglet, remplie dès que ses données arrivent ; rien si la page est cachée. */
 export function carte(slug: string, l: Lectures, options: Options): ReactNode {
   if (l.masquees.includes(slug)) return null;
   const { taille, part } = options;
@@ -65,10 +64,10 @@ export function CartesTelephone({ l }: { l: Lectures }) {
       <Rang part={178}>{carte("objectifs", l, { taille: 2 })}</Rang>
       <Rang part={110}>
         {carte("sport", l, { taille: 4, part: 233 })}
-        {carte("concentration", l, { taille: 4, part: 144, nu: true })}
+        {carte("concentration", l, { taille: 4, part: 144 })}
       </Rang>
       <Rang part={110}>
-        {carte("journal", l, { taille: 4, part: 144 })}
+        {carte("journal", l, { taille: 4, part: 178 })}
         {carte("projet-perso", l, { taille: 4, part: 233 })}
       </Rang>
     </nav>

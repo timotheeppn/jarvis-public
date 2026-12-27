@@ -7,6 +7,9 @@ dossier `JARVIS_REVISIONS` :
       {"date": "2026-12-08", "taches": [
         {"id": "2026-12-08-0", "uv": "AI03", "titre": "Fiche : types de tests…", "heures": 1.5}]}]}
 
+Une UV qui a deux codes se déclare avec `"alias": {"RE10": "MA10"}` : tout ce qui porte le premier
+compte pour le second.
+
 Chaque matin à 6 h (boucle de `journee.py`), les séances du jour sont créées dans `taches`, une
 seule fois : « AI03 · Fiche : types de tests… (1 h 30) », échéance le jour même. Elles s'affichent
 dans les tâches de Jarvis et, si l'agenda Radicale est actif, dans la liste « École » de l'app Rappels.
@@ -53,12 +56,24 @@ def dossier() -> Path:
     return Path(os.environ.get("JARVIS_REVISIONS") or _DOSSIER_DEFAUT)
 
 
+def _alias(plan: dict) -> dict[str, str]:
+    return plan.get("alias") or {}
+
+
+def _unifier(plan: dict) -> dict:
+    """Le plan avec un seul code par UV (`alias`)."""
+    for jour in plan.get("jours", []):
+        for e in jour.get("taches", []):
+            e["uv"] = _alias(plan).get(e["uv"], e["uv"])
+    return plan
+
+
 def plans() -> dict[str, dict]:
     """Plans lisibles du dossier, par nom de fichier (sans .json). Un fichier illisible est ignoré."""
     trouves = {}
     for chemin in sorted(dossier().glob("*.json")):
         try:
-            trouves[chemin.stem] = json.loads(chemin.read_text(encoding="utf-8"))
+            trouves[chemin.stem] = _unifier(json.loads(chemin.read_text(encoding="utf-8")))
         except (OSError, ValueError) as exc:
             log.warning("Plan de révisions illisible : %s (%s)", chemin, exc)
     return trouves
@@ -99,7 +114,7 @@ def _codes(texte: str, uvs: set[str]) -> list[str]:
 def bilan(conn: sqlite3.Connection, nom: str, plan: dict, jusqu_au: dt.date) -> Bilan:
     """Minutes faites par UV du début du plan à `jusqu_au` inclus."""
     par_id = {e["id"]: (d, e) for d, e in calcul.elements(plan)}
-    uvs = set(calcul.prevu(plan))
+    uvs, alias = set(calcul.prevu(plan)), _alias(plan)
     debut, fin = min((d for d, _ in par_id.values()), default="9999"), jusqu_au.isoformat()
     coches: dict[tuple[str, str], int] = defaultdict(int)
     for r in conn.execute(
@@ -111,15 +126,16 @@ def bilan(conn: sqlite3.Connection, nom: str, plan: dict, jusqu_au: dt.date) -> 
         if r["element"] in par_id:  # séance du plan d'origine (les anciennes n'ont pas uv/minutes)
             d, e = par_id[r["element"]]
             jour, uv, mins = jour or d, e["uv"], calcul.minutes(e)
+        uv = alias.get(uv, uv)
         if uv in uvs and mins and mins > calcul.COURT and (jour or "") <= fin:
             coches[jour, uv] += mins
-    total = dict(coches)
+    declares: dict[tuple[str, str], int] = defaultdict(int)
     for r in conn.execute(
         "SELECT uv, date, minutes FROM revisions_faites WHERE date BETWEEN ? AND ?", (debut, fin)
     ):
-        if r["uv"] in uvs:
-            cle = (r["date"], r["uv"])
-            total[cle] = max(total.get(cle, 0), r["minutes"])
+        if (uv := alias.get(r["uv"], r["uv"])) in uvs:
+            declares[r["date"], uv] += r["minutes"]
+    total = {c: max(coches.get(c, 0), declares.get(c, 0)) for c in {*coches, *declares}}
 
     connus = {jour for jour, _ in total}
     a_preciser = []
@@ -134,7 +150,7 @@ def bilan(conn: sqlite3.Connection, nom: str, plan: dict, jusqu_au: dt.date) -> 
     ):
         if r["jour"] in connus:
             continue
-        if cites := _codes(r["texte"], uvs):
+        if cites := {alias.get(c, c) for c in _codes(r["texte"], uvs | alias.keys())} & uvs:
             for uv in cites:
                 total[r["jour"], uv] = int(r["mins"]) // len(cites)
         elif r["jour"] >= recents:
@@ -155,8 +171,11 @@ def noter(conn: sqlite3.Connection, uv: str, jour: dt.date, minutes: int, aujour
         debut = min((d for d, _ in calcul.elements(plan)), default="")
         for code in calcul.prevu(plan):
             connues[code.upper()] = (code, min(debut, connues.get(code.upper(), ("", debut))[1]))
+        for code, uv_du_plan in _alias(plan).items():
+            if uv_du_plan.upper() in connues:
+                connues[code.upper()] = connues[uv_du_plan.upper()]
     if uv not in connues:
-        liste = ", ".join(sorted(c for c, _ in connues.values())) or "aucun plan en cours"
+        liste = ", ".join(sorted({c for c, _ in connues.values()})) or "aucun plan en cours"
         raise RevisionInvalide(f"UV inconnue dans ton plan de révisions ({liste}).")
     code, debut = connues[uv]
     if not debut <= jour.isoformat() <= aujourdhui.isoformat():
@@ -196,8 +215,11 @@ def noter(conn: sqlite3.Connection, uv: str, jour: dt.date, minutes: int, aujour
 
 def _retirer_ratees(conn: sqlite3.Connection, nom: str, plan: dict, jour: dt.date) -> None:
     """Retire les séances ouvertes des jours passés. Celles que Tim a repoussées (échéance à venir)
-    et les éléments à faire une seule fois restent."""
-    gardes = calcul.uniques(plan)
+    et les éléments à faire une seule fois restent, sauf si l'examen de leur UV est passé."""
+    uv_de = {e["id"]: (d, e["uv"]) for d, e in calcul.elements(plan)}
+    debut = min((d for d, _ in uv_de.values()), default="9999")
+    finies = examens.passes(conn, jour, {uv for _, uv in uv_de.values()}, debut)
+    gardes = {i for i in calcul.uniques(plan) if uv_de[i][1] not in finies}
     for r in conn.execute(
         "SELECT r.tache_id, r.element FROM revisions_taches r JOIN taches t ON t.id = r.tache_id "
         "WHERE r.plan = ? AND t.statut IN ('todo', 'en_cours') "

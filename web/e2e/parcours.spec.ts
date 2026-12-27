@@ -1083,8 +1083,6 @@ test("bouton Menu : les grandes cartes reviennent sur les cartes, les autres pag
   await expect(cartes.getByRole("link", { name: /Ce que Jarvis sait/ })).toContainText(/règles à ta main/);
   await cartes.getByRole("link", { name: /Finances/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Finances et projets" })).toBeVisible();
-  // Ouverte depuis le bas : le retour pointe vers le haut
-  await expect(page.getByRole("link", { name: /^Retour au menu/ })).toHaveText("↑ Menu");
   await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(vues).toHaveAttribute("data-vue", "2");
   await expect(page.getByRole("navigation", { name: "Autres pages" })).toBeInViewport();
@@ -1100,21 +1098,93 @@ test("bouton Menu : les grandes cartes reviennent sur les cartes, les autres pag
   await expect(vues).toHaveAttribute("data-vue", "1");
 });
 
-test("le bouton Menu pointe vers l'accueil : à droite depuis la colonne de gauche", async ({ page }) => {
-  for (const [chemin, texte] of [
-    ["/sport", "Menu →"],
-    ["/ecole", "Menu →"],
-    ["/concentration", "Menu →"],
-    ["/objectifs", "← Menu"],
-    ["/bilan", "↑ Menu"],
-  ]) {
+test("le bouton Menu a la même place sur toutes les pages, sur la largeur du contenu", async ({ page }) => {
+  for (const chemin of ["/sport", "/concentration", "/objectifs", "/bilan", "/note"]) {
     await page.goto(chemin);
-    const retour = page.getByRole("link", { name: /^Retour au menu/ });
-    await expect(retour).toHaveText(texte);
-    if (texte.endsWith("→")) {
-      // Bouton aligné à droite : son bord droit est dans la moitié droite de l'écran
-      const b = (await retour.boundingBox())!;
-      expect(b.x + b.width).toBeGreaterThan(page.viewportSize()!.width / 2);
-    }
+    const retour = (await page.getByRole("link", { name: "Retour au menu" }).boundingBox())!;
+    const contenu = (await page.locator("div:has(> h1), div:has(> header h1), div:has(> div h1)").last().boundingBox())!;
+    expect(Math.abs(retour.x - contenu.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(retour.width - contenu.width)).toBeLessThanOrEqual(1);
   }
+});
+
+test("une page s'ouvre depuis la carte touchée et s'y referme, selon l'accueil choisi", async ({ page }) => {
+  // Relève les transitions : le sens et la place de la carte.
+  await page.addInitScript(() => {
+    const releve: string[][] = [];
+    Object.assign(window, { releve });
+    new MutationObserver(() => {
+      const { dataset, style } = document.documentElement;
+      if (dataset.transition) releve.push([dataset.transition, style.getPropertyValue("--carte")]);
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-transition", "style"] });
+  });
+  const dernier = () => page.evaluate(() => (window as unknown as { releve: string[][] }).releve.at(-1) ?? []);
+  const places = new Set<string>();
+  for (const visuel of ["cartes", "tableau"]) {
+    await page.context().addCookies([{ name: "jarvis_accueil", value: visuel, url: new URL(page.url() === "about:blank" ? "http://127.0.0.1:8540" : page.url()).origin }]);
+    await page.goto("/");
+    test.skip(!(await page.evaluate(() => "startViewTransition" in document)), "navigateur sans transitions de vue");
+    await montrerOnglets(page);
+    const carte = page.locator('main a[href="/ecole"]:visible').first();
+    await carte.scrollIntoViewIfNeeded();
+    await carte.click();
+    await expect(page).toHaveURL(/\/ecole$/);
+    await expect.poll(async () => (await dernier())[0]).toBe("ouvre");
+    const [, ouverte] = await dernier();
+    expect(ouverte).toMatch(/^inset\(/);
+    places.add(ouverte);
+    await page.getByRole("link", { name: "Retour au menu" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect.poll(async () => (await dernier())[0]).toBe("ferme");
+  }
+  expect(places.size).toBe(2); // une place par accueil
+});
+
+test("les courbes des cartes défilent sur les deux nouveaux accueils, et s'arrêtent au toucher", async ({ page, request }) => {
+  const peser = async (poids: (number | null)[]) => {
+    for (const [j, poids_kg] of poids.entries()) {
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - j * 86_400_000));
+      const r = await request.put(`http://127.0.0.1:8540/api/jarvis/journal/${date}`, { headers: { Origin: "http://127.0.0.1:8540" }, data: { poids_kg } });
+      expect(r.ok()).toBe(true);
+    }
+  };
+  await peser([70, 71, 72]);
+  for (const visuel of ["cartes", "tableau"]) {
+    await page.context().addCookies([{ name: "jarvis_accueil", value: visuel, url: "http://127.0.0.1:8540" }]);
+    await page.goto("/");
+    await montrerOnglets(page);
+    const carrousel = page.locator('[data-onglet="sport"]:visible').getByRole("region", { name: "Tendances sport, poids et sommeil" });
+    const actif = carrousel.locator(".carrousel-diapo.actif");
+    const debut = await actif.getAttribute("aria-label");
+    await expect(actif).not.toHaveAttribute("aria-label", debut!, { timeout: 8000 }); // défile seul
+    const suite = carrousel.getByRole("button", { name: /diapositive suivante$/ });
+    for (let n = 0; n < 5 && !(await actif.getByText("Poids, 14 jours").isVisible()); n++) await suite.click();
+    await expect(actif.getByText("Poids, 14 jours")).toBeVisible();
+    const trace = (await actif.locator("svg").boundingBox())!;
+    expect(trace.height).toBeGreaterThan(15);
+    expect(trace.width).toBeGreaterThan(60);
+  }
+  await peser([null, null, null]); // les pesées des autres tests se comptent
+});
+
+test("bande Menu : les dernières notifications défilent, sans les alertes techniques, et s'arrêtent", async ({ page }) => {
+  const maintenant = new Date().toISOString();
+  const notif = (id: number, source: string, titre: string, cree_le = maintenant) => ({ id, source, titre, texte: "Détail", lien: null, rdv_id: null, lue: 0, cree_le });
+  await page.route("**/api/jarvis/notifications?*", (r) =>
+    r.fulfill({ json: { non_lues: 4, notifications: [notif(4, "github", "CI verte"), notif(3, "ecole", "Devoir à rendre jeudi"), notif(2, "veille", "Trois séances cette semaine"), notif(1, "tache", "Vieille tâche", "2020-01-01 10:00:00")] } }),
+  );
+  await page.goto("/sport");
+  const liste = page.getByRole("list", { name: "Dernières notifications" });
+  await expect(liste.getByRole("listitem")).toHaveText(["Devoir à rendre jeudi · Détail", "Trois séances cette semaine · Détail"]);
+  const etat = () => liste.evaluate((el) => getComputedStyle(el).animationPlayState);
+  await page.getByRole("button", { name: "Figer les notifications" }).click();
+  expect(await etat()).toBe("paused");
+  await page.reload();
+  await page.getByRole("button", { name: "Faire défiler les notifications" }).click();
+  await page.mouse.move(0, 400);
+  await expect.poll(etat).toBe("running");
+  // Toucher le texte ramène au menu, comme le reste de la bande.
+  const bande = (await page.getByRole("link", { name: "Retour au menu" }).boundingBox())!;
+  await page.mouse.click(bande.x + bande.width / 2, bande.y + bande.height / 2);
+  await expect(page).toHaveURL(/\/(menu)?$/);
 });

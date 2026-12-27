@@ -83,7 +83,6 @@ async function Onglet({
     <section className="onglet-libre relative flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden rounded-2xl px-4 py-3">
       <LienAnime
         href={href ?? `/${slug}`}
-        direction={page.cote}
         className="lien-etire group flex flex-col gap-1"
       >
         <span className="truncate text-xs font-bold tracking-widest uppercase texte-doux">
@@ -235,7 +234,7 @@ export default async function PageAujourdhui({ searchParams }: Props) {
                   pilote: carte("pilote", lectures, { taille: 2, part: 144 }),
                   finances: carte("finances", lectures, { taille: 3, part: 144 }),
                   sport: carte("sport", lectures, { taille: 4, part: 144 }),
-                  bilan: carte("bilan", lectures, { taille: 4, part: 89, nu: true }),
+                  bilan: carte("bilan", lectures, { taille: 4, part: 89 }),
                 }}
               />
             }

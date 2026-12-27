@@ -81,7 +81,7 @@ for (const p of [...PAGES, { slug: "menu", titre: "Menu" }]) {
 
     // La page coupe ce qui dépasse (overflow-x: clip, pour la nébuleuse) : la largeur de défilement
     // ne voit donc rien. On cherche les éléments dont le bord droit sort de l'écran, hors canvas et
-    // hors listes qui défilent volontairement à l'horizontale.
+    // hors listes et bande de notifications (.defile) qui défilent volontairement à l'horizontale.
     const largeur = page.viewportSize()!.width;
     const debordent = await page.evaluate((largeur) => {
       const defile = (el: Element) => {
@@ -91,7 +91,7 @@ for (const p of [...PAGES, { slug: "menu", titre: "Menu" }]) {
       const out: string[] = [];
       for (const el of document.querySelectorAll("main *")) {
         const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.right <= largeur + 1 || el.closest("canvas") || defile(el)) continue;
+        if (r.width === 0 || r.right <= largeur + 1 || el.closest("canvas, .defile") || defile(el)) continue;
         out.push(`${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 50)} (${Math.round(r.right)} px)`);
       }
       return out.slice(0, 5);
@@ -193,7 +193,7 @@ for (const accueil of ["cartes", "tableau"]) test(`accueil « ${accueil} » : ci
       [...document.querySelectorAll(".deux-vues-haut *")]
         .filter((el) => {
           const r = el.getBoundingClientRect();
-          return r.width > 0 && r.right > largeur + 1 && !el.closest("canvas") && !el.parentElement!.closest(".barre-choix"); // barre qui défile exprès
+          return r.width > 0 && r.right > largeur + 1 && !el.closest("canvas, .liste-carte") && !el.parentElement!.closest(".barre-choix"); // barre qui défile exprès, lignes en trop masquées par la carte
         })
         .map((el) => el.tagName)
         .slice(0, 5),

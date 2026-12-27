@@ -40,15 +40,23 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - **iPhone : trois onglets en bas** (Jarvis, Concentration, Menu). Le menu montre toutes les pages en cartes, les plus utiles en grand, la note et le journal en premier.
 - **Trois accueils au choix sur PC et iPad**, dans Personnalisation : la nébuleuse d'origine (toujours par défaut), la **nébuleuse entourée des 6 mêmes domaines**, en cartes de tailles différentes, et un nouveau **tableau de bord** avec les 7 onglets, les tâches à cocher et le minuteur. La taille de chaque carte suit son importance, au nombre d'or.
 - « Ajouter du temps » est aussi dans la page Concentration.
+- **Dans « Tableau de bord » et « Nébuleuse et cartes »** : les courbes (concentration, poids, sommeil, objectifs) défilent comme sur la nébuleuse d'origine, avec des listes d'échéances, des barres par jour et l'avancement de chaque objectif et projet.
 
 ### Changé (accueil)
 - **Agenda et Objectifs ne font plus qu'une page**, Objectifs : ta semaine ou ton mois au choix en haut, le plan du jour, puis tes tâches et tes objectifs. Les anciens liens vers Agenda y mènent, et « ouvre agenda » marche toujours. Sur iPhone, la semaine s'ouvre sur aujourd'hui.
 - **Le bouton « Menu » ramène là où tu as ouvert la page** : la nébuleuse si tu en viens, les grandes cartes sinon.
+- **Le bouton « Menu » prend toute la largeur du contenu**, à la même place sur toutes les pages, sur PC comme sur iPhone et iPad.
+- **Tes dernières notifications défilent dans cette bande** : les 3 dernières non lues des deux derniers jours, sans les alertes techniques. Un bouton arrête le défilement.
+- **Une page s'ouvre depuis la carte que tu touches** et se referme dedans, là où elle est vraiment sur ton appareil et ton accueil.
 - L'ancien tableau de bord est remplacé. Un accueil non choisi n'est plus téléchargé : la page d'accueil est plus légère.
 
-### Corrigé (révisions)
+### Changé et corrigé (révisions)
 - **Plus de révision après l'examen** : le plan redistribué arrête chaque UV à son examen, ou à sa dernière date dans le plan d'origine. Les créneaux d'avant vont d'abord aux UV qui n'en auront plus ensuite.
 - **Le plan du jour connaît l'heure des examens**, même écrite seulement dans le titre (« Final MA10 14h ») : rien n'est placé pendant, et les révisions de l'UV passent avant.
+- **Les matins d'examen, le plan peut commencer à 8 h**, même avec « rien avant midi » : seulement pour une révision de cette UV qui n'a pas trouvé de place ensuite.
+- **Une UV sous deux noms** : le plan de révisions accepte `"alias": {"RE10": "MA10"}`, et le temps des deux codes compte pour la même UV.
+- **Relecture oubliée avant un examen** : elle quitte les tâches le lendemain au lieu de revenir chaque jour.
+- **La relecture du jour de l'examen reste celle de cette UV** : elle n'est plus redistribuée à une autre, et passe en premier dans le plan du jour.
 
 ### Corrigé (mise à jour)
 - **Mise à jour après la suppression d'une page** : la construction efface d'abord les types générés de l'ancienne version, qui la faisaient échouer.

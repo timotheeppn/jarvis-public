@@ -8,9 +8,9 @@ import pytest
 
 from src.cerveau import discussion, regles
 from src.repositories import objectifs as repo
+from src.services import examens, revisions
 from src.services import plan_revisions as calcul
 from src.services import planificateur as pl
-from src.services import revisions
 
 # 4 jours : MA10 a le plus d'heures ; repos le 9 ; 15 min d'anglais chaque jour ; une démarche unique
 E = lambda i, uv, titre, h: {"id": i, "uv": uv, "titre": titre, "heures": h}  # noqa: E731
@@ -97,6 +97,69 @@ def test_une_uv_couverte_laisse_sa_place():
     p = calcul.projeter(PLAN, {"MA10": 180, "PH10": 0}, J10)
     assert [e["uv"] for e in p.jours["2026-03-10"]] == ["PH10", "LA10"]
     assert p.laisse == {}
+
+
+def _plan(*lignes):
+    """Une séance de 2 h par (jour de mars, UV)."""
+    jours = {}
+    for i, (j, uv) in enumerate(lignes):
+        jours.setdefault(f"2026-03-{j:02d}", []).append(E(str(i), uv, "Annale", 2))
+    return {"nom": "R", "jours": [{"date": d, "taches": t} for d, t in jours.items()]}
+
+
+def _uvs(projection):
+    return [(d[-2:], e["uv"]) for d, es in sorted(projection.jours.items()) for e in es]
+
+
+def test_aucune_seance_apres_l_examen():
+    # MA10 finit le 10 dans le plan (examen le 11), PH10 le 14 : rien de MA10 ensuite
+    plan = _plan((7, "MA10"), (8, "MA10"), (9, "PH10"), (10, "MA10"), (12, "PH10"), (14, "PH10"))
+    p = calcul.projeter(plan, {}, J9)
+    assert _uvs(p) == [("09", "MA10"), ("10", "MA10"), ("12", "PH10"), ("14", "PH10")]
+    assert p.laisse == {"MA10": 120, "PH10": 120}
+
+
+def test_les_creneaux_d_avant_examen_vont_a_l_uv_qui_n_en_aura_plus():
+    # PH10, plus chargée, a encore 3 créneaux après l'examen de MA10 : elle lui laisse les premiers
+    plan = _plan(
+        (7, "MA10"), (7, "PH10"), (8, "MA10"), (9, "PH10"), (10, "MA10"),
+        (12, "PH10"), (13, "PH10"), (14, "PH10"),
+    )  # fmt: skip
+    p = calcul.projeter(plan, {"PH10": 240}, J8)
+    assert [uv for d, uv in _uvs(p) if d <= "10"] == ["MA10"] * 3
+    assert p.laisse == {}
+
+
+def test_creneau_libre_quand_les_examens_restants_sont_prets():
+    plan = _plan((7, "MA10"), (8, "MA10"), (10, "PH10"))
+    p = calcul.projeter(plan, {"PH10": 120}, J8)
+    assert _uvs(p) == [("08", "MA10")]
+    assert p.laisse == {"MA10": 120}
+
+
+def test_la_date_d_examen_connue_passe_avant_la_fin_du_plan():
+    plan = _plan((7, "MA10"), (8, "MA10"), (9, "PH10"), (10, "PH10"), (12, "PH10"))
+    # Examen de MA10 le 11 : des séances possibles jusqu'au 10, pas le 12
+    assert ("12", "MA10") not in _uvs(calcul.projeter(plan, {}, J9, {"MA10": "2026-03-11"}))
+    assert "MA10" in [uv for _, uv in _uvs(calcul.projeter(plan, {}, J9, {"MA10": "2026-03-11"}))]
+    # Examen avancé au 9 : plus rien de PH10 ensuite
+    p = calcul.projeter(plan, {}, J8, {"PH10": "2026-03-09"})
+    assert all(d <= "09" for d, uv in _uvs(p) if uv == "PH10")
+
+
+@pytest.mark.parametrize(
+    ("titre", "attendu"),
+    [
+        ("Final MA10 14h", (840, 960)),
+        ("final 11H 13H", (660, 780)),
+        ("Final 08:00–10:00 (MA10)", (480, 600)),
+        ("Final MA10 17 h 45-19 h 45", (1065, 1185)),
+        ("Final MA10 (2 h)", None),
+        ("Final MA10", None),
+    ],
+)
+def test_heure_d_examen_lue_dans_le_titre(titre, attendu):
+    assert examens.horaire(titre) == attendu
 
 
 # ─── En base ──────────────────────────────────────────────────────────────────
@@ -221,3 +284,24 @@ def test_aucune_revision_apres_le_couvre_feu(conn):
     assert any(f > "20:30" for _, f, t in sessions if t.startswith("Projet"))
     regles.regler(conn, "couvre_feu", "19h")
     assert all(f <= "19:00" for _, f, t in plan() if "·" in t)
+
+
+def test_l_examen_bloque_le_plan_et_la_revision_passe_avant(conn):
+    revisions.creer_taches_du_jour(conn, J7, PLANS)  # MA10 (1 h), démarche MA10, anglais
+    conn.execute(
+        "INSERT INTO taches (titre, genre, date_echeance) VALUES ('Final MA10 10h', 'examen', ?)",
+        (J7.isoformat(),),
+    )
+    repo.inserer_tache(conn, None, "Projet ~3h", 3, None)
+
+    def plan(maintenant):
+        return pl.planifier(conn, J7, maintenant, [])
+
+    sessions = plan(dt.datetime(2026, 3, 7, 7, 0))
+    assert all(s["fin"] <= "09:50" or s["debut"] >= "12:10" for s in sessions)
+    ma10 = [s for s in sessions if s["titre"].startswith("MA10")]
+    assert ma10 and all(s["fin"] <= "09:50" for s in ma10)
+    # Plan qui commence après l'examen : aucune révision de cette UV
+    regles.regler(conn, "debut_plan", "13h")
+    sessions = plan(dt.datetime(2026, 3, 7, 7, 0))
+    assert sessions and not [s for s in sessions if s["titre"].startswith("MA10")]

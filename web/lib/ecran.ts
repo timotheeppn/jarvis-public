@@ -85,3 +85,20 @@ export function aVenir(devoirs: CartesAccueil["devoirs"]) {
       return { id: d.id, uv, texte: texte.charAt(0).toUpperCase() + texte.slice(1), jours: d.jours_restants };
     });
 }
+
+/** Le moment en cours, sinon le suivant : heure et phrase. */
+export function resumeAgenda(moments: Moment[], minute: number) {
+  const enCours = moments.find((m) => m.debut <= minute && minute < m.fin);
+  const suivant = moments.find((m) => m.debut > minute);
+  const m = enCours ?? suivant;
+  return {
+    valeur: m ? heure(m.debut) : "Libre",
+    detail: enCours
+      ? `${decouper(enCours.titre).texte}, encore ${duree(enCours.fin - minute)}`
+      : suivant
+        ? `${decouper(suivant.titre).texte}, dans ${duree(suivant.debut - minute)}`
+        : moments.length
+          ? "ta journée est finie"
+          : "rien de prévu aujourd'hui",
+  };
+}

@@ -69,14 +69,16 @@ sessions partent aussitôt dans le Calendrier. Un plan déjà fait ou retouché 
 retirées comprises) n'est jamais refait automatiquement ; le bouton le refait à la demande, par
 exemple après avoir ajouté des tâches dans la journée.
 
-Le bouton (page Aujourd'hui, et page Agenda avec la croix pour retirer une session) place les
+Le bouton (page Aujourd'hui, et page Objectifs avec la croix pour retirer une session) place les
 tâches ouvertes dans les créneaux libres du jour (`src/services/planificateur.py`) :
 
 - **Heures** : de 8 h (« rien avant midi » dans la discussion pour plus tard ; ou du prochain quart d'heure, pour aujourd'hui) à 22 h, sans les repas
   (12 h – 13 h, 19 h – 20 h), les rendez-vous du Calendrier et de la note du jour, ni les tâches
   à heure fixe ; 10 min de battement autour des rendez-vous et entre deux sessions.
 - **Ordre** : en retard ou pour aujourd'hui, puis dans les 3 jours, les 14 jours, plus tard, sans
-  date ; à urgence égale, la priorité. Les examens ne sont pas placés.
+  date ; à urgence égale, la priorité. Les examens ne sont pas placés :
+  leur heure (lue au besoin dans le titre, « Final MA10 14h ») bloque le plan, et les révisions de
+  l'UV passent avant.
 - **Durée** : celle de la tâche (« ~2h », « (1 h 30) » des révisions, « durée estimée » de la
   note du jour), sinon 30 min ; sessions de 25 min à 2 h. Une tâche trop longue pour un trou est coupée
   (1 h dans 50 min libres : 35 min, puis 25 min plus tard).
@@ -138,19 +140,21 @@ Rappels, l'agenda « Agenda » dans Calendrier.
 Dans les deux sens :
 
 - un rendez-vous créé sur l'iPhone **dans le calendrier « Agenda »** apparaît dans Jarvis (page
-  Agenda, accueil, rappel du soir). Pour que ce soit automatique, choisir « Agenda » comme
+  Objectifs, accueil, rappel du soir). Pour que ce soit automatique, choisir « Agenda » comme
   calendrier par défaut (Réglages → Apps → Calendrier → Calendrier par défaut) ;
 - tâches, devoirs, examens et séances de révision sont des rappels datés : Calendrier les montre
   aussi si l'option « Afficher les rappels » est cochée dans la liste des calendriers.
 
 Les calendriers iCloud (ou d'autres comptes) ne sont pas lus par Jarvis.
 
-## Page Agenda
+## Dans Jarvis : la page Objectifs
 
-`/agenda` (menu Ctrl+K) : le mois en grand, chaque case avec ses rendez-vous (vert), examens
-(rouge), devoirs (bleu) et tâches hors objectif ; un jour choisi montre le détail et permet d'y
-ajouter une tâche. Sur téléphone, des points à la place du texte. Les devoirs et examens de la
-page École figurent aussi dans la liste des tâches (page Objectifs), avec le code de l'UV.
+`/objectifs` montre l'agenda, en **semaine** (6 h – 22 h, rendez-vous et sessions du plan) ou en
+**mois** : chaque case avec ses rendez-vous (vert), examens (rouge), devoirs (bleu) et tâches hors
+objectif ; un jour choisi montre le détail et permet d'y ajouter une tâche. Sur téléphone, des
+points à la place du texte. En dessous, les tâches (devoirs et examens de la page École compris,
+avec le code de l'UV), puis les objectifs. `?vue=mois` ouvre le mois, `?date=AAAA-MM-JJ` un autre
+jour. L'ancienne adresse `/agenda` y mène.
 
 ## Limites
 

@@ -95,8 +95,8 @@ const RELEASE = [
   { nom: "menu-cartes", adresse: "/", vue2: true },
   { nom: "menu-onglets", adresse: "/menu", telephone: true },
   { nom: "journal", adresse: "/journal" },
-  { nom: "agenda", adresse: "/agenda", section: "Calendrier" },
   { nom: "objectifs", adresse: "/objectifs" },
+  { nom: "objectifs-mois", adresse: "/objectifs?vue=mois" },
   { nom: "concentration", adresse: "/concentration" },
   { nom: "sante", adresse: "/sport" },
   { nom: "ecole", adresse: "/ecole" },
@@ -119,7 +119,6 @@ test("captures de la release", async ({ page }, info) => {
       await page.waitForTimeout(800);
       await page.keyboard.press("PageDown");
     }
-    if (p.section) await page.getByRole("button", { name: p.section }).evaluate((el) => el.closest("section")?.scrollIntoView({ block: "start" }));
     await page.waitForTimeout(p.attente ?? 1200);
     await page.screenshot({ path: `${DOSSIER}/release/${p.nom}-${info.project.name}.png` });
   }

@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, WandSparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { touche } from "@/lib/agenda";
-import { appel, envoyer, ErreurApi } from "@/lib/client";
+import { appel } from "@/lib/client";
 import { decaler } from "@/lib/dates";
 import type { AgendaEvenements, Creneau, Evenement, PlanJour, Tache } from "@/lib/types";
 
@@ -62,17 +62,16 @@ function blocsRdv(evenements: Evenement[], jour: string): Bloc[] {
 /**
  * Semaine de l'agenda, du lundi au dimanche, de 6 h à 22 h : rendez-vous (agenda Radicale) et
  * sessions placées par le planificateur dans la grille horaire ; rendez-vous d'un jour entier et
- * tâches à échéance en haut de chaque jour. `version` change quand les tâches changent ailleurs.
+ * tâches à échéance en haut de chaque jour. `depart` : jour dont on montre d'abord la semaine
+ * (aujourd'hui sinon). `version` change quand les tâches ou le plan changent ailleurs.
  */
-export default function SemaineAgenda({ version = 0 }: { version?: number }) {
+export default function SemaineAgenda({ depart, version = 0 }: { depart?: string; version?: number }) {
   const jour = aujourdhui();
-  const [lundi, setLundi] = useState(() => lundiDe(jour));
+  const [lundi, setLundi] = useState(() => lundiDe(depart ?? jour));
   const jours = useMemo(() => Array.from({ length: 7 }, (_, i) => decaler(lundi, i)), [lundi]);
   const [agenda, setAgenda] = useState<AgendaEvenements | null>(null);
   const [plans, setPlans] = useState<Record<string, Creneau[]>>({});
   const [taches, setTaches] = useState<Tache[]>([]);
-  const [occupe, setOccupe] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [maintenant, setMaintenant] = useState<number | null>(null);
 
   const chargerPlans = async () => {
@@ -98,6 +97,14 @@ export default function SemaineAgenda({ version = 0 }: { version?: number }) {
     void chargerPlans(); // une tâche cochée barre aussi sa session
   }, [version]);
 
+  // Téléphone : la grille est plus large que l'écran, elle s'ouvre sur aujourd'hui (ou `depart`).
+  const grille = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = grille.current;
+    const rang = jours.indexOf(depart ?? jour);
+    if (el) el.scrollLeft = rang > 0 ? (el.scrollWidth * rang) / 7 - el.clientWidth / 3 : 0;
+  }, [jours, depart, jour]);
+
   // Trait de l'heure actuelle, mis à jour chaque minute (rendu côté client seulement).
   useEffect(() => {
     const maj = () => {
@@ -109,21 +116,6 @@ export default function SemaineAgenda({ version = 0 }: { version?: number }) {
     return () => clearInterval(t);
   }, []);
 
-  async function planifier() {
-    setOccupe(true);
-    setMessage(null);
-    try {
-      const p = await envoyer<PlanJour>("plan", "POST");
-      setPlans((x) => ({ ...x, [p.date]: p.creneaux }));
-      if (p.erreur) setMessage("Agenda injoignable : plan fait sans les rendez-vous du Calendrier.");
-      else if (p.creneaux.length === 0) setMessage("Rien à placer : pas de tâche ouverte ou pas de créneau libre.");
-    } catch (e) {
-      setMessage(e instanceof ErreurApi ? e.message : "Erreur inattendue.");
-    } finally {
-      setOccupe(false);
-    }
-  }
-
   // Les sessions du plan sont aussi envoyées dans l'agenda : on les montre une seule fois (depuis le plan).
   const evenements = (agenda?.evenements ?? []).filter((e) => !e.uid.startsWith("jarvis-plan-"));
   const ouvertes = taches.filter((t) => t.statut === "todo" || t.statut === "en_cours");
@@ -134,33 +126,22 @@ export default function SemaineAgenda({ version = 0 }: { version?: number }) {
 
   return (
     <div className="flex flex-col gap-3" role="region" aria-label="Semaine">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button type="button" className="bouton compact !px-2 pointer-coarse:min-w-11" aria-label="Semaine précédente" onClick={() => setLundi(decaler(lundi, -7))}>
-            <ChevronLeft aria-hidden size={18} />
-          </button>
-          <h2 className="font-extrabold" aria-live="polite">
-            Semaine du {fmt(jours[0], { day: "numeric", month: jours[0].slice(5, 7) === jours[6].slice(5, 7) ? undefined : "short" })} au {fmt(jours[6], { day: "numeric", month: "long" })}
-          </h2>
-          <button type="button" className="bouton compact !px-2 pointer-coarse:min-w-11" aria-label="Semaine suivante" onClick={() => setLundi(decaler(lundi, 7))}>
-            <ChevronRight aria-hidden size={18} />
-          </button>
-          {!semaineCourante && (
-            <button type="button" className="bouton pilule compact !px-3 text-xs" onClick={() => setLundi(lundiDe(jour))}>
-              Cette semaine
-            </button>
-          )}
-        </div>
-        <button type="button" className="bouton pilule compact !px-3 flex items-center gap-1 text-xs pointer-coarse:!min-h-11" onClick={planifier} disabled={occupe} aria-busy={occupe}>
-          <WandSparkles aria-hidden size={14} />
-          {occupe ? "Je place tes tâches…" : plans[jour]?.length ? "Refaire le plan du jour" : "Planifier ma journée"}
+      <div className="flex items-center gap-2">
+        <button type="button" className="bouton compact !px-2 pointer-coarse:min-w-11" aria-label="Semaine précédente" onClick={() => setLundi(decaler(lundi, -7))}>
+          <ChevronLeft aria-hidden size={18} />
         </button>
+        <h2 className="font-extrabold" aria-live="polite">
+          Semaine du {fmt(jours[0], { day: "numeric", month: jours[0].slice(5, 7) === jours[6].slice(5, 7) ? undefined : "short" })} au {fmt(jours[6], { day: "numeric", month: "long" })}
+        </h2>
+        <button type="button" className="bouton compact !px-2 pointer-coarse:min-w-11" aria-label="Semaine suivante" onClick={() => setLundi(decaler(lundi, 7))}>
+          <ChevronRight aria-hidden size={18} />
+        </button>
+        {!semaineCourante && (
+          <button type="button" className="bouton pilule compact !px-3 text-xs" onClick={() => setLundi(lundiDe(jour))}>
+            Cette semaine
+          </button>
+        )}
       </div>
-      {message && (
-        <p role="status" className="texte-doux text-sm">
-          {message}
-        </p>
-      )}
       {agenda?.erreur && (
         <p className="text-sm" style={{ color: "var(--attention)" }}>
           Agenda injoignable : les rendez-vous ne s&apos;affichent pas.
@@ -182,7 +163,7 @@ export default function SemaineAgenda({ version = 0 }: { version?: number }) {
         ))}
       </p>
 
-      <div className="-mx-1 overflow-x-auto px-1" tabIndex={0} role="region" aria-label="Semaine heure par heure">
+      <div ref={grille} className="-mx-1 overflow-x-auto px-1" tabIndex={0} role="region" aria-label="Semaine heure par heure">
         <div className="grid min-w-[42rem] grid-cols-[2.75rem_repeat(7,minmax(0,1fr))]">
           {/* En-têtes des jours */}
           <span />

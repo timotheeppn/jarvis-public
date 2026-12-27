@@ -3,7 +3,6 @@ import Link from "next/link";
 import { cache, type ReactNode, Suspense } from "react";
 
 import { carte, CartesDroite, CartesGauche, CartesTelephone, type Lectures } from "@/components/AccueilCartes";
-import { AgendaDuJour } from "@/components/AgendaDuJour";
 import ApiAbsente from "@/components/ApiAbsente";
 import CoeurJarvis from "@/components/CoeurJarvis";
 import DeuxVues from "@/components/DeuxVues";
@@ -176,7 +175,7 @@ type Props = { searchParams: Promise<{ date?: string }> };
 
 /**
  * Page d'accueil : trois visuels au choix sur PC et iPad en paysage (lib/accueil.ts), Jarvis et ses six
- * domaines, Jarvis entouré des 7 onglets, ou le tableau de bord ; sur téléphone, la nébuleuse puis les
+ * domaines, Jarvis entouré des mêmes domaines en cartes, ou le tableau de bord ; sur téléphone, la nébuleuse puis les
  * cartes des onglets.
  * Rendu serveur à chaque requête (`force-dynamic`) : les chiffres clés reflètent toujours la
  * base. Les proportions (nombre d'or, part du chat) sont dans `globals.css`, pas ici.
@@ -200,7 +199,7 @@ export default async function PageAujourdhui({ searchParams }: Props) {
       apiJarvis<CartesAccueil>("accueil"),
     ]);
     objectifs = liste.objectifs.filter((o) => o.statut === "actif");
-    lectures = { accueil: cartes, bilan: lireBilan, pilote: lirePilote, masquees: await pagesMasquees() };
+    lectures = { jour, objectifs, accueil: cartes, bilan: lireBilan, pilote: lirePilote, masquees: await pagesMasquees() };
     // Aujourd'hui seulement : deux vues (DeuxVues). En haut, le visuel choisi dans Personnalisation ;
     // en bas, les 8 grandes cartes avec leurs aperçus (sur téléphone, les cartes des onglets). Pour
     // un autre jour, l'accueil Jarvis seul.
@@ -510,32 +509,29 @@ export default async function PageAujourdhui({ searchParams }: Props) {
     </>
   );
   if (!bas) return <div className="flex flex-col">{jarvis}</div>;
-  const instant = { ...instantDe(new Date()), jour: jour.date };
   return (
-    <AgendaDuJour instant={instant} seulementTelephone={visuel === "jarvis"}>
-      <DeuxVues
-        haut={
-          visuel === "jarvis" ? (
-            jarvis
-          ) : (
-            <div className="nebuleuse-cartes vue-telephone">
-              {entete}
-              <div className="modules">
-                <CoeurJarvis suggestions={jour.messages} />
-                <nav aria-label="Onglets de gauche" className="module gauche">
-                  <CartesGauche l={lectures} />
-                </nav>
-                <nav aria-label="Onglets de droite" className="module droite">
-                  <CartesDroite l={lectures} />
-                </nav>
-              </div>
-              <LiensAccueil progression={jour.progression} />
+    <DeuxVues
+      haut={
+        visuel === "jarvis" ? (
+          jarvis
+        ) : (
+          <div className="nebuleuse-cartes vue-telephone">
+            {entete}
+            <div className="modules">
+              <CoeurJarvis suggestions={jour.messages} />
+              <nav aria-label="Domaines de gauche" className="module gauche">
+                <CartesGauche l={lectures} />
+              </nav>
+              <nav aria-label="Domaines de droite" className="module droite">
+                <CartesDroite l={lectures} />
+              </nav>
             </div>
-          )
-        }
-        bas={bas}
-        telephone={<CartesTelephone l={lectures} />}
-      />
-    </AgendaDuJour>
+            <LiensAccueil />
+          </div>
+        )
+      }
+      bas={bas}
+      telephone={<CartesTelephone l={lectures} />}
+    />
   );
 }

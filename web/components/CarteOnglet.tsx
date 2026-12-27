@@ -4,15 +4,15 @@ import { LienAnime } from "@/components/Liens";
 import MiniCourbe from "@/components/MiniCourbe";
 import { duree } from "@/lib/ecran";
 import { PAGES } from "@/lib/pages";
-import type { Bilan, CartesAccueil, TableauPilote } from "@/lib/types";
+import type { Aujourdhui, Bilan, CartesAccueil, Objectif, TableauPilote } from "@/lib/types";
 
-export type DonneesOnglets = { accueil?: CartesAccueil | null; bilan?: Bilan | null; pilote?: TableauPilote | null };
+export type DonneesOnglets = { accueil?: CartesAccueil | null; bilan?: Bilan | null; pilote?: TableauPilote | null; jour?: Aujourdhui; objectifs?: Objectif[] };
 export type ContenuOnglet = { valeur?: string; detail?: string; corps?: ReactNode };
 /** Rang de la carte : 1, la plus grande. Donne la taille du chiffre (globals.css, suite de Fibonacci). */
 export type Taille = 1 | 2 | 3 | 4;
 
 /**
- * Carte d'un onglet principal sur l'accueil : nom, chiffre clé, précision, puis un petit graphe ou une
+ * Carte d'une page sur l'accueil : nom, chiffre clé, précision, puis un petit graphe ou une
  * liste poussés en bas. Le lien (nom, valeur, détail) est étiré sur toute la carte ; le contenu reste
  * en dehors. Sans donnée (lecture en cours ou en erreur) : le résumé de la page.
  */
@@ -61,7 +61,7 @@ export function Lignes({ nom, lignes }: { nom: string; lignes: { cle: string | n
 const dans = (jours: number) => (jours < 0 ? "en retard" : jours === 0 ? "aujourd'hui" : jours === 1 ? "demain" : `${jours} j`);
 
 /** Chiffre clé, précision et petit graphe d'un onglet ; `{}` si ses données manquent. */
-export function contenuOnglet(slug: string, { accueil, bilan, pilote }: DonneesOnglets): ContenuOnglet {
+export function contenuOnglet(slug: string, { accueil, bilan, pilote, jour, objectifs }: DonneesOnglets): ContenuOnglet {
   switch (slug) {
     case "ecole": {
       if (!accueil) return {};
@@ -126,6 +126,33 @@ export function contenuOnglet(slug: string, { accueil, bilan, pilote }: DonneesO
     case "concentration": {
       if (!accueil) return {};
       return { valeur: duree(accueil.concentration.aujourdhui_min), detail: "aujourd'hui", corps: <MiniCourbe valeurs={accueil.concentration.serie_14j} /> };
+    }
+    case "objectifs": {
+      if (!objectifs) return {};
+      const retard = objectifs.filter((o) => o.etat !== "ok").length;
+      return {
+        valeur: objectifs.length ? `${objectifs.length} actif${objectifs.length > 1 ? "s" : ""}` : "Aucun",
+        detail: retard ? `${retard} en retard` : objectifs.length ? "tous en bonne voie" : "crée ton premier objectif",
+        corps: objectifs.length > 0 && <Lignes nom="Avancement des objectifs" lignes={objectifs.slice(0, 4).map((o) => ({ cle: o.id, texte: o.titre, fin: `${Math.round(o.avancement * 100)} %`, alerte: o.etat !== "ok" }))} />,
+      };
+    }
+    case "projet-perso": {
+      if (!accueil) return {};
+      const { faites, total, prochaines } = accueil.nlh_todo;
+      return {
+        valeur: `${faites}/${total}`,
+        detail: prochaines[0] ? `NLH, ensuite : ${prochaines[0].libelle}` : "tâches NLH faites",
+        corps: <Barre part={total ? faites / total : 0} libelle={`${faites} tâches NLH faites sur ${total}`} />,
+      };
+    }
+    case "journal": {
+      if (!jour) return {};
+      const { fait, total } = jour.progression;
+      return {
+        valeur: `${fait}/${total}`,
+        detail: fait < total ? `reste : ${jour.champs.filter((c) => !c.rempli).map((c) => c.libelle.replace(/^(le |la |les |l')/, "")).join(", ")}` : "journée complète",
+        corps: <Barre part={total ? fait / total : 0} libelle={`${fait} champs sur ${total} remplis`} />,
+      };
     }
     default:
       return {};

@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.repositories import objectifs as repo
+from src.services import examens
 from src.services import plan_revisions as calcul
 
 log = logging.getLogger(__name__)
@@ -214,7 +215,8 @@ def seances_prevues(
     prevues = []
     for nom, plan in (plans() if plans_charges is None else plans_charges).items():
         faits = bilan(conn, nom, plan, jour - dt.timedelta(days=1)).faits
-        prevues += calcul.projeter(plan, faits, jour).jours.get(jour.isoformat(), [])
+        dates = examens.dates(conn, jour, set(calcul.prevu(plan)))
+        prevues += calcul.projeter(plan, faits, jour, dates).jours.get(jour.isoformat(), [])
     return prevues
 
 
@@ -304,9 +306,11 @@ def resume(
         creees = conn.execute(
             "SELECT 1 FROM revisions_taches WHERE plan = ? AND jour = ? LIMIT 1", (nom, iso)
         ).fetchone()
-        suite = calcul.projeter(plan, espere, jour + dt.timedelta(days=1) if creees else jour)
-        a_jour = calcul.projeter(plan, b.faits, jour).a_jour
         prevu = calcul.prevu(plan)
+        dates = examens.dates(conn, jour, set(prevu))
+        lendemain = jour + dt.timedelta(days=1)
+        suite = calcul.projeter(plan, espere, lendemain if creees else jour, dates)
+        a_jour = calcul.projeter(plan, b.faits, jour).a_jour
         source = plan.get("source") or ""
         resumes.append(
             {

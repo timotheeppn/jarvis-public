@@ -12,7 +12,8 @@ Durée d'une tâche : celle écrite dans le titre (« (1 h 30) », « ~2h ») ou
 (« durée estimée : 90 min », posée par la note du jour), sinon 30 min. Une tâche longue peut être
 coupée en plusieurs sessions (25 min au moins chacune, 2 h au plus d'affilée) ; 10 min de battement
 entre deux sessions et autour des rendez-vous (20 min de trajet autour d'un kiné, d'un médecin…,
-règle R-TRAJET). Les examens ne sont pas placés (ce sont des rendez-vous, pas du travail).
+règle R-TRAJET). Les examens ne sont pas placés : leur heure, lue au besoin dans le titre, bloque le
+plan, et les révisions de l'UV passent avant (`examens.py`).
 
 Un rendez-vous ajouté après coup qui chevauche une session à venir fait refaire le plan (règle
 R-CONFLIT, `en_conflit`, vérifiée par src/services/journee.py et à la validation d'une note).
@@ -38,7 +39,7 @@ from dataclasses import dataclass
 
 from src.cerveau import regles
 from src.cerveau.analyse import _DUREES
-from src.services import habitudes
+from src.services import examens, habitudes
 
 PAUSES = ((dt.time(12, 0), dt.time(13, 0)), (dt.time(19, 0), dt.time(20, 0)))
 BATTEMENT = 10  # minutes, entre deux sessions et autour d'un rendez-vous
@@ -159,25 +160,38 @@ def placer(
 
 def taches_a_placer(conn: sqlite3.Connection, jour: dt.date) -> list[dict]:
     """Tâches ouvertes, sans heure fixe, commencées (ou sans début), hors examens et hors tâches
-    retirées du plan ce jour-là. Une révision porte `avant`, la minute du couvre-feu."""
-    limite = _min(regles.reglage(conn, "couvre_feu"))
+    retirées du plan ce jour-là. Une révision porte `avant`, la minute à ne pas dépasser : le
+    couvre-feu, ou le début de l'examen de cette UV."""
+    couvre_feu = _min(regles.reglage(conn, "couvre_feu"))
+    du_jour = [e for e in _examens(conn, jour) if e.debut is not None]
     lignes = conn.execute(
         """SELECT id, titre, description, priorite, date_echeance,
-                  id IN (SELECT tache_id FROM revisions_taches) AS revision FROM taches
+                  (SELECT coalesce(uv, '') FROM revisions_taches WHERE tache_id = taches.id) AS uv
+           FROM taches
            WHERE statut IN ('todo', 'en_cours') AND heure_debut IS NULL
              AND coalesce(genre, '') != 'examen'
              AND (date_debut IS NULL OR substr(date_debut, 1, 10) <= :jour)
              AND id NOT IN (SELECT tache_id FROM plan_creneaux WHERE date = :jour AND statut = 'retire')""",
         {"jour": jour.isoformat()},
     )
-    return [{**dict(r), "avant": limite if r["revision"] else None} for r in lignes]
+
+    def avant(uv: str | None) -> int | None:
+        if uv is None:  # pas une révision
+            return None
+        return min([couvre_feu, *(e.debut - BATTEMENT for e in du_jour if uv and e.concerne(uv))])
+
+    return [{**dict(r), "avant": avant(r["uv"])} for r in lignes]
+
+
+def _examens(conn: sqlite3.Connection, jour: dt.date) -> list[examens.Examen]:
+    return [e for e in examens.a_venir(conn, jour) if e.date == jour.isoformat()]
 
 
 def occupations(
     conn: sqlite3.Connection, jour: dt.date, evenements: list[dict], trajet: bool = True
 ) -> list[Intervalle]:
-    """Rendez-vous de l'agenda (hors sessions du plan), de la table `rendez_vous`, et tâches à heure
-    fixe ce jour-là. Les journées entières ne bloquent rien. Un rendez-vous à l'extérieur (kiné,
+    """Rendez-vous de l'agenda (hors sessions du plan), de la table `rendez_vous`, tâches à heure
+    fixe et examens de ce jour-là. Les journées entières ne bloquent rien. Un rendez-vous à l'extérieur (kiné,
     médecin…) garde du temps de trajet avant et après (règle R-TRAJET), sauf `trajet=False`."""
     iso = jour.isoformat()
     occupes: list[Intervalle] = []
@@ -206,6 +220,9 @@ def occupations(
     ):
         a = _min(r[0])
         ajouter(a, _min(r[1]) if r[1] else a + regles.DUREE_RDV_DEFAUT, r[2])
+    for e in _examens(conn, jour):
+        if e.debut is not None:
+            ajouter(e.debut, e.fin, e.texte)
     return occupes
 
 

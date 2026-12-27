@@ -3,7 +3,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { resumeAgenda } from "@/components/AgendaDuJour";
 import BoutonDiscussion from "@/components/BoutonDiscussion";
 import ChronoVue from "@/components/ChronoVue";
 import { AFaire, type Donnees, Statut, useJournee } from "@/components/Journee";
@@ -12,7 +11,7 @@ import LiensAccueil from "@/components/LiensAccueil";
 import Meteo from "@/components/Meteo";
 import Ruban from "@/components/Ruban";
 import TitreJour from "@/components/TitreJour";
-import type { Instant } from "@/lib/ecran";
+import { type Instant, resumeAgenda } from "@/lib/ecran";
 import type { Aujourdhui } from "@/lib/types";
 
 /**
@@ -48,8 +47,8 @@ export default function TableauDeBord({ donnees, instant, aujourdhui, masquees, 
         <div className="groupe colonne" style={{ flexGrow: 1.618 }}>
           <section aria-label="Agenda et tâches" data-onglet="agenda" data-taille={1} className="carte-onglet verre">
             <div className="tete-agenda">
-              <LienAnime href="/agenda" direction="droite" className="flex min-w-0 flex-col rounded-lg">
-                <span className="nom">Agenda</span>
+              <LienAnime href="/objectifs" direction="droite" className="flex min-w-0 flex-col rounded-lg">
+                <span className="nom">Agenda et objectifs</span>
                 <span className="sr-only"> : </span>
                 <span className="valeur truncate">{valeur}</span>
                 <span className="detail texte-doux">
@@ -91,7 +90,7 @@ export default function TableauDeBord({ donnees, instant, aujourdhui, masquees, 
           </div>
         </div>
       </div>
-      <LiensAccueil progression={aujourdhui.progression} />
+      <LiensAccueil pages={["journal", "projet-perso"]} />
     </div>
   );
 }

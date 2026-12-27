@@ -9,7 +9,7 @@ import { expect, test } from "./outils";
  * son seuil laisse de la marge, les deux autres notes sont stables.
  */
 
-const PAGES = ["/", "/journal", "/finances", "/agenda"];
+const PAGES = ["/", "/journal", "/finances", "/objectifs"];
 const SEUILS = { performance: 0.9, accessibility: 1, "best-practices": 1 };
 const PORT = 9333;
 

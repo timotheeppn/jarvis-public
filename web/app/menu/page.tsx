@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 // rangée, la première carte est 1,618 fois plus large que la seconde, ou l'inverse (`inverse`).
 const RANGEES: { h: 144 | 89 | 55; pages: string[]; inverse?: boolean }[] = [
   { h: 144, pages: ["note", "journal"] },
-  { h: 144, pages: ["agenda", "ecole"], inverse: true },
+  { h: 144, pages: ["objectifs", "ecole"], inverse: true },
   { h: 89, pages: ["pilote", "sport"] },
   { h: 89, pages: ["bilan", "finances"], inverse: true },
-  { h: 89, pages: ["objectifs", "projet-perso"] },
-  { h: 89, pages: ["revue", "cours"], inverse: true },
-  { h: 55, pages: ["automatisations", "memoire"] },
-  { h: 55, pages: ["systeme", "personnalisation"], inverse: true },
+  { h: 89, pages: ["projet-perso", "revue"] },
+  { h: 89, pages: ["cours", "memoire"], inverse: true },
+  { h: 55, pages: ["automatisations", "systeme"] },
+  { h: 55, pages: ["personnalisation"] },
 ];
 
 /** Menu du téléphone : toutes les pages sans onglet en bas, en cartes de tailles adaptées à leur usage. */

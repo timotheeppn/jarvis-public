@@ -3,9 +3,9 @@ import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 
+import { couloir } from "./couloirs";
 import { expect, test } from "./outils";
 
-const DOSSIER = path.resolve(__dirname, "../../data/e2e/revisions");
 const jour = (decalage: number) => {
   const d = new Date();
   d.setDate(d.getDate() + decalage);
@@ -16,9 +16,10 @@ const jour = (decalage: number) => {
 test("révisions : retard redistribué, temps noté à la main", async ({ page }, info) => {
   const nom = `Révisions ${info.project.name}`; // la base est partagée entre les appareils
   const uv = `MA${10 + ["ordinateur", "iphone", "ipad-portrait", "ipad-paysage"].indexOf(info.project.name)}`;
-  const fichier = path.join(DOSSIER, `${info.project.name}.json`);
+  const dossier = path.join(couloir(info.parallelIndex).dossier, "revisions");
+  const fichier = path.join(dossier, `${info.project.name}.json`);
   const seance = (id: string, code: string, titre: string) => ({ id, uv: code, titre, heures: 1 });
-  mkdirSync(DOSSIER, { recursive: true });
+  mkdirSync(dossier, { recursive: true });
   writeFileSync(
     fichier,
     JSON.stringify({

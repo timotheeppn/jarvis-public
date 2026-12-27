@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Doc et tests Python seuls : rien à revoir dans l'interface (ci.yml tourne toujours).
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "tests/**/test_*.py"
 
 permissions:
   contents: read

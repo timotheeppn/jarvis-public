@@ -100,7 +100,7 @@ Le vrai Jarvis (API 8521, interface 8520, Radicale 5232) tourne depuis `~/Jarvis
 ```bash
 env/bin/python -m pytest -q                       # API, services, cerveau, migrations
 cd web && npm run typecheck && npm run test:unit
-PYTHON=env/bin/python npm run test:e2e         # parcours et écrans, ports 8540/8541 : Jarvis peut rester allumé
+PYTHON=env/bin/python npm run test:e2e         # parcours et écrans, ports 8540 à 8547 : Jarvis peut rester allumé
 ```
 
 ## Documentation

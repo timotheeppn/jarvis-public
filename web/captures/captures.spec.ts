@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { couloir } from "../e2e/couloirs";
 import { test } from "../e2e/outils";
 
 // Deux thèmes : sombre « Obsidienne et ambre » et clair « Graphite et lavande » (défaut).
@@ -17,14 +18,15 @@ const PAGES = [
   { nom: "screenpad", adresse: "/ecran", bande: true },
 ];
 const DOSSIER = path.resolve(__dirname, "../../docs/images");
+const COULOIR = couloir(0); // un seul couloir (playwright.captures.config.ts)
 const SAVOIRS_DEMO = "web/captures/savoirs";
 const iso = (jours: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + jours * 86_400_000));
 
 test.beforeAll(async ({ request }) => {
-  const h = { Origin: "http://127.0.0.1:8540" };
-  const api = (chemin: string, data: object) => request.post(`http://127.0.0.1:8540/api/jarvis${chemin}`, { headers: h, data });
-  const existants = await (await request.get("http://127.0.0.1:8540/api/jarvis/objectifs")).json();
+  const h = { Origin: COULOIR.web };
+  const api = (chemin: string, data: object) => request.post(`/api/jarvis${chemin}`, { headers: h, data });
+  const existants = await (await request.get("/api/jarvis/objectifs")).json();
   if (JSON.stringify(existants).includes("semi-marathon")) return; // déjà rempli par l'autre appareil
   const obj = await (await api("/objectifs", { titre: "Courir un semi-marathon", domaine: "sport", date_cible: iso(90) })).json();
   for (const [titre, j] of [["Sortie longue de 12 km", 1], ["Séance de fractionné", 3]] as const)
@@ -46,8 +48,8 @@ async function remplirDemo(
   request: import("@playwright/test").APIRequestContext,
   api: (chemin: string, data: object) => Promise<import("@playwright/test").APIResponse>,
 ) {
-  const h = { Origin: "http://127.0.0.1:8540" };
-  const envoyer = (methode: "put" | "patch", chemin: string, data: object) => request[methode](`http://127.0.0.1:8540/api/jarvis${chemin}`, { headers: h, data });
+  const h = { Origin: COULOIR.web };
+  const envoyer = (methode: "put" | "patch", chemin: string, data: object) => request[methode](`/api/jarvis${chemin}`, { headers: h, data });
   const sports = ["Salle de musculation", "Plein air · piste", "Plein air · vélo"];
   for (let j = -13; j <= 0; j++) {
     const seances = j % 2 === 0 ? [{ categorie: sports[(-j / 2) % 3], duree_min: 45 + ((-j * 7) % 30) }] : [];
@@ -59,7 +61,7 @@ async function remplirDemo(
   await api("/ecole/travaux", { genre: "devoir", titre: "DM de diagonalisation", date_echeance: iso(4) });
   await api("/ecole/travaux", { genre: "devoir", titre: "TP graphes : Dijkstra", date_echeance: iso(12) });
 
-  const t = await (await request.get("http://127.0.0.1:8540/api/jarvis/finances")).json();
+  const t = await (await request.get("/api/jarvis/finances")).json();
   await envoyer("patch", `/finances/lignes/${t.revenus_lignes[0].id}`, { montant_centimes: 165000 });
   for (const c of t.categories) {
     const montant = { Logement: 52000, Courses: 22000, Transport: 3500, Abonnements: 2500, Santé: 1500 }[c.nom as string];
@@ -72,7 +74,7 @@ async function remplirDemo(
     await api("/finances/epargne/projets", { nom, cible_centimes: cible, date_cible: date });
 
   // Les erreurs du démarrage des serveurs (API pas encore prête) ne vont pas dans la carte Logs
-  writeFileSync(path.resolve(__dirname, "../../data/e2e/jarvis.log"), "");
+  writeFileSync(COULOIR.env.JARVIS_LOG_FILE, "");
   // Cours factices (captures/savoirs) indexés, puis une pochette de révision
   const script = [
     "from src.database.connection import db_session",
@@ -83,7 +85,7 @@ async function remplirDemo(
   ].join("\n");
   execFileSync(process.env.PYTHON ?? "python", ["-c", script], {
     cwd: path.resolve(__dirname, "../.."),
-    env: { ...process.env, JARVIS_DB: "data/e2e/jarvis-e2e.db", JARVIS_SAVOIRS_DOSSIERS: SAVOIRS_DEMO, JARVIS_OBSIDIAN: "data/e2e/obsidian", JARVIS_IA: "0", JARVIS_LOG_FILE: path.resolve(__dirname, "../../data/e2e/jarvis.log") },
+    env: { ...process.env, ...COULOIR.env, JARVIS_SAVOIRS_DOSSIERS: SAVOIRS_DEMO },
   });
 }
 

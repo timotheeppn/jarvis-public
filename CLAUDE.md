@@ -23,7 +23,7 @@ env/bin/python -m pytest -q                          # tests Python (base tempor
 env/bin/ruff check src scripts main.py tests && env/bin/ruff format src scripts main.py tests
 env/bin/vulture src main.py --min-confidence 80      # code mort (bloquant en CI)
 cd web && npm run typecheck && npm run test:unit
-cd web && PYTHON=env/bin/python npx playwright test --trace off   # e2e, ports 8540/8541, base jetable
+cd web && PYTHON=env/bin/python npx playwright test --trace off   # e2e, 4 couloirs en parallèle (E2E_COULOIRS=1 pour un seul)
 scripts/dev.sh                                       # Jarvis de dev : http://localhost:8530 (iPhone : https://<pc>.ts.net:8444)
 scripts/dev.sh copie                                 # rafraîchit la base de dev depuis la vraie
 ```
@@ -34,7 +34,7 @@ scripts/dev.sh copie                                 # rafraîchit la base de de
 |---|---|---|---|
 | **Vrai Jarvis** (celui de Tim, iPhone compris) | `~/Jarvis`, toujours sur `origin/main` | 8520 / 8521 | `~/.local/share/jarvis/jarvis.db` |
 | **Dev** (`scripts/dev.sh`, badge DEV) | ce dépôt, branche en cours | 8530 / 8531 | `data/dev/jarvis.db`, copie de la vraie |
-| **Tests e2e** | ce dépôt | 8540 / 8541 | `data/e2e/`, jetable |
+| **Tests e2e** | ce dépôt | 8540 à 8547 (2 par couloir, `web/e2e/couloirs.ts`) | `data/e2e/<couloir>/`, jetable |
 
 - On développe et on teste **uniquement** dans ce dépôt. Ne jamais modifier `~/Jarvis` ni la vraie base.
 - Le vrai Jarvis se met à jour **après fusion dans main** : `scripts/mettre-a-jour.sh` (sauvegarde, migrations, relance). Ne le lancer que si Tim l'a demandé ou autorisé.
@@ -52,7 +52,8 @@ Projets Playwright : `ordinateur`, `iphone`, `ipad-portrait`, `ipad-paysage`. Su
 - **Interface** : mobile d'abord (cibles 44 px, champs 16 px, zones sûres), thèmes clair et sombre, jetons de `web/app/globals.css` (`docs/design.md`). Toute page doit passer `web/e2e/ecrans.spec.ts`, `accessibilite.spec.ts` (axe, WCAG 2.2 AA) et garder ses notes Lighthouse (`lighthouse.spec.ts`).
 - **Langue** : noms du domaine, textes, commentaires et commits en français. Commits `type(portée): message` (feat, fix, refactor, docs, test, chore, ci).
 - **Simplicité** : pas de nouvelle dépendance sans nécessité ; supprimer le code mort plutôt que le garder « au cas où » ; mettre à jour `CHANGELOG.md` (« Non publié ») et la doc quand le comportement visible change.
-- **Flux** : une branche par sujet, PR vers `main`, fusion *squash* quand la CI (`ci.yml`, `web.yml`) est verte. Si la CI ne tourne pas, `scripts/verifier.sh` vert (dit dans la PR) la remplace.
+- **Tests e2e** : importer `test` de `web/e2e/outils.ts`, jamais d'adresse ni de port en dur (`baseURL`) ; un fichier ne compte pas sur ce qu'un autre a laissé dans la base. Pendant le travail, lancer les fichiers concernés (`npx playwright test journal`) ; la CI passe la série complète.
+- **Flux** : une branche par sujet, PR vers `main`, fusion *squash* quand la CI (`ci.yml`, et `web.yml` sauf doc seule) est verte. Si la CI ne tourne pas, `scripts/verifier.sh` vert (dit dans la PR) la remplace.
 
 ## Héritage
 

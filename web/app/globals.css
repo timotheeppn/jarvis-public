@@ -438,6 +438,7 @@ button:focus-visible {
     /* côtés égaux, centre = phi × côté (≈ 27,6 % / 44,8 % / 27,6 %) ; « fr » n'accepte pas var(), d'où le calcul */
     --hud-cote: calc((100% - 2 * var(--hud-ecart)) / (2 + var(--phi)));
     grid-template-columns: var(--hud-cote) calc(var(--hud-cote) * var(--phi)) var(--hud-cote);
+    grid-template-rows: minmax(0, 1fr); /* un écran pile, même cartes pleines : sinon la discussion sort par le bas */
   }
   .hud-cote {
     display: grid;

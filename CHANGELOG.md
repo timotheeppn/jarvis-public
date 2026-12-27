@@ -61,6 +61,12 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 ### Corrigé (mise à jour)
 - **Mise à jour après la suppression d'une page** : la construction efface d'abord les types générés de l'ancienne version, qui la faisaient échouer.
 
+### Corrigé (accueil)
+- **Fenêtre de PC basse et accueil bien rempli** : la barre de discussion reste dans l'écran, le bouton « Envoyer » ne sort plus par le bas.
+
+### Tests
+- **Tests e2e deux fois plus rapides** : quatre couloirs en parallèle, chacun avec son API, son interface et sa base (`web/e2e/couloirs.ts`). `parcours.spec.ts` est découpé par domaine, et une PR de doc seule ne les lance plus.
+
 ### Ajouté (météo)
 - **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.
 

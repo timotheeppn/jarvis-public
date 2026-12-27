@@ -4,13 +4,12 @@ import { PAGES } from "../lib/pages";
 
 /** Cas limites d'affichage : très petit téléphone, téléphone couché, mots plus longs que l'écran. */
 
-const ORIGINE = "http://127.0.0.1:8540";
 const LONG = `${"Anticonstitutionnellement".repeat(4)} et la suite d'un titre très long`;
 
-test("petit écran et mots très longs : rien ne sort de l'écran", async ({ page, request }) => {
+test("petit écran et mots très longs : rien ne sort de l'écran", async ({ page, request, baseURL }) => {
   test.setTimeout(90_000);
   const api = async (methode: "post" | "patch" | "delete", chemin: string, data?: object) => {
-    const r = await request[methode](`${ORIGINE}/api/jarvis${chemin}`, { headers: { Origin: ORIGINE }, data });
+    const r = await request[methode](`/api/jarvis${chemin}`, { headers: { Origin: baseURL! }, data });
     expect(r.ok(), `${methode} ${chemin}`).toBe(true);
     return methode === "delete" ? null : r.json();
   };

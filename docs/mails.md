@@ -63,6 +63,8 @@ Chaque boîte a son propre mot de passe d'application, créé depuis son compte 
 3. À chaque rafraîchissement du widget (environ 10 min, iOS décide), chaque nouvelle notification de Jarvis devient une notification iOS ; celles de GitHub tiennent en une seule. Le premier passage ne notifie rien : il note seulement où il en est.
 4. Lancer le script à la main (ou toucher le widget) montre la liste : les messages de Jarvis d'abord, puis ce qu'il y a à voir, puis GitHub regroupé par dépôt. Le rond marque comme lu ; toucher une ligne montre le détail, « Ouvrir » et « Annuler le RDV ».
 
+<p align="center"><img src="images/release/notifications-iphone.png" alt="Liste des notifications sur iPhone, en clair et en sombre (exemples inventés)" width="560"></p>
+
 Le script ne se met pas à jour seul : après un changement, recoller le fichier dans Scriptable (en gardant l'adresse `JARVIS`). La mise en forme est testée dans `web/lib/scriptable.test.ts`.
 
 API : `GET /api/v1/notifications?non_lues=true&limite=30`, `POST /api/v1/notifications/{id}/lue`, `POST /api/v1/notifications/lues`, `POST /api/v1/notifications/{id}/annuler`.

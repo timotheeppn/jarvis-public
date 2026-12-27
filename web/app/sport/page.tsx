@@ -17,7 +17,7 @@ export default async function PageSport() {
     throw e;
   }
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <div>
         <RetourAujourdhui />
       </div>

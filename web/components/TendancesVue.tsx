@@ -11,15 +11,15 @@ export default function TendancesVue({ t }: { t: Tendances }) {
       <h2 id="titre-tendances" className="font-extrabold">
         Tes cibles et tes tendances
       </h2>
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Cibles de la semaine">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="Cibles de la semaine">
         {actuelle.compteurs.map((c) => {
           const suite = passees.flatMap((s) => s.compteurs.filter((x) => x.code === c.code));
           const tenues = suite.filter((x) => x.atteint).length;
           return (
             <li key={c.code} className="flex min-w-0 flex-col gap-0.5">
               <span className="texte-doux text-sm">{c.nom}</span>
-              <span className="text-lg font-bold tabular-nums" style={c.atteint ? { color: "var(--ok)" } : undefined}>
-                {c.fait} <span className="texte-doux text-sm font-normal">sur {c.cible}</span>
+              <span className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold tabular-nums" style={c.atteint ? { color: "var(--ok)" } : undefined}>
+                <span className="whitespace-nowrap">{c.fait}</span> <span className="texte-doux text-sm font-normal whitespace-nowrap">sur {c.cible}</span>
               </span>
               {suite.length > 0 && (
                 <span className="texte-doux text-xs">

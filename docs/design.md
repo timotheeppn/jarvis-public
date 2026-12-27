@@ -42,6 +42,7 @@ Les paliers `sm:`, `md:`, `lg:` et `xl:` de Tailwind sont redéfinis en tête de
 
 Règles :
 
+- **Deux colonnes au nombre d'or** (1,618 : 1) : `lg:grid-cols-phi`, ou `lg:grid-cols-phi-inverse` quand la grande est à droite. L'essentiel de la page va dans la grande colonne, ce qu'on règle ou consulte moins dans la petite. C'est une convention pour garder les mêmes proportions partout, pas une loi de la beauté : quatre chiffres clés restent en colonnes égales, et les écarts suivent l'échelle de Tailwind. Un graphe de la grande colonne prend `grand` (`Barres.tsx`) pour garder ses légendes à la taille des autres.
 - **Cibles de 44 × 44 px au doigt** (`pointer: coarse`). Une commande compacte prend la classe `compact`, qui ne la réduit qu'à la souris. Ne pas utiliser `!min-h-*` : l'`!important` de Tailwind empêche tout rattrapage au doigt. Une icône seule prend `pointer-coarse:size-11`.
 - **Champs à 16 px au doigt**, sinon Safari iOS zoome à chaque saisie (règle `.champ` en fin de `globals.css`).
 - **Survol réservé aux souris** : les `:hover` maison vont sous `@media (hover: hover)` (les `hover:` de Tailwind le font déjà). Rien d'important ne doit vivre seulement dans un `title`.

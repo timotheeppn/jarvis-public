@@ -30,6 +30,15 @@
   }
 }
 
+/* Deux colonnes au nombre d'or, l'essentiel dans la grande : `lg:grid-cols-phi` (grande à gauche),
+   `lg:grid-cols-phi-inverse` (grande à droite). « fr » n'accepte pas var(--phi) : valeur écrite ici seulement. */
+@utility grid-cols-phi {
+  grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+}
+@utility grid-cols-phi-inverse {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr);
+}
+
 /* Mise en page « HUD » de l'accueil (un seul écran, trois colonnes) : écran large ET assez haut.
    iPad Air 13" en paysage (1366 × 1024) et ordinateur, pas l'iPad en portrait (1024 de large). */
 @custom-variant hud (@media (min-width: 80rem) and (min-height: 43rem));

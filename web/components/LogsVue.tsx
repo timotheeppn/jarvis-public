@@ -46,6 +46,7 @@ export default function LogsVue({ initial }: { initial: JournalLogs }) {
     }
   }
 
+  const commandes = initial.commandes ?? [];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -72,51 +73,56 @@ export default function LogsVue({ initial }: { initial: JournalLogs }) {
           <Copy aria-hidden size={15} /> Copier
         </button>
       </div>
-      {initial.commandes && initial.commandes.length > 0 && (
-        <details className="verre bloc p-4" open>
-          <summary className="flex min-h-11 cursor-pointer items-center text-xs font-bold tracking-widest uppercase texte-doux">Commandes à copier (depuis ton ordinateur)</summary>
-          <ul className="mt-2 flex flex-col gap-3" aria-label="Commandes à copier">
-            {initial.commandes.map((c) => (
-              <LigneCommande key={c.commande} titre={c.titre} commande={c.commande} />
-            ))}
-          </ul>
-        </details>
-      )}
-      <p className="texte-doux text-xs">
-        Fichier : <code className="break-all">{journal.fichier}</code> · {journal.entrees.length} entrée{journal.entrees.length > 1 ? "s" : ""}, la plus récente en haut.
-      </p>
-      {erreur && (
-        <p role="alert" className="text-sm" style={{ color: "var(--alerte)" }}>
-          {erreur}
-        </p>
-      )}
-      <p role="status" className="text-sm texte-doux empty:hidden">
-        {info}
-      </p>
-      {journal.entrees.length === 0 ? (
-        <p className="texte-doux text-sm">Rien dans le journal pour ce filtre.</p>
-      ) : (
-        <ol className="verre bloc flex flex-col divide-y divide-[var(--bord-verre)] p-2 font-mono text-xs" aria-label="Lignes du journal" reversed>
-          {[...journal.entrees].reverse().map((e, i) => (
-            <li key={`${e.date}-${i}`} className="flex flex-col gap-1 px-2 py-1.5">
-              <p className="flex flex-wrap gap-x-2">
-                <span className="tabular-nums texte-doux">{e.date}</span>
-                <span className="font-bold" style={{ color: COULEUR[e.niveau] }}>
-                  {NOM[e.niveau] ?? e.niveau}
-                </span>
-                <span className="texte-doux">{e.source.replace(/^jarvis\./, "")}</span>
-                <span className="min-w-0 break-words">{e.message}</span>
-              </p>
-              {e.trace && (
-                <details>
-                  <summary className="cursor-pointer texte-doux">Trace</summary>
-                  <pre className="overflow-x-auto whitespace-pre-wrap">{e.trace}</pre>
-                </details>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
+      {/* Grand écran : les commandes à gauche, le journal en grand à droite (nombre d'or). */}
+      <div className={`grid grid-cols-1 items-start gap-4 ${commandes.length > 0 ? "lg:grid-cols-phi-inverse" : ""}`}>
+        {commandes.length > 0 && (
+          <details className="verre bloc min-w-0 p-4" open>
+            <summary className="flex min-h-11 cursor-pointer items-center text-xs font-bold tracking-widest uppercase texte-doux">Commandes à copier (depuis ton ordinateur)</summary>
+            <ul className="mt-2 flex flex-col gap-3" aria-label="Commandes à copier">
+              {commandes.map((c) => (
+                <LigneCommande key={c.commande} titre={c.titre} commande={c.commande} />
+              ))}
+            </ul>
+          </details>
+        )}
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="texte-doux text-xs">
+            Fichier : <code className="break-all">{journal.fichier}</code> · {journal.entrees.length} entrée{journal.entrees.length > 1 ? "s" : ""}, la plus récente en haut.
+          </p>
+          {erreur && (
+            <p role="alert" className="text-sm" style={{ color: "var(--alerte)" }}>
+              {erreur}
+            </p>
+          )}
+          <p role="status" className="text-sm texte-doux empty:hidden">
+            {info}
+          </p>
+          {journal.entrees.length === 0 ? (
+            <p className="texte-doux text-sm">Rien dans le journal pour ce filtre.</p>
+          ) : (
+            <ol className="verre bloc flex flex-col divide-y divide-[var(--bord-verre)] p-2 font-mono text-xs" aria-label="Lignes du journal" reversed>
+              {[...journal.entrees].reverse().map((e, i) => (
+                <li key={`${e.date}-${i}`} className="flex flex-col gap-1 px-2 py-1.5">
+                  <p className="flex flex-wrap gap-x-2">
+                    <span className="tabular-nums texte-doux">{e.date}</span>
+                    <span className="font-bold" style={{ color: COULEUR[e.niveau] }}>
+                      {NOM[e.niveau] ?? e.niveau}
+                    </span>
+                    <span className="texte-doux">{e.source.replace(/^jarvis\./, "")}</span>
+                    <span className="min-w-0 break-words">{e.message}</span>
+                  </p>
+                  {e.trace && (
+                    <details>
+                      <summary className="cursor-pointer texte-doux">Trace</summary>
+                      <pre className="overflow-x-auto whitespace-pre-wrap">{e.trace}</pre>
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

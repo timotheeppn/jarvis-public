@@ -277,7 +277,7 @@ export default function CoursVue({ tableau, fiche, q, resultats }: { tableau: Ta
   );
 
   return (
-    <div className={`grid grid-cols-1 gap-5 ${fiche ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.618fr)]" : ""}`}>
+    <div className={`grid grid-cols-1 gap-5 ${fiche ? "lg:grid-cols-phi-inverse" : ""}`}>
       {fiche && (
         <div className="min-w-0 lg:order-2">
           <Fiche f={fiche} />

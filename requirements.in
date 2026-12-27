@@ -5,4 +5,4 @@ uvicorn
 requests
 # Dictée vocale (Whisper sur le PC, gratuit, hors ligne). Modèle téléchargé au premier usage.
 faster-whisper
-av<19  # PyAV 19 retire `metadata_errors`, encore passé par faster-whisper 1.2.1
+av<20  # PyAV 19 retire `metadata_errors`, encore passé par faster-whisper 1.2.1

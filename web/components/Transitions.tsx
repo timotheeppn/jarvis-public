@@ -26,6 +26,9 @@ const inverse = (d?: Direction | null): Direction | undefined =>
 /** Dernière page de départ (« / » ou « /menu »), notée par la barre d'onglets : le bouton « Menu » du téléphone y ramène. */
 export const CLE_ORIGINE = "jarvis:origine";
 
+/** Page ouverte depuis l'accueil et vue où on l'a ouverte (« /journal 1 ») : le bouton « Menu » y ramène. */
+const CLE_DEPART = "jarvis:depart";
+
 // Sens de chaque navigation, gardé le temps de l'onglet pour rejouer le retour à l'envers.
 const CLE = "jarvis:directions";
 const lirePile = (): (Direction | null)[] => {
@@ -84,6 +87,12 @@ export default function Transitions({ children }: { children: ReactNode }) {
 
   // La nouvelle vue est affichée quand le chemin change : on libère la transition.
   useEffect(() => {
+    if (cheminAffiche.current === "/" && chemin !== "/")
+      try {
+        sessionStorage.setItem(CLE_DEPART, `${chemin} ${sessionStorage.getItem(CLE_VUE) === "2" ? "2" : "1"}`);
+      } catch {
+        /* stockage indisponible : le bouton « Menu » choisit la vue selon la page */
+      }
     cheminAffiche.current = chemin;
     enAttente.current?.();
     enAttente.current = null;
@@ -113,15 +122,16 @@ export default function Transitions({ children }: { children: ReactNode }) {
   );
 
   // Toujours à l'accueil (bouton « ← Menu »), quelle que soit la page d'où l'on vient :
-  // l'historique de Jarvis repart de zéro. On revient sur la vue où la page a sa carte (`vueDe`). Au
-  // téléphone, une page ouverte depuis le menu en cartes y retourne.
+  // l'historique de Jarvis repart de zéro. On revient sur la vue d'où la page a été ouverte, sinon
+  // sur celle où elle a sa carte (`vueDe`). Au téléphone, une page ouverte depuis le menu en cartes y retourne.
   const accueil = useCallback(() => {
     if (window.location.pathname === "/") return;
     ecrirePile([]);
     const page = PAGES.find((p) => `/${p.slug}` === window.location.pathname);
     let cible = "/";
     try {
-      sessionStorage.setItem(CLE_VUE, String(vueDe(page?.slug ?? "")));
+      const [ouverte, vue] = (sessionStorage.getItem(CLE_DEPART) ?? "").split(" ");
+      sessionStorage.setItem(CLE_VUE, ouverte === window.location.pathname ? vue : vueDe(page?.slug ?? ""));
       if (window.matchMedia(TELEPHONE).matches && sessionStorage.getItem(CLE_ORIGINE) === "/menu") cible = "/menu";
     } catch {
       /* stockage indisponible : l'accueil s'ouvre sur Jarvis */

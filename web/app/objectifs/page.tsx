@@ -2,12 +2,15 @@ import ApiAbsente from "@/components/ApiAbsente";
 import { RetourAujourdhui } from "@/components/Liens";
 import ObjectifsVue from "@/components/ObjectifsVue";
 import { ApiIndisponible, apiJarvis } from "@/lib/api";
+import { dateChoisie } from "@/lib/dates";
 import type { EtatNote } from "@/lib/cerveau";
 import type { ListeObjectifs } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function PageObjectifs() {
+/** `?vue=mois` : le mois d'abord ; `?date=` : un autre jour que celui-ci (plan, semaine ou mois). */
+export default async function PageObjectifs({ searchParams }: { searchParams: Promise<{ vue?: string; date?: string }> }) {
+  const { vue, date } = await searchParams;
   let liste: ListeObjectifs;
   let note: EtatNote;
   try {
@@ -22,7 +25,7 @@ export default async function PageObjectifs() {
         <RetourAujourdhui />
       </div>
       <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight">Objectifs</h1>
-      <ObjectifsVue initial={liste} note={note} />
+      <ObjectifsVue initial={liste} note={note} vueInitiale={vue === "mois" ? "mois" : "semaine"} jour={dateChoisie(date) ?? undefined} />
     </div>
   );
 }

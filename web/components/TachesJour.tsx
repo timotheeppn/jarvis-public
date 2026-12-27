@@ -1,7 +1,7 @@
 "use client";
 
-import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, List, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import BadgePriorite from "@/components/BadgePriorite";
 import { horaire, touche } from "@/lib/agenda";
@@ -196,33 +196,18 @@ function BadgeDate({ date, changer, libelle }: { date: string | null; changer: (
 // ─── Liste et calendrier ──────────────────────────────────────────────────────
 
 /**
- * Tâches hors objectif (celles de la note du jour et celles ajoutées ici), en deux vues :
- * - Liste : En retard (devoirs et priorités 1), Aujourd'hui, Prochainement (par jour), Sans date, puis,
- *   repliées, Pas faites (le reste du passé, sans alerte) et Terminées ;
- * - Calendrier : le mois, un point par jour chargé ; un jour choisi montre ses tâches et
- *   permet d'en ajouter une à cette date.
- * `version` change quand une tâche arrive d'ailleurs (validation dans la note) : on recharge.
- * `calendrier={false}` : liste seule (la page Objectifs a sa semaine au-dessus) ; `colonnes` : la
- * liste en trois colonnes sur tablette et ordinateur ; `surChangement` : prévenu après chaque action.
+ * Tâches hors objectif (celles de la note du jour et celles ajoutées ici), selon `vue` :
+ * - « liste », en trois colonnes sur tablette et ordinateur : En retard (devoirs et priorités 1),
+ *   Aujourd'hui, Prochainement (par jour), Sans date, puis, repliées, Pas faites (le reste du
+ *   passé, sans alerte) et Terminées ;
+ * - « mois » : le calendrier, avec les rendez-vous ; un jour choisi (`depart` d'abord) montre ses
+ *   tâches et permet d'en ajouter une à cette date.
+ * `version` change quand une tâche change ailleurs (note, autre vue) : on recharge.
+ * `surChangement` : prévenu après chaque action.
  */
-export default function TachesJour({
-  version = 0,
-  vueInitiale = "liste",
-  grand = false,
-  calendrier = true,
-  colonnes = false,
-  surChangement,
-}: {
-  version?: number;
-  vueInitiale?: "liste" | "calendrier";
-  grand?: boolean;
-  calendrier?: boolean;
-  colonnes?: boolean;
-  surChangement?: () => void;
-}) {
+export default function TachesJour({ vue, depart, version = 0, surChangement }: { vue: "liste" | "mois"; depart?: string; version?: number; surChangement?: () => void }) {
   const [taches, setTaches] = useState<Tache[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [vue, setVue] = useState<"liste" | "calendrier">(calendrier ? vueInitiale : "liste");
   const [finissantes, setFinissantes] = useState<Set<number>>(new Set());
   const [supprimee, setSupprimee] = useState<Tache | null>(null);
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -291,49 +276,29 @@ export default function TachesJour({
 
   const ajouter = (titre: string, date: string | null) => agir(() => envoyer("taches", "POST", { titre, date_echeance: date }));
 
-  const actions = { cocher, reporter, supprimer, jour, compacte: colonnes };
+  const actions = { cocher, reporter, supprimer, jour, compacte: vue === "liste" };
   const enCours = (t: Tache) => ouverte(t) || finissantes.has(t.id);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-44">
+      {vue === "liste" && (
+        <div>
           <h2 id="titre-taches-libres" className="text-xs font-bold tracking-widest uppercase texte-doux">
             Tâches
           </h2>
           <p className="texte-doux text-xs">Hors objectif : note du jour, devoirs, examens et celles ajoutées ici.</p>
         </div>
-        {calendrier && (
-        <div className="flex max-w-full shrink-0 flex-wrap rounded-xl border border-[var(--bord-verre)] p-0.5" role="group" aria-label="Vue des tâches">
-          {(
-            [
-              ["liste", "Liste", List],
-              ["calendrier", "Calendrier", CalendarDays],
-            ] as const
-          ).map(([cle, libelle, Icone]) => (
-            <button
-              key={cle}
-              type="button"
-              aria-pressed={vue === cle}
-              onClick={() => setVue(cle)}
-              className={`compact flex min-h-9 items-center gap-1.5 rounded-[10px] px-3 text-sm font-semibold pointer-coarse:min-h-11 ${vue === cle ? "bg-[var(--accent)] text-[var(--sur-accent)]" : "texte-doux"}`}
-            >
-              <Icone aria-hidden size={15} /> {libelle}
-            </button>
-          ))}
-        </div>
-        )}
-      </div>
+      )}
 
       {taches === null && !erreur && <p className="texte-doux text-sm">Chargement…</p>}
 
       {taches && vue === "liste" && (
         <>
           <SaisieRapide id="nouvelle-tache-libres" ajouter={ajouter} />
-          <VueListe taches={taches} enCours={enCours} finissantes={finissantes} colonnes={colonnes} {...actions} />
+          <VueListe taches={taches} enCours={enCours} finissantes={finissantes} {...actions} />
         </>
       )}
-      {taches && vue === "calendrier" && <VueCalendrier taches={taches} enCours={enCours} finissantes={finissantes} ajouter={ajouter} grand={grand} {...actions} />}
+      {taches && vue === "mois" && <VueCalendrier taches={taches} enCours={enCours} finissantes={finissantes} ajouter={ajouter} depart={depart} {...actions} />}
 
       {supprimee && (
         <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-[var(--verre-fort)] px-3 py-2 text-sm">
@@ -361,7 +326,7 @@ type Actions = {
 };
 type PropsVue = Actions & { taches: Tache[]; enCours: (t: Tache) => boolean; finissantes: Set<number> };
 
-function VueListe({ taches, enCours, finissantes, colonnes = false, ...actions }: PropsVue & { colonnes?: boolean }) {
+function VueListe({ taches, enCours, finissantes, ...actions }: PropsVue) {
   const { jour } = actions;
   const ouvertes = taches.filter(enCours);
   const passees = ouvertes.filter((t) => echeance(t) && echeance(t)! < jour);
@@ -375,9 +340,9 @@ function VueListe({ taches, enCours, finissantes, colonnes = false, ...actions }
 
   if (ouvertes.length + terminees.length === 0) return <p className="texte-doux text-sm">Aucune tâche. Ajoute la première ci-dessus.</p>;
   // Trois colonnes (tablette, ordinateur) : ce qui presse, ce qui vient, le reste. Une seule au téléphone.
-  const col = (contenu: React.ReactNode) => (colonnes ? <div className="flex min-w-0 flex-col gap-4">{contenu}</div> : contenu);
+  const col = (contenu: React.ReactNode) => <div className="flex min-w-0 flex-col gap-4">{contenu}</div>;
   return (
-    <div className={colonnes ? "grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3" : "flex flex-col gap-4"}>
+    <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
       {col(
         <>
           {enRetard.length > 0 && <Groupe titre="En retard" couleur="var(--alerte)" taches={enRetard} finissantes={finissantes} {...actions} retard />}
@@ -386,7 +351,7 @@ function VueListe({ taches, enCours, finissantes, colonnes = false, ...actions }
       )}
       {col(
         <>
-      {colonnes && parJour.length === 0 && (
+      {parJour.length === 0 && (
         <section aria-label="Prochainement" className="flex flex-col gap-1">
           <h3 className="text-sm font-extrabold">Prochainement</h3>
           <p className="texte-doux text-sm">Rien de daté plus tard.</p>
@@ -457,6 +422,7 @@ function Groupe({
 }
 
 function LigneTache({ t, retard, finissante, masquerDate, cocher, reporter, supprimer, jour, compacte }: Actions & { t: Tache; retard?: boolean; finissante: boolean; masquerDate?: boolean }) {
+  const id = useId(); // la même tâche peut être à la fois dans le mois et dans la liste
   const [choix, setChoix] = useState(false);
   const fait = t.statut === "fait";
   const d = echeance(t);
@@ -467,8 +433,8 @@ function LigneTache({ t, retard, finissante, masquerDate, cocher, reporter, supp
   return (
     <li className={`flex flex-col rounded-xl px-2 py-1.5 transition-opacity duration-500 hover:bg-[var(--verre)] ${finissante ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-3">
-        <CaseRonde id={`tache-${t.id}`} coche={fait} libelle={t.titre} changer={(f) => cocher(t, f)} />
-        <label htmlFor={`tache-${t.id}`} className="flex min-w-0 flex-1 cursor-pointer flex-col justify-center py-1 pointer-coarse:min-h-11">
+        <CaseRonde id={id} coche={fait} libelle={t.titre} changer={(f) => cocher(t, f)} />
+        <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col justify-center py-1 pointer-coarse:min-h-11">
           <span className={`text-sm transition-colors duration-300 ${fait ? "texte-doux line-through" : ""}`}>
             <BadgePriorite priorite={t.priorite} />{" "}
             {t.genre && <BadgeEcole t={t} />}
@@ -537,14 +503,13 @@ function BadgeEcole({ t }: { t: Tache }) {
 }
 
 /**
- * Mois et jour choisi. `grand` (page Agenda) : sur écran large, chaque case montre ses rendez-vous,
- * examens, devoirs et tâches en toutes lettres, pour voir d'un coup d'œil le travail du mois ;
- * sur téléphone, des points comme dans la vue compacte.
+ * Mois et jour choisi. Sur écran large, chaque case montre ses rendez-vous, examens, devoirs et
+ * tâches en toutes lettres, pour voir d'un coup d'œil le travail du mois ; sur téléphone, des points.
  */
-function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, ...actions }: PropsVue & { ajouter: (titre: string, date: string | null) => Promise<boolean>; grand?: boolean }) {
+function VueCalendrier({ taches, enCours, finissantes, ajouter, depart, ...actions }: PropsVue & { ajouter: (titre: string, date: string | null) => Promise<boolean>; depart?: string }) {
   const { jour } = actions;
-  const [choisi, setChoisi] = useState(jour);
-  const [mois, setMois] = useState(jour.slice(0, 7)); // AAAA-MM affiché
+  const [choisi, setChoisi] = useState(depart ?? jour);
+  const [mois, setMois] = useState(choisi.slice(0, 7)); // AAAA-MM affiché
 
   const parJour = useMemo(() => grouperParDate(taches), [taches]);
   const [agenda, setAgenda] = useState<AgendaEvenements | null>(null);
@@ -578,7 +543,7 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
   const faitesDuChoisi = duChoisi.filter((t) => !enCours(t) && t.statut === "fait");
 
   return (
-    <div className={`grid grid-cols-1 gap-4 ${grand ? "" : "lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]"}`}>
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <button type="button" className="bouton compact !px-2 pointer-coarse:min-w-11" aria-label="Mois précédent" onClick={() => changerMois(-1)}>
@@ -591,23 +556,21 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
             <ChevronRight aria-hidden size={18} />
           </button>
         </div>
-        {grand && (
-          <p className="texte-doux flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden>
-            {(
-              [
-                ["Rendez-vous", "var(--ok)"],
-                ["Examen", COULEUR_GENRE.examen],
-                ["Devoir", COULEUR_GENRE.devoir],
-                ["Tâche", "var(--accent)"],
-              ] as const
-            ).map(([l, c]) => (
-              <span key={l} className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm" style={{ background: c }} />
-                {l}
-              </span>
-            ))}
-          </p>
-        )}
+        <p className="texte-doux flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden>
+          {(
+            [
+              ["Rendez-vous", "var(--ok)"],
+              ["Examen", COULEUR_GENRE.examen],
+              ["Devoir", COULEUR_GENRE.devoir],
+              ["Tâche", "var(--accent)"],
+            ] as const
+          ).map(([l, c]) => (
+            <span key={l} className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm" style={{ background: c }} />
+              {l}
+            </span>
+          ))}
+        </p>
         <div className="grid grid-cols-7 gap-0.5 text-center text-sm sm:gap-1" role="group" aria-label="Calendrier des tâches">
           {JOURS_COURTS.map((j) => (
             <span key={j} aria-hidden className="texte-doux pb-1 text-xs font-semibold">
@@ -630,11 +593,11 @@ function VueCalendrier({ taches, enCours, finissantes, ajouter, grand = false, .
                   setChoisi(d);
                   if (horsMois) setMois(d.slice(0, 7));
                 }}
-                className={`flex flex-col items-center gap-0.5 rounded-xl tabular-nums transition-colors ${grand ? "aspect-square justify-center sm:aspect-auto sm:min-h-28 sm:items-stretch sm:justify-start sm:border sm:border-[var(--bord-verre)] sm:p-1.5 sm:text-left" : "aspect-square justify-center"} ${actif ? "bg-[var(--accent)] font-extrabold text-[var(--sur-accent)]" : "hover:bg-[var(--verre)]"} ${horsMois && !actif ? "texte-doux" : ""} ${d === jour && !actif ? "ring-2 ring-[var(--accent)]" : ""}`}
+                className={`flex flex-col items-center gap-0.5 rounded-xl tabular-nums transition-colors aspect-square justify-center sm:aspect-auto sm:min-h-28 sm:items-stretch sm:justify-start sm:border sm:border-[var(--bord-verre)] sm:p-1.5 sm:text-left ${actif ? "bg-[var(--accent)] font-extrabold text-[var(--sur-accent)]" : "hover:bg-[var(--verre)]"} ${horsMois && !actif ? "texte-doux" : ""} ${d === jour && !actif ? "ring-2 ring-[var(--accent)]" : ""}`}
               >
-                <span className={grand ? "sm:text-xs sm:font-bold" : ""}>{Number(d.slice(8))}</span>
-                {grand && <ApercuJour rdv={rdv(d)} taches={ouvertes} actif={actif} />}
-                <span aria-hidden className={`flex h-1.5 gap-0.5 ${grand ? "sm:hidden" : ""}`}>
+                <span className="sm:text-xs sm:font-bold">{Number(d.slice(8))}</span>
+                <ApercuJour rdv={rdv(d)} taches={ouvertes} actif={actif} />
+                <span aria-hidden className="flex h-1.5 gap-0.5 sm:hidden">
                   {Array.from({ length: Math.min(r, 2) }, (_, i) => (
                     <span key={`r${i}`} className={`size-1.5 rounded-sm ${actif ? "bg-[var(--sur-accent)]" : "bg-[var(--ok)]"}`} />
                   ))}

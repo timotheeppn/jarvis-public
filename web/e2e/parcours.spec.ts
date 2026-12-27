@@ -11,7 +11,8 @@ test("la page Aujourd'hui s'affiche avec la progression et les messages", async 
   ).toBeVisible();
   // Sur téléphone, l'accueil s'ouvre sur la nébuleuse seule.
   const progression = page.getByRole("img", { name: /champs sur 5 remplis/ }).first();
-  await expect(progression).toBeVisible({ visible: test.info().project.name !== "iphone" });
+  if (test.info().project.name === "iphone") await expect(progression).not.toBeInViewport();
+  else await expect(progression).toBeVisible();
   await expect(
     page.getByRole("list", { name: "Messages de Jarvis" }),
   ).toBeHidden(); // discussion fermée
@@ -937,7 +938,7 @@ test("accueil : passer au tableau de bord depuis Personnalisation, sans nébuleu
   }
   // Les 7 onglets principaux, chacun avec son lien
   const haut = page.locator(".deux-vues-haut");
-  for (const nom of ["Agenda", "École", "Pilote", "Santé", "Finances", "Bilan"]) {
+  for (const nom of ["Agenda et objectifs", "École", "Pilote", "Santé", "Finances", "Bilan"]) {
     await expect(haut.getByRole("link", { name: new RegExp(`^${nom} :`) })).toBeVisible();
   }
   await expect(haut.getByRole("link", { name: "Concentration" })).toBeVisible();
@@ -967,24 +968,34 @@ test("accueil : passer au tableau de bord depuis Personnalisation, sans nébuleu
   await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
 });
 
-test("accueil nébuleuse et cartes : les 7 onglets autour de Jarvis, et le bouton Menu y ramène", async ({ page }, info) => {
+test("accueil nébuleuse et cartes : les 6 domaines autour de Jarvis, et le bouton Menu ramène d'où l'on vient", async ({ page }, info) => {
   test.skip(info.project.name !== "ordinateur", "sur téléphone, c'est le même accueil que Jarvis");
   await page.goto("/personnalisation");
   await page.getByRole("radio", { name: "Nébuleuse et cartes" }).check();
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Parler à Jarvis" })).toBeVisible();
-  const [gauche, droite] = ["Onglets de gauche", "Onglets de droite"].map((name) => page.getByRole("navigation", { name }));
-  await expect(gauche.getByRole("link", { name: /^Agenda : (\d\d:\d\d|Libre)/ })).toBeVisible(); // lu après l'affichage
+  const [gauche, droite] = ["Domaines de gauche", "Domaines de droite"].map((name) => page.getByRole("navigation", { name }));
+  for (const nom of ["École", "Santé", "Concentration"]) await expect(gauche.getByRole("link", { name: new RegExp(`^${nom}`) })).toBeVisible();
+  for (const nom of ["Remplir ma journée", "Objectifs", "Projet perso"]) await expect(droite.getByRole("link", { name: new RegExp(`^${nom}`) })).toBeVisible();
   await expect(gauche.getByRole("link")).toHaveCount(3);
-  await expect(droite.getByRole("link")).toHaveCount(4);
-  await droite.getByRole("link", { name: /^Finances :/ }).click();
+  await expect(droite.getByRole("link")).toHaveCount(3);
+  await droite.getByRole("link", { name: /^Objectifs/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Objectifs" })).toBeVisible();
+  const vues = page.locator(".deux-vues");
+  const retour = page.getByRole("link", { name: /^Retour au menu/ });
+  await retour.click();
+  await expect(vues).toHaveAttribute("data-vue", "1");
+  // Finances a sa carte en bas, mais elle est ouverte depuis le haut : le retour se fait en haut
+  await page.getByRole("navigation", { name: "Autres accès" }).getByRole("button", { name: "Toutes les pages" }).click();
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("combobox").fill("finances");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Finances et projets" })).toBeVisible();
-  // Finances a sa carte en haut sur cet accueil : le retour se fait sur la vue 1
-  await page.getByRole("link", { name: /^Retour au menu/ }).click();
-  await expect(page.locator(".deux-vues")).toHaveAttribute("data-vue", "1");
-  await page.goto("/objectifs");
-  await page.getByRole("link", { name: /^Retour au menu/ }).click();
-  await expect(page.locator(".deux-vues")).toHaveAttribute("data-vue", "2");
+  await retour.click();
+  await expect(vues).toHaveAttribute("data-vue", "1");
+  // Ouverte directement, elle revient sur sa carte, en bas
+  await page.goto("/bilan");
+  await retour.click();
+  await expect(vues).toHaveAttribute("data-vue", "2");
 });
 
 test("accueil sur téléphone : la nébuleuse seule, puis les onglets d'un glissé, et retour par Jarvis", async ({ page }, info) => {
@@ -1009,15 +1020,15 @@ test("accueil sur téléphone : la nébuleuse seule, puis les onglets d'un gliss
     );
   await glisser(600, 300);
   await expect(vues).toHaveAttribute("data-vue", "2");
-  await expect(cartes.getByRole("link")).toHaveCount(7);
-  await expect(cartes.getByRole("link", { name: /^Bilan :/ })).toBeInViewport();
+  await expect(cartes.getByRole("link")).toHaveCount(6);
+  await expect(cartes.getByRole("link", { name: /^Projet perso/ })).toBeInViewport();
   await page.waitForTimeout(1000); // la pause qui absorbe l'inertie
   await glisser(300, 600);
   await expect(vues).toHaveAttribute("data-vue", "1");
   // Le bouton fait la même chose ; une page ouverte d'une carte y ramène ; l'onglet Jarvis revient en haut
   await montrerOnglets(page);
-  await cartes.getByRole("link", { name: /^Agenda :/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
+  await cartes.getByRole("link", { name: /^Objectifs/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Objectifs" })).toBeVisible();
   await page.getByRole("link", { name: /^Retour au menu/ }).click();
   await expect(vues).toHaveAttribute("data-vue", "2");
   await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Jarvis" }).click();

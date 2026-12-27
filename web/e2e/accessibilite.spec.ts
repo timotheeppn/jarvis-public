@@ -15,8 +15,8 @@ import { PAGES } from "../lib/pages";
 test.beforeAll(() => preparerSante()); // la page Santé avec ses mesures importées
 
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-// Les trois accueils au choix (cookie), puis toutes les pages et le menu du téléphone.
-const CHEMINS = [...ACCUEILS.map((a) => ({ chemin: "/", accueil: a.cle })), ...[...PAGES.filter((p) => p.slug), { slug: "menu" }].map((p) => ({ chemin: `/${p.slug}`, accueil: "jarvis" }))];
+// Les trois accueils au choix (cookie), puis toutes les pages, le menu du téléphone et le mois d'Objectifs.
+const CHEMINS = [...ACCUEILS.map((a) => ({ chemin: "/", accueil: a.cle })), ...[...PAGES.filter((p) => p.slug), { slug: "menu" }, { slug: "objectifs?vue=mois" }].map((p) => ({ chemin: `/${p.slug}`, accueil: "jarvis" }))];
 
 for (const mode of ["clair", "sombre"] as const) {
   test(`accessibilité WCAG 2.2 AA, mode ${mode}`, async ({ page, baseURL }) => {

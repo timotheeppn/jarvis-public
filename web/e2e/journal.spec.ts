@@ -15,7 +15,7 @@ test("journal : la page restée ouverte n'efface pas ce qu'un autre appareil a �
 });
 
 test("dates impossibles dans l'adresse : la page du jour s'ouvre", async ({ page }) => {
-  for (const chemin of ["/journal?date=2027-02-29", "/journal?date=2027-13-01", "/note?date=2027-02-30", "/agenda?date=0000-00-00"]) {
+  for (const chemin of ["/journal?date=2027-02-29", "/journal?date=2027-13-01", "/note?date=2027-02-30", "/objectifs?date=0000-00-00"]) {
     await page.goto(chemin);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("L'API Python ne répond pas")).toHaveCount(0);

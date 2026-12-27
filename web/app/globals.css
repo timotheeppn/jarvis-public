@@ -1402,7 +1402,8 @@ h3 {
   }
 }
 
-/* Accueil « Nébuleuse et cartes » : trois modules égaux, la nébuleuse au milieu. */
+/* Accueil « Nébuleuse et cartes » : trois colonnes inégales (34, 45 et 21 % : 1,618 d'écart entre les
+   deux côtés), la nébuleuse dans la plus large. */
 .nebuleuse-cartes {
   display: flex;
   flex-direction: column;
@@ -1412,6 +1413,10 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 13px;
+}
+/* Toutes les cartes d'un groupe cachées : pas de trou. */
+:is(.module, .cartes-telephone) div:empty {
+  display: none;
 }
 .nebuleuse-cartes .hud-coeur {
   grid-column: 1 / -1;
@@ -1434,7 +1439,7 @@ h3 {
   .nebuleuse-cartes .modules {
     flex: 1;
     min-height: 0;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 34fr) minmax(0, 45fr) minmax(0, 21fr);
     grid-template-rows: minmax(0, 1fr);
   }
   .nebuleuse-cartes .module {

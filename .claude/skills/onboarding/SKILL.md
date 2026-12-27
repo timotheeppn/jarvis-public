@@ -43,8 +43,7 @@ V1 suffit : la règle d'or de la Boussole est de la faire relire par 3 personnes
 |---|---|---|
 | `` (accueil), `note`, `personnalisation`, `systeme` | Aujourd'hui, Note du jour, Personnalisation, Système | toujours (ne peuvent pas être cachées) |
 | `journal` | Remplir ma journée | il suit sommeil, poids, écran, travail |
-| `agenda` | Agenda | il a des rendez-vous (synchro iPhone : docs/agenda.md) |
-| `objectifs` | Objectifs | toujours ou presque : objectifs, tâches, semaine |
+| `objectifs` | Objectifs | toujours ou presque : objectifs, tâches, agenda en semaine ou en mois (synchro iPhone : docs/agenda.md) |
 | `concentration` | Concentration | il travaille par sessions chronométrées |
 | `projet-perso` | Projet perso | un axe « projets perso » (pensé autour de « NLH », le projet de Tim) |
 | `sport` | Santé | un axe corps / sport |

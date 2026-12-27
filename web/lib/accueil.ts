@@ -1,12 +1,10 @@
-import { PAGES } from "@/lib/pages";
-
 /**
  * Visuel de l'accueil sur PC et iPad en paysage, choisi dans Personnalisation ou par Ctrl+K : « jarvis »
- * (la nébuleuse seule au centre, par défaut), « cartes » (la nébuleuse entourée des 7 onglets
- * principaux) ou « tableau » (les 7 onglets en mosaïque, avec tâches et minuteur). Gardé dans un cookie
+ * (la nébuleuse seule au centre, par défaut), « cartes » (la nébuleuse entourée des 6
+ * mêmes domaines, en cartes) ou « tableau » (7 onglets en mosaïque, avec tâches et minuteur). Gardé dans un cookie
  * de ce navigateur, que la page d'accueil lit côté serveur : pas d'éclair de l'autre visuel au
  * chargement. Sur téléphone, « jarvis » et « cartes » donnent le même accueil : la nébuleuse, puis les
- * onglets d'un geste vers le bas.
+ * 6 cartes d'un geste vers le bas.
  */
 export type Accueil = "jarvis" | "cartes" | "tableau";
 export const COOKIE_ACCUEIL = "jarvis_accueil";
@@ -26,22 +24,29 @@ export function choisirAccueil(a: Accueil) {
   document.cookie = `${COOKIE_ACCUEIL}=${a}; path=/; max-age=31536000; SameSite=Lax`;
 }
 
-/** Les 7 onglets principaux, du plus important au moins important : ils ont une carte sur l'accueil. */
-export const ONGLETS = ["agenda", "ecole", "pilote", "sport", "finances", "bilan", "concentration"];
+/** Les 6 domaines autour de la nébuleuse : les mêmes sur l'accueil d'origine, en cartes et sur téléphone. */
+const DOMAINES = ["ecole", "sport", "concentration", "objectifs", "projet-perso", "journal"];
+/** Pages qui ont leur carte en haut, du plus important au moins important. */
+const PAGES_HAUT: Record<Accueil, string[]> = {
+  jarvis: DOMAINES,
+  cartes: DOMAINES,
+  tableau: ["objectifs", "ecole", "pilote", "sport", "finances", "bilan", "concentration"],
+};
 
 /** Grandes cartes de la vue du bas : les pages qui n'ont pas de carte en haut. */
+const AUTOUR = ["cours", "finances", "memoire", "bilan", "revue", "pilote", "systeme", "personnalisation"];
 export const PAGES_BAS: Record<Accueil, string[]> = {
-  jarvis: ["cours", "finances", "memoire", "bilan", "revue", "pilote", "systeme", "personnalisation"],
-  cartes: ["journal", "objectifs", "projet-perso", "cours", "revue", "memoire", "systeme", "personnalisation"],
-  tableau: ["journal", "objectifs", "projet-perso", "cours", "revue", "memoire", "systeme", "personnalisation"],
+  jarvis: AUTOUR,
+  cartes: AUTOUR,
+  tableau: ["journal", "projet-perso", "cours", "revue", "memoire", "automatisations", "systeme", "personnalisation"],
 };
 
 /** Mise en page téléphone (variante `max-md:` de globals.css) : écran étroit, ou tactile en portrait. */
 export const TELEPHONE = "(max-width: 47.99rem), (pointer: coarse) and (orientation: portrait)";
 
-/** Vue de l'accueil où se trouve la carte d'une page : 1 en haut, 2 en bas (bouton « Menu »). */
-export function vueDe(slug: string): 1 | 2 {
-  if (matchMedia(TELEPHONE).matches) return ONGLETS.includes(slug) && accueilActuel() !== "tableau" ? 2 : 1;
-  if (accueilActuel() === "jarvis") return PAGES.find((p) => p.slug === slug)?.cote === "bas" ? 2 : 1;
-  return ONGLETS.includes(slug) ? 1 : 2;
+/** Vue de l'accueil où se trouve la carte d'une page, quand elle n'a pas été ouverte depuis l'accueil. */
+export function vueDe(slug: string): "1" | "2" {
+  const accueil = accueilActuel();
+  if (matchMedia(TELEPHONE).matches) return accueil !== "tableau" && PAGES_HAUT[accueil].includes(slug) ? "2" : "1";
+  return PAGES_BAS[accueil].includes(slug) ? "2" : "1";
 }

@@ -47,16 +47,20 @@ test("tâches : date reconnue à la frappe, pas faite, reporter, cocher", async 
 test("tâches : ajouter une tâche sur un jour du calendrier", async ({ page }, info) => {
   const nom = info.project.name;
   const jour = dans(nom === "iphone" ? 4 : 3);
-  await page.goto("/agenda");
+  await page.goto("/objectifs");
+  await page.getByRole("button", { name: "Mois", exact: true }).click();
+  const mois = page.getByRole("region", { name: "Agenda", exact: true });
   const calendrier = page.getByRole("group", { name: "Calendrier des tâches" });
   if (jour.slice(0, 7) !== dans(0).slice(0, 7)) await page.getByRole("button", { name: "Mois suivant" }).click();
   await calendrier.getByRole("button", { name: new RegExp(`^${libelleJour(jour)} :`) }).click();
 
-  await page.getByLabel("Nouvelle tâche", { exact: true }).fill(`dentiste ${nom}`);
-  await expect(page.getByLabel("Échéance de la nouvelle tâche")).toHaveValue(jour);
-  await page.getByRole("button", { name: "Ajouter la tâche" }).click();
+  await mois.getByLabel("Nouvelle tâche", { exact: true }).fill(`dentiste ${nom}`);
+  await expect(mois.getByLabel("Échéance de la nouvelle tâche")).toHaveValue(jour);
+  await mois.getByRole("button", { name: "Ajouter la tâche" }).click();
   await expect(page.getByRole("region", { name: `Tâches du ${libelleJour(jour)}` }).getByRole("checkbox", { name: `dentiste ${nom}` })).toBeVisible();
   await expect(calendrier.getByRole("button", { name: `${libelleJour(jour)} : 1 tâche` })).toBeVisible();
+  // La liste en dessous suit
+  await expect(page.getByRole("region", { name: "Prochainement" }).getByRole("checkbox", { name: `dentiste ${nom}` })).toBeVisible();
 });
 
 test("objectifs : la note du jour est à côté des tâches sur ordinateur seulement", async ({ page }, info) => {

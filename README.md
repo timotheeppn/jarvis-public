@@ -40,7 +40,7 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
     <td align="center"><img src="docs/images/release/bilan-ordinateur.png" alt="Bilan de la semaine : concentration, sport, sommeil, poids et tendances"><br><sub><b>Bilan</b> : la semaine et le mois en chiffres</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/release/agenda-ordinateur.png" alt="Agenda : calendrier du mois avec tâches, devoirs et examens"><br><sub><b>Agenda</b> : le mois, devoirs et examens</sub></td>
+    <td align="center"><img src="docs/images/release/objectifs-mois-ordinateur.png" alt="Objectifs : calendrier du mois avec tâches, devoirs et examens"><br><sub><b>Objectifs</b> : le mois, devoirs et examens</sub></td>
     <td align="center"><img src="docs/images/release/concentration-ordinateur.png" alt="Concentration : chrono et Pomodoro, domaines, séances du jour"><br><sub><b>Concentration</b> : chrono et Pomodoro</sub></td>
   </tr>
   <tr>
@@ -74,7 +74,7 @@ Journal, sport, concentration, objectifs, agenda, école, projets, finances et n
 |---|---|
 | **Aujourd'hui** | Le cercle de Jarvis ; un toucher ouvre la discussion (Claude Haiku). Jarvis répond sur tes notes et ton journal, ajoute, déplace ou annule rendez-vous, tâches et cours, refait le plan du jour et prépare des pochettes de révision. Au choix dans Personnalisation : la nébuleuse entourée des **7 onglets principaux**, ou un **tableau de bord** (journée en ruban, tâches, minuteur et les mêmes onglets). Sur téléphone, un glissé vers le bas montre les onglets. |
 | **Note du jour** | J'écris en vrac ; Claude propose tâches, devoirs, examens, décisions et idées, que je valide ([docs/cerveau.md](docs/cerveau.md)). |
-| **Objectifs** | La semaine (6 h – 22 h) avec rendez-vous et sessions planifiées, les tâches en trois colonnes, puis les objectifs par domaine. |
+| **Objectifs** | La semaine (6 h – 22 h) ou le mois, avec rendez-vous et sessions planifiées, les tâches en trois colonnes, puis les objectifs par domaine. |
 | **Agenda** | Agenda local Radicale (CalDAV) synchronisé avec Rappels et Calendrier de l'iPhone, planificateur de la journée ([docs/agenda.md](docs/agenda.md)). |
 | **Mails** | Gmail lu en lecture seule : rendez-vous ajoutés, déplacés ou annulés, cours de l'emploi du temps modifiés, tâches créées (paiement à régulariser, document à fournir), plan du jour recalé, notifications sur l'iPhone ([docs/mails.md](docs/mails.md)). |
 | **ScreenPad** | La bande `/ecran` sous l'écran principal : maintenant, chrono et Pomodoro, tâches à cocher, échéances, journée en ruban et raccourcis (appli `scripts/screenpad.py`). |

@@ -7,6 +7,10 @@ séance manque, les créneaux restants sont redistribués, sans en ajouter :
 - l'UV choisie est celle dont la part faite, une fois cette séance comptée, serait la plus faible
   (temps ÷ temps prévu). Celles qui ont le plus d'heures prévues, donc les plus en danger, passent
   d'abord ; une UV facile n'a une séance que s'il reste assez de place ;
+- une UV n'a plus de séance après son examen (`examens.py`) ou, s'il n'est pas connu, après sa
+  dernière date dans le plan d'origine. Le jour de l'examen, seulement si le plan le prévoyait.
+  Les derniers créneaux servent donc aux UV dont l'examen est le plus tard, et les premiers sont
+  partagés en tenant compte de ce que ces UV auront plus tard (`_parts`) ;
 - le contenu est celui que le plan prévoit pour cette UV à cette date (fiche, exercices, annale) ;
   une UV jamais travaillée commence par sa première étape ;
 - ce qui ne rentre plus est compté dans `laisse`.
@@ -69,15 +73,60 @@ def prevu(plan: dict, avant: str | None = None) -> dict[str, int]:
     return dict(total)
 
 
-def projeter(plan: dict, faits: dict[str, int], debut: dt.date) -> Projection:
-    """Séances de `debut` à la fin du plan, d'après les minutes déjà faites par UV."""
+def _parts(
+    creneaux: list[tuple[str, dict]],
+    fait: dict[str, int],
+    total: dict[str, int],
+    limites: dict[str, str],
+) -> Counter:
+    """Nombre de créneaux par UV. On part du dernier : après un examen, seules les UV suivantes
+    peuvent servir, et ce qu'elles y gagnent laisse la place aux autres avant."""
+    fait, parts = dict(fait), Counter()
+    for d, e in reversed(creneaux):
+        if possibles := [uv for uv in total if fait[uv] < total[uv] and d <= limites[uv]]:
+            uv = _moins_avancee(possibles, fait, total, minutes(e))
+            parts[uv] += 1
+            fait[uv] += minutes(e)
+    return parts
+
+
+def _moins_avancee(uvs: list[str], fait: dict[str, int], total: dict[str, int], duree: int) -> str:
+    return min(uvs, key=lambda u: ((fait[u] + duree) / total[u], -total[u], u))
+
+
+def _tient(parts: Counter, dates: list[str], limites: dict[str, str]) -> bool:
+    """Les créneaux restants (`dates`) suffisent-ils à placer chaque part avant sa limite ?"""
+    return all(
+        sum(n for uv, n in parts.items() if limites[uv] <= limite)
+        <= sum(1 for d in dates if d <= limite)
+        for limite in set(limites.values())
+    )
+
+
+def _limite(derniere: str, examen: str | None) -> str:
+    """Dernier jour où une UV peut avoir une séance."""
+    if examen is None:
+        return derniere
+    veille = (dt.date.fromisoformat(examen) - dt.timedelta(days=1)).isoformat()
+    return max(min(derniere, examen), veille)
+
+
+def projeter(
+    plan: dict, faits: dict[str, int], debut: dt.date, examens: dict[str, str] | None = None
+) -> Projection:
+    """Séances de `debut` à la fin du plan, d'après les minutes déjà faites par UV. `examens` : UV →
+    date de l'examen, quand elle est connue."""
     iso = debut.isoformat()
     total = prevu(plan)
     a_jour = all(faits.get(uv, 0) >= m for uv, m in prevu(plan, iso).items())
     etapes: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for d, e in seances(plan):
         etapes[e["uv"]].append((d, e["titre"]))
+    limites = {uv: _limite(e[-1][0], (examens or {}).get(uv)) for uv, e in etapes.items()}
     fait = {uv: faits.get(uv, 0) for uv in total}
+    creneaux = [(d, e) for d, e in seances(plan) if d >= iso]
+    dates = [d for d, _ in creneaux]
+    parts = Counter() if a_jour else _parts(creneaux, fait, total, limites)
     jours: dict[str, list[dict]] = defaultdict(list)
     for d, e in elements(plan):
         if d < iso:
@@ -87,10 +136,14 @@ def projeter(plan: dict, faits: dict[str, int], debut: dt.date) -> Projection:
             if minutes(e) > COURT:
                 fait[e["uv"]] += minutes(e)
             continue
-        restantes = [uv for uv in total if fait[uv] < total[uv]]
-        if not restantes:
-            continue  # tout est couvert : le créneau est libre
-        uv = min(restantes, key=lambda u: ((fait[u] + minutes(e)) / total[u], -total[u], u))
+        dates.pop(0)
+        ouvertes = [uv for uv in total if fait[uv] < total[uv] and d <= limites[uv]]
+        # Une part en moins pour l'UV choisie ; sans part restante, elle ne prend qu'un créneau en trop
+        possibles = [uv for uv in ouvertes if _tient(parts - Counter([uv]), dates, limites)]
+        if not possibles:
+            continue  # tout est couvert, ou les examens restants sont prêts : le créneau est libre
+        uv = _moins_avancee(possibles, fait, total, minutes(e))
+        parts -= Counter([uv])
         if fait[uv] == 0:
             titre = etapes[uv][0][1]
         else:
@@ -98,5 +151,7 @@ def projeter(plan: dict, faits: dict[str, int], debut: dt.date) -> Projection:
         numero = sum(1 for x in jours[d] if minutes(x) > COURT)
         jours[d].append({"id": f"{d}+{numero}", "uv": uv, "titre": titre, "heures": e["heures"]})
         fait[uv] += minutes(e)
+        if fait[uv] >= total[uv]:
+            del parts[uv]  # séances plus longues que prévu : ses parts en trop vont aux autres
     laisse = {} if a_jour else {uv: total[uv] - fait[uv] for uv in total if fait[uv] < total[uv]}
     return Projection(dict(jours), a_jour, laisse)

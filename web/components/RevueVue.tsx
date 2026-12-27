@@ -118,7 +118,7 @@ export default function RevueVue() {
                   ))}
                 </ul>
                 <p className="texte-doux text-sm">
-                  Planning : <Link href="/agenda" className="underline">Agenda</Link> · Livrables : <Link href="/ecole" className="underline">École</Link>,{" "}
+                  Planning : <Link href="/objectifs" className="underline">Objectifs</Link> · Livrables : <Link href="/ecole" className="underline">École</Link>,{" "}
                   <Link href="/pilote" className="underline">Pilote</Link>
                 </p>
               </>

@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // scripts/dev.sh : le Jarvis de dev s'ouvre aussi depuis l'iPhone via Tailscale (port 8444).
   allowedDevOrigins: process.env.JARVIS_DEV_ORIGINE ? [process.env.JARVIS_DEV_ORIGINE] : [],
+  // L'ancienne page Agenda est dans Objectifs (vue Mois) : les vieux liens y mènent, `?date=` compris.
+  async redirects() {
+    return [{ source: "/agenda", destination: "/objectifs?vue=mois", permanent: false }];
+  },
   // En-têtes de sécurité de base (OWASP HTTP Headers Cheat Sheet) : pas d'intégration dans un
   // cadre tiers (clickjacking), pas de devinette du type MIME, pas de fuite de l'URL.
   async headers() {

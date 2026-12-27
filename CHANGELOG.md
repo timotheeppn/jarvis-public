@@ -36,13 +36,19 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - Jarvis injoignable : un message clair et « Réessayer », au lieu d'une erreur Scriptable. À recoller dans Scriptable (`docs/mails.md`).
 
 ### Ajouté (accueil)
-- **iPhone : la nébuleuse d'abord, tes onglets ensuite**. L'accueil s'ouvre sur Jarvis seul ; un glissé vers le bas fait monter les 7 onglets principaux en cartes, avec leurs chiffres du jour.
+- **iPhone : la nébuleuse d'abord, tes onglets ensuite**. L'accueil s'ouvre sur Jarvis seul ; un glissé vers le bas fait monter 6 cartes (École, Santé, Concentration, Objectifs, Projet perso, Journal), avec leurs chiffres du jour.
 - **iPhone : trois onglets en bas** (Jarvis, Concentration, Menu). Le menu montre toutes les pages en cartes, les plus utiles en grand, la note et le journal en premier.
-- **Trois accueils au choix sur PC et iPad**, dans Personnalisation : la nébuleuse d'origine (toujours par défaut), la **nébuleuse entourée des 7 onglets**, et un nouveau **tableau de bord** avec les 7 onglets, les tâches à cocher et le minuteur. La taille de chaque carte suit son importance, au nombre d'or.
+- **Trois accueils au choix sur PC et iPad**, dans Personnalisation : la nébuleuse d'origine (toujours par défaut), la **nébuleuse entourée des 6 mêmes domaines**, en cartes de tailles différentes, et un nouveau **tableau de bord** avec les 7 onglets, les tâches à cocher et le minuteur. La taille de chaque carte suit son importance, au nombre d'or.
 - « Ajouter du temps » est aussi dans la page Concentration.
 
 ### Changé (accueil)
+- **Agenda et Objectifs ne font plus qu'une page**, Objectifs : ta semaine ou ton mois au choix en haut, le plan du jour, puis tes tâches et tes objectifs. Les anciens liens vers Agenda y mènent, et « ouvre agenda » marche toujours. Sur iPhone, la semaine s'ouvre sur aujourd'hui.
+- **Le bouton « Menu » ramène là où tu as ouvert la page** : la nébuleuse si tu en viens, les grandes cartes sinon.
 - L'ancien tableau de bord est remplacé. Un accueil non choisi n'est plus téléchargé : la page d'accueil est plus légère.
+
+### Corrigé (révisions)
+- **Plus de révision après l'examen** : le plan redistribué arrête chaque UV à son examen, ou à sa dernière date dans le plan d'origine. Les créneaux d'avant vont d'abord aux UV qui n'en auront plus ensuite.
+- **Le plan du jour connaît l'heure des examens**, même écrite seulement dans le titre (« Final MA10 14h ») : rien n'est placé pendant, et les révisions de l'UV passent avant.
 
 ### Ajouté (météo)
 - **Météo du jour sur l'accueil**, une ligne par ville : températures, ciel et risque de pluie à partir de 30 %. « Il pleut samedi ? » marche aussi dans la discussion (7 jours). Villes à mettre dans `METEO_VILLES` (`secrets.env`), par Open-Meteo, sans compte ; sans ce réglage, rien ne s'affiche.
@@ -86,7 +92,7 @@ Jarvis **planifie avec toi et apprend tes règles** : le plan suit ce que tu fai
 - **Accueil** : les tendances de la carte Santé s'affichent en entier, et le dernier point des petites courbes est rond.
 
 ### Changé (mise en page)
-- **Bilan, Santé, Système, Finances et projets, Agenda** sur grand écran : l'essentiel dans une grande colonne, le reste à côté, au nombre d'or comme l'accueil. Moins de vide et moins de défilement (Finances : 2 466 → 1 796 px de haut). Rien ne change sur téléphone, sauf l'ordre : dans le Bilan, les objectifs passent avant le sommeil ; dans Finances, les livrets suivent les projets.
+- **Bilan, Santé, Système, Finances et projets** sur grand écran : l'essentiel dans une grande colonne, le reste à côté, au nombre d'or comme l'accueil. Moins de vide et moins de défilement (Finances : 2 466 → 1 796 px de haut). Rien ne change sur téléphone, sauf l'ordre : dans le Bilan, les objectifs passent avant le sommeil ; dans Finances, les livrets suivent les projets.
 
 ### Changé (thème)
 - **Blanc et bleu lavande par défaut** : sans choix gardé, Jarvis s'ouvre en mode clair avec les couleurs « Graphite et lavande », même sur un appareil en sombre. Un choix déjà fait dans Personnalisation est gardé ; ambre, sauge, sombre et automatique restent disponibles. L'app installée et la page « Jarvis est éteint » suivent.

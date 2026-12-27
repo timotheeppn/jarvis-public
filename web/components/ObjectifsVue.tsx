@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import MiniCourbe from "@/components/MiniCourbe";
 import NoteDuJour from "@/components/NoteDuJour";
+import PlanDuJour from "@/components/PlanDuJour";
 import SemaineAgenda from "@/components/SemaineAgenda";
 import TachesJour, { CaseRonde } from "@/components/TachesJour";
 import type { EtatNote } from "@/lib/cerveau";
@@ -41,15 +42,19 @@ const dateCourte = (iso: string) =>
 const ORDRE_DOMAINES = ["sport", "ecole"];
 const rang = (cle: string) => (ORDRE_DOMAINES.includes(cle) ? ORDRE_DOMAINES.indexOf(cle) : ORDRE_DOMAINES.length);
 
+export type Vue = "semaine" | "mois";
+
 /**
- * Page Objectifs, de haut en bas : la semaine (6 h – 22 h), les tâches (trois colonnes sur
+ * Page Objectifs, de haut en bas : l'agenda (semaine de 6 h à 22 h ou mois, au choix, avec le plan
+ * du jour ; `jour` : un autre jour que celui-ci), les tâches (trois colonnes sur
  * tablette et ordinateur) avec la note du jour à leur droite sur grand écran, puis les cartes
  * d'objectifs et leurs courbes, sport et école en premier.
  */
-export default function ObjectifsVue({ initial, note }: { initial: ListeObjectifs; note?: EtatNote }) {
+export default function ObjectifsVue({ initial, note, vueInitiale, jour }: { initial: ListeObjectifs; note?: EtatNote; vueInitiale: Vue; jour?: string }) {
   const [liste, setListe] = useState(initial);
-  const [versionTaches, setVersionTaches] = useState(0); // une tâche arrive de la note
-  const [versionSemaine, setVersionSemaine] = useState(0); // une tâche change (liste ou note)
+  const [vue, setVue] = useState(vueInitiale);
+  const [versionListe, setVersionListe] = useState(0); // une tâche change dans la note ou le mois
+  const [versionAgenda, setVersionAgenda] = useState(0); // une tâche ou le plan change
   const [ouvert, setOuvert] = useState<number | null>(null);
   const dialogue = useRef<HTMLDialogElement>(null);
 
@@ -86,13 +91,48 @@ export default function ObjectifsVue({ initial, note }: { initial: ListeObjectif
         </button>
       </div>
 
-      <section className="verre bloc p-4 sm:p-5">
-        <SemaineAgenda version={versionSemaine} />
+      <section className="verre bloc flex min-w-0 flex-col gap-4 p-4 sm:p-5" aria-label="Agenda">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+          <div className="flex self-start rounded-xl border border-[var(--bord-verre)] p-0.5" role="group" aria-label="Semaine ou mois">
+            {(
+              [
+                ["semaine", "Semaine", CalendarRange],
+                ["mois", "Mois", CalendarDays],
+              ] as const
+            ).map(([cle, libelle, Icone]) => (
+              <button
+                key={cle}
+                type="button"
+                aria-pressed={vue === cle}
+                onClick={() => setVue(cle)}
+                className={`compact flex min-h-9 items-center gap-1.5 rounded-[10px] px-4 text-sm font-semibold pointer-coarse:min-h-11 ${vue === cle ? "bg-[var(--accent)] text-[var(--sur-accent)]" : "texte-doux"}`}
+              >
+                <Icone aria-hidden size={15} /> {libelle}
+              </button>
+            ))}
+          </div>
+          <div className="min-w-0 flex-1 basis-72">
+            <PlanDuJour jour={jour} version={versionAgenda} surChangement={() => setVersionAgenda((v) => v + 1)} />
+          </div>
+        </div>
+        {vue === "semaine" ? (
+          <SemaineAgenda depart={jour} version={versionAgenda} />
+        ) : (
+          <TachesJour
+            vue="mois"
+            depart={jour}
+            version={versionAgenda}
+            surChangement={() => {
+              setVersionListe((v) => v + 1);
+              setVersionAgenda((v) => v + 1);
+            }}
+          />
+        )}
       </section>
 
       <div className={`grid grid-cols-1 gap-5 ${note ? "lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]" : ""}`}>
         <section className="verre bloc min-w-0 p-4 sm:p-5" aria-labelledby="titre-taches-libres">
-          <TachesJour version={versionTaches} calendrier={false} colonnes surChangement={() => setVersionSemaine((v) => v + 1)} />
+          <TachesJour vue="liste" version={versionListe} surChangement={() => setVersionAgenda((v) => v + 1)} />
         </section>
         {/* Note du jour à droite des tâches : seulement sur grand écran (au téléphone, elle a son onglet). */}
         {note && (
@@ -103,8 +143,8 @@ export default function ObjectifsVue({ initial, note }: { initial: ListeObjectif
                 initial={note}
                 objectifs={actifs}
                 apresAction={() => {
-                  setVersionTaches((v) => v + 1);
-                  setVersionSemaine((v) => v + 1);
+                  setVersionListe((v) => v + 1);
+                  setVersionAgenda((v) => v + 1);
                 }}
               />
             </div>

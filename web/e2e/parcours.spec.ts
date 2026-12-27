@@ -1125,8 +1125,8 @@ test("une page s'ouvre depuis la carte touchée et s'y referme, selon l'accueil 
     await page.goto("/");
     test.skip(!(await page.evaluate(() => "startViewTransition" in document)), "navigateur sans transitions de vue");
     await montrerOnglets(page);
+    // `click` amène la carte à l'écran, et recommence si ses données arrivent (elle est alors remplacée).
     const carte = page.locator('main a[href="/ecole"]:visible').first();
-    await carte.scrollIntoViewIfNeeded();
     await carte.click();
     await expect(page).toHaveURL(/\/ecole$/);
     await expect.poll(async () => (await dernier())[0]).toBe("ouvre");
